@@ -31,7 +31,8 @@ function ClassicCardFrame.draw(face, zIndex)
 	if old then old:Destroy() end
 	local holder = Instance.new("Frame")
 	holder.Name = "ClassicFrame"
-	holder.Size = UDim2.fromScale(1, 1)
+	holder.Size = UDim2.fromScale(0.925, 0.93) -- the painted parchment sits about 3 to 4 percent inside the card bounds: the edge follows it
+	holder.Position = UDim2.fromScale(0.035, 0.03)
 	holder.BackgroundTransparency = 1
 	holder.BorderSizePixel = 0
 	holder.Active = false

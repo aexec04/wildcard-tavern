@@ -119,7 +119,7 @@ function render(root, cards, index, info, calm, v2)
 	local nameH = height(content.name, 20, Enum.Font.Merriweather) + 2
 	local effH = height(content.body or content.effect, 16, Enum.Font.GothamMedium) + 2
 	local tagText = ""
-	for i, t in ipairs(content.tags) do tagText = tagText .. (i > 1 and "   " or "") .. t.word -- words only, no emoji icon end
+	for i, t in ipairs(content.tags) do tagText = tagText .. (i > 1 and "   " or "") .. t.word end -- words only, no emoji icon
 	local setText = PatronTips.setLine(ownedIds, index)
 	local rows = nameH + 22 + effH + (tagText ~= "" and 22 or 0) + (setText ~= "" and 24 or 0)
 	local h = math.floor(rows + padY * 2 + 8)

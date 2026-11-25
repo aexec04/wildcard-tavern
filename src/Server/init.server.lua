@@ -195,6 +195,7 @@ local function profileKey(player)
 	return "Player_" .. tostring(player.UserId)
 end
 
+local tutorialWanted = {} -- [player] = true: the Tutorial tile was pressed before this player's session existed (see StartTutorial)
 local saveBlocked = {} -- [player] = true when the stored profile could not be loaded or is held by another server
 
 -- Loads and claims the profile. Retries with backoff (not in Studio); on failure the player still plays with a fresh
@@ -2038,6 +2039,13 @@ local function onPlayerAdded(player)
 	if not okSession then
 		warn("[Startup] startNewSession failed for " .. player.Name .. ": " .. tostring(errSession))
 	end
+	if tutorialWanted[player] and sessions[player] and player.Parent then
+		tutorialWanted[player] = nil
+		local okTut, errTut = pcall(startNewSession, player, nil, nil, nil, nil, nil, true)
+		if not okTut then
+			warn("[Startup] queued tutorial start failed for " .. player.Name .. ": " .. tostring(errTut))
+		end
+	end
 	local okPasses, errPasses = pcall(refreshOwnedGamePasses, player)
 	if not okPasses then
 		warn("[Startup] refreshOwnedGamePasses failed for " .. player.Name .. ": " .. tostring(errPasses))
@@ -2070,6 +2078,7 @@ Players.PlayerRemoving:Connect(function(player)
 	saveBlocked[player] = nil
 	lastSaveAt[player] = nil
 	sessions[player] = nil
+	tutorialWanted[player] = nil
 	ownedGamePasses[player] = nil
 	profiles[player] = nil
 	rewardNotices[player] = nil
@@ -3674,6 +3683,7 @@ end)
 Rem.StartTutorial.OnServerEvent:Connect(function(player)
 	if not RateLimit.allow(player.UserId, "Rem.StartTutorial", os.clock()) then return end
 	if not sessions[player] then
+		tutorialWanted[player] = true -- the session is still being made (the profile load yields): start the tutorial the moment it exists
 		return
 	end
 	startNewSession(player, nil, nil, nil, nil, nil, true)

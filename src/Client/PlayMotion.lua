@@ -76,7 +76,7 @@ function M.install(deps)
 			-- Roblox does not draw Rotation on a layout-controlled slot (AbsoluteRotation stays 0), so the tilt goes on the
 			-- card button inside the slot and the slot keeps the target in an attribute
 			-- plus up to 1 degree of stable per-card tilt (Engine/CardPolish), so the hand never looks ruler-straight
-			local tilt = PM.cardTilt(i, #slots) + require(game:GetService("ReplicatedStorage").Shared.Engine.CardPolish).tilt(slot:GetAttribute("HandIndex"))
+			local tilt = PM.cardTilt(i, #slots) + (PM.HAND_FAN_ENABLED and 0 or require(game:GetService("ReplicatedStorage").Shared.Engine.CardPolish).tilt(slot:GetAttribute("HandIndex"))) -- a fanned hand is one smooth arc: no per-card wobble on top
 			slot.Rotation = 0
 			slot:SetAttribute("FanRot", tilt)
 			local tbtn = slot:FindFirstChildOfClass("TextButton")
@@ -91,6 +91,17 @@ function M.install(deps)
 				local btn = slot:FindFirstChildOfClass("TextButton")
 				if btn and not slot:GetAttribute("Dealing") then
 					btn.Position = btn.Position + UDim2.fromOffset(fx - ox, fy - oy)
+				end
+			end
+			-- A deal, sort or tween that ends on the plain centre forgets the fan offset (it is only added when it changes), which left
+			-- some cards on the arc and others flat. A card resting dead centre while its slot has an offset is eased onto the arc.
+			do
+				local rb = slot:FindFirstChildOfClass("TextButton")
+				if rb and PM.HAND_FAN_ENABLED and not slot:GetAttribute("Dealing") and not slot:GetAttribute("Picked") and not slot:GetAttribute("Lifted")
+					and (fx ~= 0 or fy ~= 0) and rb.Position == UDim2.new(0.5, 0, 0.5, 0)
+					and os.clock() - (slot:GetAttribute("FanSeatAt") or 0) > 0.4 then
+					slot:SetAttribute("FanSeatAt", os.clock())
+					game:GetService("TweenService"):Create(rb, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, fx, 0.5, fy) }):Play()
 				end
 			end
 			local us = slot:FindFirstChild("DepthScale")

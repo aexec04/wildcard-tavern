@@ -737,10 +737,32 @@ return function(deps)
 		if active then return end
 		dismissNewRibbon()
 		local startRemote = ReplicatedStorage:WaitForChild("Remotes"):FindFirstChild("StartTutorial")
-		if startRemote then startRemote:FireServer() end -- scripted run on the server, isolated from the real profile
+		local localPlayer = game:GetService("Players").LocalPlayer
+		scripted = false
+		if startRemote then
+			-- (Studio only: DebugDropTutorialStart pretends the first request was lost, to prove the retry below)
+			if RunService:IsStudio() and localPlayer:GetAttribute("DebugDropTutorialStart") then
+				localPlayer:SetAttribute("DebugDropTutorialStart", nil)
+			else
+				startRemote:FireServer() -- scripted run on the server, isolated from the real profile
+			end
+		end
 		machine = Steps.new()
 		completed = false
 		active = true
+		-- The server used to drop this request, silently, when the player's session was not ready yet (a slow join, a
+		-- phone), which left the tutorial on "Press Play" for good. Ask again until the scripted run's state arrives.
+		if startRemote then
+			local mine = machine
+			task.spawn(function()
+				for _ = 1, 8 do
+					task.wait(2)
+					if not active or machine ~= mine or scripted then return end
+					startRemote:FireServer()
+					pcall(function() ReplicatedStorage.Remotes.RequestState:FireServer() end)
+				end
+			end)
+		end
 		pcall(function() require(script.Parent.BoardDrawer).forceOpen("tutorial", true) end)
 		lastState = nil -- the table of the run being left is stale: the scripted run's own state (Round Select) arrives next and decides where the steps start
 		show()

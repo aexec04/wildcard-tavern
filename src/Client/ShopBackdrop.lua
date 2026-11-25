@@ -393,7 +393,11 @@ function ShopBackdrop.new(deps)
 			place(fallbackCounter, r.counter)
 		end
 		for name, img in pairs(props) do
-			if r.props[name] then
+			if room and (name == "ledger" or name == "bell") then
+				-- the painted room already has its own book and bell: a second one stacked on top showed as a double. The hit areas stay.
+				img.Visible = false
+				if propShadows[name] then propShadows[name].Visible = false end
+			elseif r.props[name] then
 				local box = name == "ledger" and Layout.squareIn(r.props[name]) or r.props[name] -- the book's crop is about 1 to 1: the largest centred square, not a wide box
 				if name == "ledger" and room then -- a painted room's counter is smaller in the picture than Classic's: the book sits at 68 percent, same base, so it is not oversized
 					local w, h = math.floor(box.w * 0.68), math.floor(box.h * 0.68)

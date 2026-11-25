@@ -41,7 +41,7 @@ function StatsRoom.new(ctx)
 	layer.ZIndex = 42
 	layer.Parent = ctx.panel
 
-	local room = { on = false }
+	local room = { on = false, page = 1 }
 	-- the lights live in their own layer: room.paint() clears RoomLayer's children on every repaint
 	local lightLayer = Instance.new("Frame")
 	lightLayer.Name = "LightLayer"
@@ -68,6 +68,25 @@ function StatsRoom.new(ctx)
 		for k, v in pairs(props or {}) do l[k] = v end
 		l.Parent = parent
 		return l
+	end
+
+	function room.turn(dir)
+		local nextPage = math.max(1, math.min(2, room.page + dir))
+		if nextPage == room.page then return end
+		room.page = nextPage
+		room.paint()
+	end
+	if ctx.backdrop then -- a fresh open starts on the first spread
+		ctx.backdrop:GetPropertyChangedSignal("Visible"):Connect(function()
+			if not ctx.backdrop.Visible and room.page ~= 1 then room.page = 1 end
+		end)
+	end
+	do -- Left and Right arrow keys turn the page while the painted desk is open
+		local UIS = game:GetService("UserInputService")
+		UIS.InputBegan:Connect(function(input, processed)
+			if processed or not room.on or not ctx.backdrop or not ctx.backdrop.Visible then return end
+			if input.KeyCode == Enum.KeyCode.Right then room.turn(1) elseif input.KeyCode == Enum.KeyCode.Left then room.turn(-1) end
+		end)
 	end
 
 	function room.paint()
@@ -97,35 +116,73 @@ function StatsRoom.new(ctx)
 			end
 		end
 
-		-- left page: lifetime ledger lines, label left and value right, a row each, inset from the paper edge
-		local lp = placed.pages[1]
-		if lp then
-			local inset = Layout.inset(lp.w)
-			local innerW = lp.w - 2 * inset
-			local fit = Layout.rowsFit(lp.h - 30, Layout.ROW_H)
-			text(layer, { x = lp.x + inset, y = lp.y + 4, w = innerW, h = 24 }, { Text = "The Ledger", TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false })
-			for i = 1, math.min(fit, #c.rows) do
-				local y = lp.y + 30 + (i - 1) * Layout.ROW_H
-				text(layer, { x = lp.x + inset, y = y, w = math.floor(innerW * 0.62), h = Layout.ROW_H }, { Text = c.rows[i].label, Font = Enum.Font.GothamMedium, TextColor3 = INK_DIM, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false })
-				text(layer, { x = lp.x + inset + math.floor(innerW * 0.5), y = y, w = innerW - math.floor(innerW * 0.5), h = Layout.ROW_H }, { Text = c.rows[i].value, TextXAlignment = Enum.TextXAlignment.Right, TextWrapped = false })
+		-- Two spreads, turned by clicking a page (or the arrow keys): 1 = The Ledger | Recent Runs, 2 = Hall of Fame | Best Runs.
+		-- A page is a real button, so a click on the paper turns it and never falls through to the dim area (which closes the panel).
+		local lp, rp = placed.pages[1], placed.pages[2]
+		local function runText(e)
+			return string.format("%s  Night %d  %s", e.won and "Won" or "Lost", math.max(0, math.floor(tonumber(e.night) or 0)), require(Engine:WaitForChild("LedgerPages")).fmt(e.score))
+		end
+		local function pageRows(page, heading, rows)
+			local inset = Layout.inset(page.w)
+			local innerW = page.w - 2 * inset
+			local fit = Layout.rowsFit(page.h - 52, Layout.ROW_H)
+			text(layer, { x = page.x + inset, y = page.y + 4, w = innerW, h = 24 }, { Text = heading, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false })
+			for i = 1, math.min(fit, #rows) do
+				local y = page.y + 30 + (i - 1) * Layout.ROW_H
+				text(layer, { x = page.x + inset, y = y, w = math.floor(innerW * 0.62), h = Layout.ROW_H }, { Text = rows[i].label, Font = Enum.Font.GothamMedium, TextColor3 = INK_DIM, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false })
+				text(layer, { x = page.x + inset + math.floor(innerW * 0.5), y = y, w = innerW - math.floor(innerW * 0.5), h = Layout.ROW_H }, { Text = rows[i].value, TextXAlignment = Enum.TextXAlignment.Right, TextWrapped = false })
 			end
 		end
-
-		-- right page: the newest runs, won in red ink and lost in blue (as in the book)
-		local rp = placed.pages[2]
-		if rp then
-			local inset = Layout.inset(rp.w)
-			local innerW = rp.w - 2 * inset
-			local fit = Layout.rowsFit(rp.h - 30, Layout.ROW_H)
-			text(layer, { x = rp.x + inset, y = rp.y + 4, w = innerW, h = 24 }, { Text = "Recent Runs", TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false })
-			if #c.runs == 0 then
-				text(layer, { x = rp.x + inset, y = rp.y + 34, w = innerW, h = 48 }, { Text = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("EmptyStates")).screenLine("ledgerRuns"), Font = Enum.Font.GothamMedium, TextColor3 = INK_DIM, TextXAlignment = Enum.TextXAlignment.Left })
+		local function pageLines(page, heading, lines, emptyText)
+			local inset = Layout.inset(page.w)
+			local innerW = page.w - 2 * inset
+			local fit = Layout.rowsFit(page.h - 52, Layout.ROW_H)
+			text(layer, { x = page.x + inset, y = page.y + 4, w = innerW, h = 24 }, { Text = heading, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false })
+			if #lines == 0 then
+				text(layer, { x = page.x + inset, y = page.y + 34, w = innerW, h = 48 }, { Text = emptyText, Font = Enum.Font.GothamMedium, TextColor3 = INK_DIM, TextXAlignment = Enum.TextXAlignment.Left })
 			end
-			for i = 1, math.min(fit, #c.runs) do
-				text(layer, { x = rp.x + inset, y = rp.y + 30 + (i - 1) * Layout.ROW_H, w = innerW, h = Layout.ROW_H },
-					{ Text = c.runs[i].text, TextColor3 = c.runs[i].won and WIN_INK or LOSS_INK, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false })
+			for i = 1, math.min(fit, #lines) do
+				text(layer, { x = page.x + inset, y = page.y + 30 + (i - 1) * Layout.ROW_H, w = innerW, h = Layout.ROW_H },
+					{ Text = lines[i].text, TextColor3 = lines[i].won and WIN_INK or LOSS_INK, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false })
 			end
 		end
+		local function turnButton(page, name, dir)
+			local hit = Instance.new("TextButton")
+			hit.Name = name
+			hit.Text = ""
+			hit.AutoButtonColor = false
+			hit.BackgroundTransparency = 1
+			hit.BorderSizePixel = 0
+			hit.Position, hit.Size = UDim2.fromOffset(page.x, page.y), UDim2.fromOffset(page.w, page.h)
+			hit.ZIndex = 43
+			hit.Parent = layer
+			hit.MouseButton1Click:Connect(function() room.turn(dir) end)
+			return hit
+		end
+		local PAGES = 2
+		if room.page == 1 then
+			if lp then pageRows(lp, "The Ledger", c.rows) end
+			if rp then pageLines(rp, "Recent Runs", c.runs, require(Engine:WaitForChild("EmptyStates")).screenLine("ledgerRuns")) end
+		else
+			local hall = require(Engine:WaitForChild("LedgerPages")).hall(stats, titleDef and titleDef.title or nil)
+			local rows = {}
+			for _, l in ipairs(hall.life) do rows[#rows + 1] = { label = l.label, value = l.value } end
+			rows[#rows + 1] = { label = "Most played", value = patron and patron.name or "None yet" }
+			if lp then pageRows(lp, "Hall of Fame", rows) end
+			local best = {}
+			for _, e in ipairs(hall.bests) do best[#best + 1] = { text = runText(e), won = e.won == true } end
+			if rp then pageLines(rp, "Best Runs", best, "Finish a run and your best ones are kept here.") end
+		end
+		-- page turners over each page; a faint hint at the foot of the page says which way
+		if rp and room.page < PAGES then turnButton(rp, "TurnNext", 1) end
+		if lp and room.page > 1 then turnButton(lp, "TurnPrev", -1) end
+		if not (lp and room.page > 1) and lp then turnButton(lp, "PageSink", 0) end
+		if not (rp and room.page < PAGES) and rp then turnButton(rp, "PageSink2", 0) end
+		local function hint(page, txt, align)
+			text(layer, { x = page.x + 8, y = page.y + page.h - 22, w = page.w - 16, h = 18 }, { Text = txt, Font = Enum.Font.GothamMedium, TextSize = 13, TextColor3 = INK_DIM, TextXAlignment = align, TextWrapped = false })
+		end
+		if rp and room.page < PAGES then hint(rp, "Turn page  >", Enum.TextXAlignment.Right) end
+		if lp and room.page > 1 then hint(lp, "<  Turn back", Enum.TextXAlignment.Left) end
 
 		-- shelves: a gold title and the value in cream, wrapping on up to two lines each (whole text, no dots)
 		for i, sh in ipairs(c.shelves) do

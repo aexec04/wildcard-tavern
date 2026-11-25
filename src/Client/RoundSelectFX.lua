@@ -177,13 +177,21 @@ function FX.new(deps)
 		card.holdOff = card.holdOff or {}
 		for _, button in ipairs({ card.entry.selectButton, card.entry.skipButton }) do
 			if button and button.Parent then
-				local last = card.holdOff[button] or { x = 0, y = 0 }
-				local p, sz, bap = button.Position, button.Size, button.AnchorPoint
+				-- Work from the plate's RESTING position: stored the first time, and again whenever something else moves the plate.
+				-- Subtracting the last nudge from a position that had been reset elsewhere let the nudges pile up, and Select
+				-- slid down onto Skip. The position written here is remembered, so any other change counts as a new rest.
+				local st = card.holdOff[button]
+				if st and button.Position ~= st.applied then
+					st = nil
+				end
+				local rest = st and st.rest or button.Position
+				local sz, bap = button.Size, button.AnchorPoint
 				local w, h = sz.X.Scale * pw + sz.X.Offset, sz.Y.Scale * ph + sz.Y.Offset
-				local rect = { x = p.X.Scale * pw + p.X.Offset - last.x - bap.X * w, y = p.Y.Scale * ph + p.Y.Offset - last.y - bap.Y * h, w = w, h = h }
+				local rect = { x = rest.X.Scale * pw + rest.X.Offset - bap.X * w, y = rest.Y.Scale * ph + rest.Y.Offset - bap.Y * h, w = w, h = h }
 				local dx, dy = Plates.holdOffset(rect, ax, ay, card.hoverK.Value)
-				button.Position = UDim2.new(p.X.Scale, p.X.Offset - last.x + dx, p.Y.Scale, p.Y.Offset - last.y + dy)
-				card.holdOff[button] = { x = dx, y = dy }
+				local applied = UDim2.new(rest.X.Scale, rest.X.Offset + dx, rest.Y.Scale, rest.Y.Offset + dy)
+				button.Position = applied
+				card.holdOff[button] = { rest = rest, applied = applied }
 			end
 		end
 	end

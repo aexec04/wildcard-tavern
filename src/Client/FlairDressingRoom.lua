@@ -388,7 +388,8 @@ function FlairDressingRoom.build(deps, panel)
 		put(equipButton, d.canEquip)
 		put(unequipButton, d.canUnequip)
 		put(buyButton, d.canBuy)
-		put(previewButton, d.canPreview)
+		-- No Preview button: tapping any tile already plays it on the live preview, so the button only repeated that.
+		previewButton.Visible = false
 	end
 	equipButton.MouseButton1Click:Connect(function()
 		if chosenItem and chosenItem.state == "owned" then
