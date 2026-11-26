@@ -326,6 +326,13 @@ for _k in ("theme_gala_menu", "theme_gala_boss", "theme_gala_play"):
     CATEGORY_OPTS["table_scene"]["opaque"].append(_k)
     CATEGORY_OPTS["table_scene"]["sizes"][_k] = "1536x1024"
 CATEGORY_OPTS["table_scene"]["references"]["theme_gala_play"] = "art-wip/table_scene/table_play_ref.png" # same layout and camera as the classic play table
+# per Card Set painted tables: play edits the classic play table layout, boss is text only
+for _sid in ("dune_market", "marsh_lanterns", "harbor_lights", "summit_camp", "meadow_picnic", "riverside_evening", "festival_night", "closing_time"):
+    for _suf in ("play", "boss"):
+        _k = "theme_%s_%s" % (_sid, _suf)
+        CATEGORY_OPTS["table_scene"]["opaque"].append(_k)
+        CATEGORY_OPTS["table_scene"]["sizes"][_k] = "1536x1024"
+    CATEGORY_OPTS["table_scene"]["references"]["theme_%s_play" % _sid] = "art-wip/table_scene/table_play_ref.png"
 # Golden Gala palace button plates: edits of the classic plates, same aspect
 for _k, _ref in (("pk_gala_btn_dark", "pk_w_btn_dark"), ("pk_gala_btn_green", "pk_w_btn_green"), ("pk_gala_orn_btn_green", "pk_orn_btn_green")):
     CATEGORY_OPTS["painted_kit"]["references"][_k] = "art-wip/painted_kit/%s.png" % _ref

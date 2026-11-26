@@ -64,18 +64,18 @@ local LAYER_OF = { snow = "snow", ember = "sparks", dust = "dust", mote = "dust"
 -- boss and map ids are registered; their screens (Gameplay2, Tavern Map) read the art key when those lanes wire it.
 local THEME_ART = {
 	winter_evening = { menuBackdrop = "table_scene:theme_ice_menu", bossTableBackground = "table_scene:theme_ice_boss", mapBackdrop = "table_scene:theme_ice_map", shopBackdrop = "shop_scene:shop_room_frost" },
-	festival_night = { shopBackdrop = "shop_scene:shop_room_fest" },
-	closing_time = { shopBackdrop = "shop_scene:shop_room_close" },
-	dune_market = { shopBackdrop = "shop_scene:shop_room_dune" },
-	marsh_lanterns = { shopBackdrop = "shop_scene:shop_room_marsh" },
+	festival_night = { tablePlay = "table_scene:theme_festival_night_play", bossTableBackground = "table_scene:theme_festival_night_boss", shopBackdrop = "shop_scene:shop_room_fest" },
+	closing_time = { tablePlay = "table_scene:theme_closing_time_play", bossTableBackground = "table_scene:theme_closing_time_boss", shopBackdrop = "shop_scene:shop_room_close" },
+	dune_market = { tablePlay = "table_scene:theme_dune_market_play", bossTableBackground = "table_scene:theme_dune_market_boss", shopBackdrop = "shop_scene:shop_room_dune" },
+	marsh_lanterns = { tablePlay = "table_scene:theme_marsh_lanterns_play", bossTableBackground = "table_scene:theme_marsh_lanterns_boss", shopBackdrop = "shop_scene:shop_room_marsh" },
 	snowy_hearth = { shopBackdrop = "shop_scene:shop_room_hearth" },
-	harbor_lights = { shopBackdrop = "shop_scene:shop_room_harbor" },
+	harbor_lights = { tablePlay = "table_scene:theme_harbor_lights_play", bossTableBackground = "table_scene:theme_harbor_lights_boss", shopBackdrop = "shop_scene:shop_room_harbor" },
 	tavern_feast = { shopBackdrop = "shop_scene:shop_room_feast" },
 	harvest_table = { shopBackdrop = "shop_scene:shop_room_harvest" },
 	winter_table = { shopBackdrop = "shop_scene:shop_room_wtable" },
-	meadow_picnic = { shopBackdrop = "shop_scene:shop_room_meadow" },
-	riverside_evening = { shopBackdrop = "shop_scene:shop_room_river" },
-	summit_camp = { shopBackdrop = "shop_scene:shop_room_summit" },
+	meadow_picnic = { tablePlay = "table_scene:theme_meadow_picnic_play", bossTableBackground = "table_scene:theme_meadow_picnic_boss", shopBackdrop = "shop_scene:shop_room_meadow" },
+	riverside_evening = { tablePlay = "table_scene:theme_riverside_evening_play", bossTableBackground = "table_scene:theme_riverside_evening_boss", shopBackdrop = "shop_scene:shop_room_river" },
+	summit_camp = { tablePlay = "table_scene:theme_summit_camp_play", bossTableBackground = "table_scene:theme_summit_camp_boss", shopBackdrop = "shop_scene:shop_room_summit" },
 	golden_gala = { menuBackdrop = "table_scene:theme_gala_menu", bossTableBackground = "table_scene:theme_gala_boss", tablePlay = "table_scene:theme_gala_play", shopBackdrop = "shop_scene:shop_room_gala" },
 }
 
