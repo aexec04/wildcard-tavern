@@ -166,33 +166,17 @@ function FX.new(deps)
 	end
 
 	-- ===== card hover =====
-	local Plates = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("RoundSelectPlates"))
-	-- The hovered card grows about its anchor, which would carry its Select and Skip plates away from a pointer that just arrived on them
-	-- (a click right after arriving could miss). Each plate is shifted back by the grow, so its centre stays where it was at rest.
+	-- Select and Skip now grow and move with the hovered card, like everything else on it (they used to be shifted back so they stayed
+	-- put under the pointer). This only puts a plate back on its resting position if an old offset is still applied.
 	local function holdPlates(card)
-		local panel = card.entry.panel
-		local ap = panel.AnchorPoint
-		local ax, ay = ap.X * panel.Size.X.Offset, ap.Y * panel.Size.Y.Offset
-		local pw, ph = panel.Size.X.Offset, panel.Size.Y.Offset
-		card.holdOff = card.holdOff or {}
+		local held = card.holdOff
+		if not held then return end
 		for _, button in ipairs({ card.entry.selectButton, card.entry.skipButton }) do
-			if button and button.Parent then
-				-- Work from the plate's RESTING position: stored the first time, and again whenever something else moves the plate.
-				-- Subtracting the last nudge from a position that had been reset elsewhere let the nudges pile up, and Select
-				-- slid down onto Skip. The position written here is remembered, so any other change counts as a new rest.
-				local st = card.holdOff[button]
-				if st and button.Position ~= st.applied then
-					st = nil
-				end
-				local rest = st and st.rest or button.Position
-				local sz, bap = button.Size, button.AnchorPoint
-				local w, h = sz.X.Scale * pw + sz.X.Offset, sz.Y.Scale * ph + sz.Y.Offset
-				local rect = { x = rest.X.Scale * pw + rest.X.Offset - bap.X * w, y = rest.Y.Scale * ph + rest.Y.Offset - bap.Y * h, w = w, h = h }
-				local dx, dy = Plates.holdOffset(rect, ax, ay, card.hoverK.Value)
-				local applied = UDim2.new(rest.X.Scale, rest.X.Offset + dx, rest.Y.Scale, rest.Y.Offset + dy)
-				button.Position = applied
-				card.holdOff[button] = { rest = rest, applied = applied }
+			local st = held[button]
+			if st and button and button.Parent and button.Position == st.applied then
+				button.Position = st.rest
 			end
+			held[button] = nil
 		end
 	end
 

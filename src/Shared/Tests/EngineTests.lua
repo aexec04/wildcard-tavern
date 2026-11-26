@@ -53617,7 +53617,7 @@ table.insert(tests, { name = "Daily strip: the timer and the whole Goals line fi
 	end
 end })
 
-table.insert(tests, { name = "Round Select: the Select and Skip plate centres are the same at rest and while the card is hovered", fn = function()
+table.insert(tests, { name = "RoundSelectPlates.holdOffset maths (the card no longer uses it: Select and Skip now move with the hovered card)", fn = function()
 	local P = require(script.Parent.Parent.Engine.RoundSelectPlates)
 	for _, anchor in ipairs({ { 0, 0 }, { 170, 310 }, { 340, 620 } }) do
 		for _, k in ipairs({ 1, 1.02, 1.04, 1.05 }) do
@@ -55663,6 +55663,7 @@ table.insert(tests, { name = "Painted rooms: a wide short room (1480x560) shows 
 end })
 
 return tests
+
 
 
 
