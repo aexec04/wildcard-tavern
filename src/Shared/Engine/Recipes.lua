@@ -598,8 +598,15 @@ do
 		["Straight Flush"]    = { name = "Grand Tasting Recipe", icon = "🎂", flavorText = "The fanciest cake the kitchen has ever baked." },
 	}
 
+	-- Build hands land rarely, so their Menu Recipe levels them twice (a committed build needs the supply to keep up).
+	local MENU_LEVELS = {
+		["Three of a Kind"] = 2, ["Straight"] = 2, ["Flush"] = 2, ["Full House"] = 2, ["Four of a Kind"] = 2,
+	}
+	-- A Straight Flush is also a Straight and a Flush, so its Recipe levels those two as well (one level each).
+	local ALSO_LEVELS = { ["Straight Flush"] = { "Straight", "Flush" } }
 	Recipes.MenuRecipes = {}
 	for handName in pairs(Scoring.HandBase) do
+		local levels = MENU_LEVELS[handName] or 1
 		local flavor = flavorNames[handName] or { name = handName .. " Recipe", icon = "📖" }
 		table.insert(Recipes.MenuRecipes, {
 			id = "level_" .. handName:gsub("%s+", "_"):lower(),
@@ -607,10 +614,17 @@ do
 			icon = flavor.icon,
 			handName = handName,
 			price = 3,
-			description = "Levels up " .. handName .. " (+chips/+mult every time you play one).",
+			handLevelAmount = levels,
+			alsoLevels = ALSO_LEVELS[handName],
+			description = ALSO_LEVELS[handName] and ("Levels up " .. handName .. ", Straight and Flush by 1.")
+				or levels > 1 and ("Levels up " .. handName .. " by " .. levels .. " (+chips/+mult every time you play one).")
+				or ("Levels up " .. handName .. " (+chips/+mult every time you play one)."),
 			flavorText = flavor.flavorText or "A dependable dish from the tavern kitchen.",
 			apply = function(state)
-				state.handLevels[handName] = (state.handLevels[handName] or 0) + 1
+				state.handLevels[handName] = (state.handLevels[handName] or 0) + levels
+				for _, other in ipairs(ALSO_LEVELS[handName] or {}) do
+					state.handLevels[other] = (state.handLevels[other] or 0) + 1
+				end
 				return true, handName .. " leveled up!"
 			end,
 		})
@@ -996,13 +1010,13 @@ do
 		table.insert(Recipes.SecretRecipes, def)
 	end
 	levelRecipe({ id = "pair_platter", name = "Pair Platter", icon = "🍽️", price = 5,
-		description = "Levels up Pair and Two Pair by 1.", flavorText = "Two plates side by side." }, { "Pair", "Two Pair" }, 1)
+		description = "Levels up Pair and Two Pair by 2.", flavorText = "Two plates side by side." }, { "Pair", "Two Pair" }, 2)
 	levelRecipe({ id = "suit_platter", name = "Suit Platter", icon = "🥗", price = 5,
-		description = "Levels up Flush and Straight Flush by 1.", flavorText = "Everything on the plate matches." }, { "Flush", "Straight Flush" }, 1)
+		description = "Levels up Flush and Straight Flush by 2.", flavorText = "Everything on the plate matches." }, { "Flush", "Straight Flush" }, 2)
 	levelRecipe({ id = "row_platter", name = "Row Platter", icon = "🍱", price = 5,
-		description = "Levels up Straight and Three of a Kind by 1.", flavorText = "Neat rows and hearty thirds." }, { "Straight", "Three of a Kind" }, 1)
+		description = "Levels up Straight and Three of a Kind by 2.", flavorText = "Neat rows and hearty thirds." }, { "Straight", "Three of a Kind" }, 2)
 	levelRecipe({ id = "feast_platter", name = "Feast Platter", icon = "🍖", price = 5,
-		description = "Levels up Full House and Four of a Kind by 1.", flavorText = "The big table finally gets its feast." }, { "Full House", "Four of a Kind" }, 1)
+		description = "Levels up Full House and Four of a Kind by 2.", flavorText = "The big table finally gets its feast." }, { "Full House", "Four of a Kind" }, 2)
 	levelRecipe({ id = "single_serving", name = "Single Serving", icon = "🥣", price = 4,
 		description = "Levels up High Card by 3.", flavorText = "One small bowl, made very well." }, { "High Card" }, 3)
 	table.insert(Recipes.SecretRecipes, {

@@ -28,7 +28,7 @@ TutorialScript.Stages = {
 -- pair and the two pair already cleared it, so the flush and the straight flush, the two lessons about big hands,
 -- were never dealt. Through the engine the four hands score 48, 96, 390 and 1080: the first three reach 534, just
 -- short of TARGET, and the straight flush carries the round far over it (a test plays all four).
-TutorialScript.TARGET = 600
+TutorialScript.TARGET = 700
 
 -- Gives a fresh tutorial run its target: the run's own target multiplier is scaled, so Round Select, the board and the
 -- engine all read the same number (RunState.targetForRound).
