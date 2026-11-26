@@ -18,6 +18,7 @@
 -- Roblox's Luau dialect adds a few extra stdlib functions on top of vanilla
 -- Lua (e.g. table.find). Polyfill the ones our engine code uses so it can
 -- run under a plain `lua5.x` interpreter too.
+math.clamp = math.clamp or function(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 if not table.find then
 	table.find = function(t, value)
 		for i, v in ipairs(t) do

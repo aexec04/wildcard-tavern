@@ -7,6 +7,11 @@
 	SoundFX.ladderSpeed(n)                 the scoring tally ladder: the n-th tick of a hand (1 = the first) rises a half step per tick, capped at +12
 	SoundFX.tick(kind, chipOrMultCount, lastMultCount)   { speed, volume } for a "chips", "mult" or "xmult" tick; an xmult tick sits an octave
 	                                       over the last mult tick
+	SoundFX.tallyPlan(breakdown, baseCount)  one sound plan per score entry: each SCORING CARD (its first entry, a retrigger counts again) is a ladder note
+	                                       { role = "card", rung, sound = "chips", speed = ladderSpeed(rung), volume }; every other entry (Garnish, Special and Stamp
+	                                       extras, held cards, Patrons) is a fixed pitch accent { role = "accent" or "patron", sound, speed, volume } that never moves the ladder
+	SoundFX.ladderLength(plan)             how many ladder notes a tally plan holds (= scoring card triggers)
+	SoundFX.TALLY_SPEED                    fixed PlaybackSpeed of the final total count up ticks (no rise)
 	SoundFX.jitter(base, pct, roll, last)  base varied by up to plus or minus pct, never equal to `last` (roll is a number 0 to 1)
 	SoundFX.JITTERED                       cues that get pitch (6 percent) and volume (8 percent) jitter
 	SoundFX.minInterval(cue)               seconds between two plays of a cue (hover 0.08, the rest 0.05)
@@ -42,6 +47,54 @@ function SoundFX.tick(kind, count, lastMultCount)
 	end
 	local n = math.max(1, tonumber(count) or 1)
 	return { speed = SoundFX.ladderSpeed(n), volume = math.min(0.6, 0.3 + 0.02 * (n - 1)) }
+end
+
+-- TALLY PLAN. Entries of the breakdown after the hand's own base entries. A card's trigger is a run of entries with the same source card,
+-- in the order chips, mult, xmult, tips; the first entry of a run is the card's note on the ladder, the rest are accents. A second
+-- run for the same card (a retrigger) is a new note. Patron and held card entries are never ladder notes.
+local KIND_ORDER = { chips = 1, mult = 2, xmult = 3, tips = 4 }
+SoundFX.ACCENTS = {
+	-- a card's extra effect: the mult/xmult sound (never the chip sound the ladder uses), one fixed pitch per kind
+	accent = { chips = { sound = "mult", speed = 1.0, volume = 0.35 }, mult = { sound = "mult", speed = 0.85, volume = 0.4 },
+		xmult = { sound = "xmult", speed = 1.0, volume = 0.45 }, tips = { sound = "mult", speed = 1.4, volume = 0.3 } },
+	-- a Patron trigger: its own bright accent on the xmult sound, an xmult Patron lower and louder
+	patron = { chips = { sound = "xmult", speed = 1.2, volume = 0.4 }, mult = { sound = "xmult", speed = 1.2, volume = 0.4 },
+		xmult = { sound = "xmult", speed = 0.9, volume = 0.5 }, tips = { sound = "xmult", speed = 1.2, volume = 0.35 } },
+}
+SoundFX.TALLY_SPEED = 0.8 -- the final total count up: a flat, lower tick, so it never reads as more ladder
+
+function SoundFX.tallyPlan(breakdown, baseCount)
+	local plan, rung = {}, 0
+	local prevCard, prevOrder = nil, 0
+	for i = (baseCount or 0) + 1, #(breakdown or {}) do
+		local e = breakdown[i]
+		local kind = KIND_ORDER[e.kind] and e.kind or "mult"
+		local src = e.source or {}
+		local entry
+		if src.type == "card" then
+			local order = KIND_ORDER[kind]
+			if src.card ~= prevCard or order <= prevOrder then
+				rung = rung + 1
+				entry = { role = "card", rung = rung, sound = "chips", speed = SoundFX.ladderSpeed(rung), volume = math.min(0.6, 0.3 + 0.02 * (rung - 1)) }
+			else
+				local a = SoundFX.ACCENTS.accent[kind]
+				entry = { role = "accent", sound = a.sound, speed = a.speed, volume = a.volume }
+			end
+			prevCard, prevOrder = src.card, order
+		else
+			prevCard, prevOrder = nil, 0
+			local a = SoundFX.ACCENTS[src.type == "patron" and "patron" or "accent"][kind]
+			entry = { role = src.type == "patron" and "patron" or "accent", sound = a.sound, speed = a.speed, volume = a.volume }
+		end
+		plan[i] = entry
+	end
+	return plan
+end
+
+function SoundFX.ladderLength(plan)
+	local n = 0
+	for _, e in pairs(plan or {}) do if e.role == "card" then n = n + 1 end end
+	return n
 end
 
 function SoundFX.jitter(base, pct, roll, last)

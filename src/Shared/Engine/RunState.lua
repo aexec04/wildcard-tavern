@@ -87,29 +87,26 @@ RunState.DefaultConfig = {
 	Public (not just internal) so tests/UI can reason about either knob on
 	its own without re-deriving the formula.
 ]]
-local TARGET_BASE_SCORE = 65
-local TARGET_NIGHT_GROWTH = 2.15
+local TARGET_BASE_SCORE = 100
 local BLIND_MULTIPLIER_SMALL = 1
 local BLIND_MULTIPLIER_BIG = 1.5
 local BOSS_BLIND_MULTIPLIER_MIN = 2
 local BOSS_BLIND_MULTIPLIER_MAX = 2.5
 
--- Modest lift for Nights 2 and 3: the sim's strong bot cleared both 100% of the time.
--- Night 1 stays as is (WelcomeEase and the first-five-minutes win). Nights 4 and 5 got a 10 percent step
--- after the --late sim cleared them 89 to 92 percent with a 4 Patron build. Night 6 and later unchanged.
--- Night boons, marks and the strategy Patrons made Night 5 clear 94 to 99 percent and Night 6 92 percent for the greedy and
--- decent bots (the --night-rates sim), so Night 5 got a second step and Night 6 a first one. Nights 2 to 4 stay easy on purpose:
--- a step of 25 to 30 percent moved them under 1 point, and a new player is far below these bots.
-local NIGHT_TUNE = { [2] = 1.12, [3] = 1.2, [4] = 1.1, [5] = 1.25, [6] = 1.1 }
-
--- Endless Nights (past the Night 8 cap) climb a little slower per Night, so a good run ends around Night 10 to 14
--- (the --endless sim). Nights 1 to 8 are untouched.
+-- Night curve (user decision Nov 26, 2026): the SHAPE of the reference game, steep early and flattening late.
+-- Each Night base is the previous one times a step ratio, and the ratios only ever fall (never rise) through Night 8.
+-- Night 1 is the anchor; WelcomeEase (first run easing) is applied elsewhere and is untouched.
+-- Endless Nights (past Night 8) keep one steady ratio of about 1.5, close to the Night 7 to 8 step, so there is no
+-- spike or drop at Night 8 to 9.
+local NIGHT_STEP = { [2] = 2.67, [3] = 2.5, [4] = 2.5, [5] = 2.2, [6] = 1.82, [7] = 1.75, [8] = 1.43 }
 local ENDLESS_NIGHT_GROWTH = 1.5
 local ENDLESS_FROM_NIGHT = 8
 
 function RunState.nightBaseScoreFor(night)
-	local plainNights = math.min(night, ENDLESS_FROM_NIGHT)
-	local base = TARGET_BASE_SCORE * (TARGET_NIGHT_GROWTH ^ (plainNights - 1)) * (NIGHT_TUNE[night] or 1)
+	local base = TARGET_BASE_SCORE
+	for n = 2, math.min(night, ENDLESS_FROM_NIGHT) do
+		base = base * NIGHT_STEP[n]
+	end
 	if night > ENDLESS_FROM_NIGHT then
 		base = base * (ENDLESS_NIGHT_GROWTH ^ (night - ENDLESS_FROM_NIGHT))
 	end

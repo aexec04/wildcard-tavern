@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Engine = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine")
 local Rules = require(Engine:WaitForChild("Gameplay2Score"))
+local SoundFX = require(Engine:WaitForChild("SoundFX"))
 local PlayerProfile = require(Engine:WaitForChild("PlayerProfile"))
 local ClientSettings = require(script.Parent.ClientSettings)
 local Cue = require(script.Parent.Cue)
@@ -73,7 +74,7 @@ function M.play(scoreNum, burstParent, oldScore, newScore, setText, target)
 		for i, v in ipairs(plan.steps) do
 			if id ~= running or skipped then break end
 			setText(v)
-			Cue.play("score_tick", 1, Rules.pitch(i, n))
+			Cue.play("score_tick", 1, SoundFX.TALLY_SPEED) -- flat pitch: the card ladder belongs to the scoring cards, not the total
 			task.wait(plan.stepDur)
 		end
 		conn:Disconnect()

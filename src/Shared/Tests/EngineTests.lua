@@ -56096,5 +56096,60 @@ table.insert(tests, { name = "House Passes: the Grand Opening Special is marked 
 	expectEqual(HP.USED_BADGE, "USED")
 end })
 
+table.insert(tests, { name = "Scoring sound: one ladder note per scoring card (1 to 5 cards), Patron and effect entries never move the ladder, pitch rises strictly to the cap", fn = function()
+	local FX = require(script.Parent.Parent.Engine.SoundFX)
+	local function handBreakdown(nCards, withPatrons, retriggerFirst)
+		local b = { { kind = "chips", amount = 10, source = { type = "hand" } }, { kind = "mult", amount = 2, source = { type = "hand" } } }
+		for c = 1, nCards do
+			local card = { id = c }
+			local src = { type = "card", card = card }
+			local triggers = (retriggerFirst and c == 1) and 2 or 1
+			for _ = 1, triggers do
+				b[#b + 1] = { kind = "chips", amount = 5, source = src }
+				if c == 2 then b[#b + 1] = { kind = "mult", amount = 4, source = src }; b[#b + 1] = { kind = "xmult", amount = 1.5, source = src } end
+			end
+			if withPatrons then b[#b + 1] = { kind = "mult", amount = 3, source = { type = "patron", patronId = "p" .. c } } end
+		end
+		if withPatrons then b[#b + 1] = { kind = "xmult", amount = 2, source = { type = "patron", patronId = "px" } } end
+		return b
+	end
+	for n = 1, 5 do
+		local plain = FX.tallyPlan(handBreakdown(n, false), 2)
+		local busy = FX.tallyPlan(handBreakdown(n, true), 2)
+		assert(FX.ladderLength(plain) == n, n .. " card hand plays exactly " .. n .. " ladder notes, got " .. FX.ladderLength(plain))
+		assert(FX.ladderLength(busy) == n, "Patron triggers do not add ladder notes (" .. n .. " cards)")
+		local last, count = 0, 0
+		for i = 3, #busy do
+			local e = busy[i]
+			if e.role == "card" then
+				count = count + 1
+				assert(e.rung == count, "rungs count up by one per card")
+				assert(e.speed > last or e.speed == FX.ladderSpeed(FX.LADDER_CAP + 1), "pitch rises each card")
+				if count <= FX.LADDER_CAP then assert(e.speed > last, "strictly rising below the cap") end
+				last = e.speed
+			else
+				assert(e.role ~= "card" and e.speed == FX.ACCENTS[e.role][({ chips = "chips", mult = "mult", xmult = "xmult", tips = "tips" })[busy[i] and (handBreakdown(n, true)[i].kind)]].speed, "accents are fixed pitch")
+			end
+		end
+	end
+	assert(math.abs(FX.tallyPlan(handBreakdown(1, false), 2)[3].speed - 1) < 1e-9, "a 1 card hand plays one note at base pitch")
+	-- a retrigger is another ladder note; a card's own mult and xmult entries are accents, not notes
+	local rt = FX.tallyPlan(handBreakdown(3, false, true), 2)
+	assert(FX.ladderLength(rt) == 4, "a retriggered card advances the ladder again")
+	local b2 = handBreakdown(2, false)
+	local p2 = FX.tallyPlan(b2, 2)
+	assert(p2[5].role == "accent" and p2[6].role == "accent" and p2[4].role == "card", "mult and xmult of a card are accents under its note")
+	-- the cap: 14 cards in a row stop rising after 12 semitones
+	local big = { { kind = "chips", source = { type = "hand" } }, { kind = "mult", source = { type = "hand" } } }
+	for c = 1, 14 do big[#big + 1] = { kind = "chips", amount = 1, source = { type = "card", card = { c } } } end
+	local bp = FX.tallyPlan(big, 2)
+	for r = 2, 13 do assert(bp[r + 2].speed > bp[r + 1].speed, "rises to the cap") end
+	assert(math.abs(bp[15].speed - 2) < 1e-9 and math.abs(bp[16].speed - 2) < 1e-9, "capped at an octave")
+	-- accents stay inside the volume rule (0.05 to 0.7) and fixed
+	for _, group in pairs(FX.ACCENTS) do
+		for _, a in pairs(group) do assert(a.volume >= 0.05 and a.volume <= 0.7 and a.speed > 0, "accent volume in range") end
+	end
+	assert(FX.TALLY_SPEED > 0 and FX.TALLY_SPEED == 0.8, "the total count up has one fixed pitch")
+end })
 
 return tests

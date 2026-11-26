@@ -555,6 +555,12 @@ return function(deps)
 		end
 	end
 
+	local function tickSoundByName(name)
+		if name == "chips" then return chipTickSound end
+		if name == "mult" then return multTickSound end
+		return xmultTickSound
+	end
+
 	local function tickSoundFor(kind)
 		if kind == "chips" or kind == "tips" then
 			return chipTickSound
@@ -1364,7 +1370,7 @@ return function(deps)
 			-- empty ticks before anything interesting happens (Engine/PlayReport.baseOf).
 			local baseChips, baseMult, baseCount = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("PlayReport")).baseOf(breakdown)
 			local runningChips, runningMult, runningXMult = baseChips, baseMult, 1
-			local chipTicks, multTicks = 0, 0 -- the pitch ladder: each tick of a kind rises a half step (Engine/SoundFX)
+			local tallySounds = SoundFX.tallyPlan(breakdown, baseCount) -- one sound per entry: card ladder notes and fixed accents
 
 			for i = baseCount + 1, #breakdown do
 				local entry = breakdown[i]
@@ -1411,17 +1417,13 @@ return function(deps)
 					-- Play Hand (myToken/i are both per-sequence, not global).
 					-- SOUND PASS: a half step up per tick (capped at +12 semitones), the volume climbing a little, and an xmult tick an octave
 					-- over the last mult tick (Engine/SoundFX.tick)
-					local plan
-					if entry.kind == "xmult" then
-						plan = SoundFX.tick("xmult", 1, multTicks)
-					elseif entry.kind == "mult" then
-						multTicks = multTicks + 1
-						plan = SoundFX.tick("mult", multTicks)
-					else
-						chipTicks = chipTicks + 1
-						plan = SoundFX.tick("chips", chipTicks)
+					-- Scoring sound (Engine/SoundFX.tallyPlan): each SCORING CARD is one note on the rising ladder (a retrigger is another note),
+					-- so a 1 card hand is one note and a 5 card hand five. Garnish/Special/Stamp extras and Patron triggers are fixed pitch accents
+					-- that never move the ladder. (Replaces the per kind ladder, SoundFX.tick("xmult", 1, multTicks), kept in SoundFX for old callers.)
+					local plan = tallySounds[i]
+					if plan then
+						playPitched(tickSoundByName(plan.sound), plan.speed, plan.volume)
 					end
-					playPitched(tickSoundFor(entry.kind), plan.speed, plan.volume)
 
 					-- SOURCE-AWARE CHOREOGRAPHY: trace this entry back to
 					-- the card/Patron that caused it (see Scoring.lua's
