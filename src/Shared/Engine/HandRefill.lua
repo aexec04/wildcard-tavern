@@ -54,4 +54,9 @@ function HandRefill.mustHideHand(bandBottom, handTop)
 	return bandBottom > handTop + HandRefill.OVERLAP_OK
 end
 
+-- an outline (a pick ring, a card copy's edge) is only ever drawn while its own card is, and never over a modal
+function HandRefill.outlineShows(cardVisible, modalOpen)
+	return cardVisible == true and modalOpen ~= true
+end
+
 return HandRefill

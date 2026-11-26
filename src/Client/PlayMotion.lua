@@ -140,6 +140,20 @@ function M.install(deps)
 		end
 		return selected
 	end
+	-- a card copy flying over the table (the played row, a discard flight) is never drawn over a modal (Deck, Patrons, Recipes,
+	-- Settings): while one is open the copies are hidden, and they come back when it closes (Engine/HandRefill.outlineShows)
+	local lastGhostSweep = 0
+	local function sweepGhosts(modal)
+		local HR = require(Engine:WaitForChild("HandRefill"))
+		for _, g in ipairs(root:GetChildren()) do
+			if g:IsA("GuiObject") and (g.Name == "ScoreGhost" or g.Name == "DiscardGhost") then
+				local hid = g:GetAttribute("ModalHid") == true
+				local shows = HR.outlineShows(not hid and g.Visible or hid, modal)
+				if not shows and not hid and g.Visible then g.Visible = false; g:SetAttribute("ModalHid", true)
+				elseif shows and hid then g.Visible = true; g:SetAttribute("ModalHid", nil) end
+			end
+		end
+	end
 	RunService.RenderStepped:Connect(function(dt)
 		if not handFrame.Visible then return end
 		pcall(placeGlow)
@@ -155,6 +169,7 @@ function M.install(deps)
 		sx += (nx - sx) * a
 		sy += (ny - sy) * a
 		local okD, selectedCount = pcall(applyDepth)
+		if os.clock() - lastGhostSweep > 0.2 then lastGhostSweep = os.clock(); pcall(sweepGhosts, modal) end
 		if not fanChecked and okD then
 			fanChecked = true
 			task.defer(function()

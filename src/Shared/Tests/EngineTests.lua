@@ -56463,5 +56463,18 @@ table.insert(tests, { name = "No score marks exist only on the live table: Engin
 end })
 
 
+tests[#tests + 1] = ({ name = "Hand outlines: an outline is shown only while its card is visible and never over a modal, and a card copy carries no pick outline or hover rim of the real card", fn = function()
+	local HR = require(script.Parent.Parent.Engine.HandRefill)
+	expectTrue(HR.outlineShows(true, false), "a visible card shows its outline")
+	expectTrue(not HR.outlineShows(false, false), "no outline when its card is not visible")
+	expectTrue(not HR.outlineShows(true, true), "no outline over an open modal (Deck, Patrons, Recipes, Settings)")
+	expectTrue(not HR.outlineShows(false, true), "hidden card and modal: no outline")
+	if not io then return end
+	local function read(p) local f = io.open(p, "r"); if not f then return nil end local s = f:read("*a"); f:close(); return s end
+	local pm, hub = read("src/Client/PlayMotion.lua"), read("src/Client/init.client.lua")
+	if pm then expectTrue(pm:find("sweepGhosts", 1, true) ~= nil and pm:find("outlineShows", 1, true) ~= nil, "card copies on the table hide while a modal is open") end
+	if hub then expectTrue(hub:find('d.Name == "HoverRim"', 1, true) ~= nil, "the score ghost drops the real card's outline parts") end
+end })
+
 return tests
 

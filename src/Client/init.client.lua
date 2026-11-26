@@ -1733,6 +1733,9 @@ local function buildScoreSourceInfo(indices, wild) -- wild: the preview's wildca
 			ghost.Name = "ScoreGhost"
 			ghost.Active = false
 			ghost.AutoButtonColor = false
+			for _, d in ipairs(ghost:GetChildren()) do -- the real card's pick outline, hover rim and contact shadow are not the ghost's: a copy drew them at the card's old size and tilt
+				if d:IsA("UIStroke") or d.Name == "HoverRim" or d.Name == "HoverBrighten" or d.Name == "HoverShineClip" or d.Name == "ContactShadow" then d:Destroy() end
+			end
 			ghost.AnchorPoint = Vector2.new(0, 0)
 			ghost.Position = UDim2.fromOffset(absPos.X, absPos.Y)
 			ghost.Size = UDim2.fromOffset(absSize.X, absSize.Y)
