@@ -55662,8 +55662,70 @@ table.insert(tests, { name = "Painted rooms: a wide short room (1480x560) shows 
 	expectFalse(require(Engine.BadgeRoomLayout).paintedRects(220, 600).ok, "a very narrow room still keeps the drawn room")
 end })
 
+table.insert(tests, { name = "Every Engine function the server and client call exists on its module (no nil module function at startup)", fn = function()
+	if not (io and io.popen) then return end
+	local files = { "src/Server/init.server.lua" }
+	local p = assert(io.popen("ls src/Client/*.lua 2>/dev/null"))
+	for line in p:lines() do files[#files + 1] = line end
+	p:close()
+	local cache, missing, checked = {}, {}, 0
+	local function modFn(name, fn, file)
+		if cache[name] == nil then
+			local ok, m = pcall(function() return require(script.Parent.Parent.Engine[name]) end)
+			cache[name] = ok and type(m) == "table" and m or false
+		end
+		local m = cache[name]
+		if not m then return end -- not an Engine module, or one that returns a function
+		checked = checked + 1
+		if type(m[fn]) ~= "function" then missing[#missing + 1] = name .. "." .. fn .. " (" .. file .. ")" end
+	end
+	local NAME = "([%w_]+)"
+	local MODPATS = {
+		"require%(%s*Engine%." .. NAME .. "%s*%)",
+		"require%(%s*Engine:WaitForChild%(\"" .. NAME .. "\"%)%s*%)",
+		":WaitForChild%(\"Engine\"%):WaitForChild%(\"" .. NAME .. "\"%)%s*%)",
+	}
+	for _, file in ipairs(files) do
+		local f = assert(io.open(file, "r")); local c = f:read("a"); f:close()
+		c = c:gsub("%-%-%[(=*)%[.-%]%1%]", ""):gsub("%-%-[^\n]*", "") -- comments name functions too
+		for _, pat in ipairs(MODPATS) do
+			-- direct calls: require(Engine.Name).fn(
+			for name, fn in c:gmatch(pat:gsub("%%s%*%%%)$", "%%s*%%)") .. "%.([%w_]+)%s*%(") do modFn(name, fn, file) end
+			-- aliases: local X = require(...Name) then X.fn(
+			for alias, name, after in c:gmatch("local%s+([%w_]+)%s*=%s*" .. pat .. "()") do
+				local nextCh = c:sub(after, after)
+				local from = (nextCh == "." or nextCh == ":" or nextCh == "(") and #c + 2 or 1 -- X = require(M).new(...) holds an instance, not the module
+				while true do
+					local a, b, fn = c:find("%f[%w_]" .. alias .. "%.([%w_]+)%s*%(", from)
+					if not a then break end
+					local prev = a > 1 and c:sub(a - 1, a - 1) or ""
+					local guarded = c:find(alias .. "." .. fn .. " and ", 1, true) or c:find(" and " .. alias .. "." .. fn .. " then", 1, true) -- an optional call, tested for first
+					if prev ~= "." and prev ~= ":" and not guarded then modFn(name, fn, file) end
+					from = b + 1
+				end
+			end
+		end
+	end
+	assert(checked > 100, "the scan found module calls (" .. checked .. ")")
+	table.sort(missing)
+	assert(#missing == 0, "calls to a function the module does not have: " .. table.concat(missing, ", "))
+end })
+
+table.insert(tests, { name = "No Engine module defines a top level function field inside another function (it would not exist until that function ran)", fn = function()
+	if not (io and io.popen) then return end
+	local p = assert(io.popen("ls src/Shared/Engine/*.lua 2>/dev/null"))
+	local bad = {}
+	for file in p:lines() do
+		local f = assert(io.open(file, "r"))
+		local n = 0
+		for line in f:lines() do
+			n = n + 1
+			if line:find("^\t+function [%u][%w_]*%.[%w_]+%s*%(") then bad[#bad + 1] = file:match("[^/]+$") .. ":" .. n end
+		end
+		f:close()
+	end
+	p:close()
+	assert(#bad == 0, "indented module function definition: " .. table.concat(bad, ", "))
+end })
+
 return tests
-
-
-
-
