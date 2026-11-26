@@ -57259,8 +57259,14 @@ table.insert(tests, { name = "Set plates: Play Hand and Discard words read 4.5:1
 	expectTrue(TS.pieceTint("wh_btn_green") == nil, "classic plates are untouched")
 	local wt, sh = CS.roomGradeOf("winter_table"), CS.roomGradeOf("snowy_hearth")
 	expectTrue(wt ~= nil and wt.washTransparency <= 0.45 and wt.wash[3] > wt.wash[1] + 80 and wt.hideVignette == true, "Winter Welcome Table: a crisp icy wash and no vignette rectangle")
-	expectTrue(sh ~= nil and sh.snow ~= nil and #sh.snow.bands >= 3 and sh.washTransparency >= 0.9, "Snowy Hearth keeps its warm room and adds snow bands")
-	for _, b in ipairs(sh.snow.bands) do expectTrue(b[1] > 0.4 and b[1] < 1 and b[2] > 0.5 and b[2] < 1, "a snow band is a soft mist over the lower table") end
+	expectTrue(sh ~= nil and sh.snow ~= nil and #sh.snow.ramp >= 5 and sh.washTransparency >= 0.9, "Snowy Hearth keeps its warm room and adds a smooth snow ramp")
+	local prev = 0
+	for i, k in ipairs(sh.snow.ramp) do
+		expectTrue(k[1] >= prev and k[2] > 0.5 and k[2] <= 1, "snow ramp stop " .. i .. " is a soft mist")
+		if i > 1 then expectTrue(sh.snow.ramp[i - 1][2] - k[2] <= 0.13, "snow ramp step " .. i .. " is small, no hard edge") end
+		prev = k[1]
+	end
+	expectTrue(sh.snow.ramp[1][1] == 0 and sh.snow.ramp[#sh.snow.ramp][1] == 1, "the ramp spans the whole mist frame")
 	if not (io and io.open) then return end
 	local f = io.open("src/Client/SetFaceLayers.lua", "r")
 	if f then

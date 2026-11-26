@@ -247,7 +247,7 @@ CosmeticSets.Definitions = {
 		-- the warm hearth room stays as painted; snow drifts over the table in code: a faint cold wash and white mist stacked up from the bottom
 		-- (stepped Frames, no transparency gradient), so the felt and rail read frosted (Client/Gameplay2 SetRoomSnow)
 		roomGrade = { wash = { 200, 225, 255 }, washTransparency = 0.9, felt = { 235, 242, 252 }, wood = { 235, 242, 252 },
-			snow = { color = { 244, 249, 255 }, bands = { { 0.5, 0.93 }, { 0.62, 0.88 }, { 0.74, 0.8 }, { 0.86, 0.68 } } } },
+			snow = { color = { 244, 249, 255 }, from = 0.42, ramp = { { 0, 1 }, { 0.2, 0.985 }, { 0.4, 0.95 }, { 0.6, 0.89 }, { 0.8, 0.8 }, { 1, 0.68 } } } },
 		backdropImage = SetBackdropArt.snowy_hearth or "rbxassetid://0",
 		backdropStyle = {
 			tint = { 215, 230, 250 },

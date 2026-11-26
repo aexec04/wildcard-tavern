@@ -3,7 +3,7 @@
 	A Card Set whose painted table room is not in the set's colours is graded in code (CosmeticSets.roomGradeOf, no art, no tween):
 	  wash          a colour Frame over the room picture (Winter Welcome Table: crisp ice blue)
 	  hideVignette  the loud vignette frames go off, they showed as a lighter rectangle over the graded room
-	  snow          white mist bands stacked up from the bottom edge, each its own flat transparency (Snowy Hearth keeps its warm room)
+	  snow          white mist fading in smoothly toward the bottom edge (one transparency ramp) (Snowy Hearth keeps its warm room)
 	RoomGrade.apply(scene, layer): scene is Gameplay2's room ImageLabel, layer the Gameplay2 frame holding it. Safe to call on every render.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -39,17 +39,17 @@ function RoomGrade.apply(scene, layer)
 	local snow = scene:FindFirstChild("SetRoomSnow")
 	if grade and grade.snow then
 		if not snow then
-			snow = frame(scene, "SetRoomSnow", 1)
-			snow.Size = UDim2.fromScale(1, 1)
-			snow.BackgroundTransparency = 1
-			for i, b in ipairs(grade.snow.bands) do
-				local f = frame(snow, "Band" .. i, 1)
-				f.AnchorPoint = Vector2.new(0, 1)
-				f.Position = UDim2.fromScale(0, 1)
-				f.Size = UDim2.fromScale(1, 1 - b[1])
-				f.BackgroundColor3 = c3(grade.snow.color)
-				f.BackgroundTransparency = b[2]
-			end
+			snow = frame(scene, "SetRoomSnow", 1) -- one Frame from `from` to the bottom edge, its transparency a smooth multi-stop ramp (no hard edges)
+			snow.AnchorPoint = Vector2.new(0, 1)
+			snow.Position = UDim2.fromScale(0, 1)
+			snow.Size = UDim2.fromScale(1, 1 - grade.snow.from)
+			snow.BackgroundColor3 = c3(grade.snow.color)
+			local g = Instance.new("UIGradient")
+			g.Rotation = 90
+			local pts = {}
+			for _, k in ipairs(grade.snow.ramp) do pts[#pts + 1] = NumberSequenceKeypoint.new(k[1], k[2]) end
+			g.Transparency = NumberSequence.new(pts)
+			g.Parent = snow
 		end
 	elseif snow then
 		snow:Destroy()
