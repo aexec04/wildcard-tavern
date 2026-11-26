@@ -55790,4 +55790,103 @@ table.insert(tests, { name = "CardWords: every finish has one plain line with it
 	assert(SP.Garnish.houseBlend.art and SP.Garnish.houseBlend.art[2] == "house_blend_order", "House Blend names its painted icon")
 end })
 
+-- ===== Counter haggle and shop labels (tester Donny, 2026-11-25) =====
+
+table.insert(tests, { name = "HaggleLabels: every chooser entry names its kind, full name and price; House Passes get a fixed price line; no dashes", fn = function()
+	local HL = require(script.Parent.Parent.Engine.HaggleLabels)
+	local text = HL.chooserText("pack", { id = "buffoon_pack_jumbo", name = "Jumbo Patron Pack", price = 9 })
+	expectEqual(text, "Pack\nJumbo Patron Pack\n9 Tips", "kind, name, price on three lines")
+	expectEqual(HL.chooserText("patron", { id = "x", name = "Rowdy Bunch", price = 1 }), "Patron\nRowdy Bunch\n1 Tip")
+	local state = { shopOffers = { { id = "a", name = "A", price = 3 } }, packOffers = { { id = "p", name = "Flush Pack", price = 4 } }, voucherOffer = { id = "v", name = "Extra Seating", price = 10 } }
+	local entries = HL.entries(state)
+	expectEqual(#entries, 2, "only Patrons and Packs are listed")
+	expectEqual(entries[1].kind, "patron"); expectEqual(entries[2].kind, "pack")
+	expectEqual(HL.find(state, "pack", "p").name, "Flush Pack")
+	expectEqual(HL.find(state, "pack", "zzz"), nil)
+	local title = HL.barTitle("pack", state.packOffers[1])
+	expectTrue(title:find("Pack: Flush Pack (4 Tips)", 1, true) ~= nil, "the bar names the item")
+	local note = HL.fixedNote(state)
+	expectTrue(note ~= nil and note:find("Extra Seating", 1, true) ~= nil and note:find("fixed price", 1, true) ~= nil, "a House Pass on the Counter says why it is not in the list")
+	expectEqual(HL.fixedNote({ shopOffers = {} }), nil, "no House Pass, no line")
+	for _, line in ipairs({ text, title, note, HL.resultLine({ used = true, delta = -1 }, "A"), HL.resultLine({ used = true, delta = 1, timedOut = true }, "A"), HL.resultLine({ used = true, delta = 1 }, "A"), HL.usedLine({ used = true, delta = 1 }, "A") }) do
+		expectFalse(line:find("--", 1, true) or line:find("\226\128\148", 1, true), "no dashes: " .. line)
+		expectFalse(line:lower():find("balatro", 1, true), "word rule")
+	end
+end })
+
+table.insert(tests, { name = "Haggle: a price that rose says why (bar ran out vs needle outside the green); the view carries hit and timedOut", fn = function()
+	local Haggle = require(script.Parent.Parent.Engine.Haggle)
+	local HL = require(script.Parent.Parent.Engine.HaggleLabels)
+	local function run(elapsed)
+		local state = {}
+		expectTrue(Haggle.start(state, {}, "shop", 100, "pack", "p"))
+		local ok, res = Haggle.stop(state, 100 + elapsed)
+		expectTrue(ok)
+		return state, res
+	end
+	local s1, r1 = run(0.2) -- needle at 48 degrees: quick, but outside the green
+	expectFalse(r1.hit); expectFalse(r1.timedOut, "a quick miss is not a timeout")
+	local v1 = Haggle.view(s1, {}, "shop")
+	expectEqual(v1.delta, 1); expectFalse(v1.timedOut); expectFalse(v1.hit)
+	expectTrue(HL.resultLine(v1, "Flush Pack"):find("outside the green", 1, true) ~= nil, "a quick miss is not called slow")
+	expectFalse(HL.resultLine(v1, "Flush Pack"):find("slow", 1, true), "never says slow to a quick player")
+	local s2 = run(3.5)
+	local v2 = Haggle.view(s2, {}, "shop")
+	expectTrue(v2.timedOut and HL.resultLine(v2, "Flush Pack"):find("ran out of time", 1, true) ~= nil)
+	local s3, r3 = run(0.75) -- 180 degrees, dead centre
+	expectTrue(r3.hit); expectEqual(Haggle.view(s3, {}, "shop").delta, -1)
+	expectTrue(HL.resultLine(Haggle.view(s3, {}, "shop"), "Flush Pack"):find("1 Tip less", 1, true) ~= nil)
+	local R = require(script.Parent.Parent.Engine.ShopRefusal)
+	local used = Haggle.view(s1, {}, "shop")
+	used.kind, used.id = "pack", "p"
+	expectTrue(R.haggleDenied(used, HL.usedLine(used, "Flush Pack")):find("Flush Pack", 1, true) ~= nil, "a click after the haggle repeats what it did")
+	expectEqual(R.haggleDenied(used), R.REASONS.used, "without a line the old reason stays")
+end })
+
+table.insert(tests, { name = "HaggleLabels.chooserLayout: entries wrap to fit 400 to 1920 px windows, every entry 44 px or taller, box wide enough for its rows", fn = function()
+	local HL = require(script.Parent.Parent.Engine.HaggleLabels)
+	for _, W in ipairs({ 400, 700, 1020, 1280, 1920 }) do
+		for count = 1, 8 do
+			for _, note in ipairs({ false, true }) do
+				local L = HL.chooserLayout(count, W, note)
+				local where = string.format("%d entries at %d, note %s", count, W, tostring(note))
+				expectTrue(L.btnH >= 44 and L.btnW >= 44, "touch size, " .. where)
+				expectTrue(L.cols * L.rows >= count, "every entry has a cell, " .. where)
+				expectTrue(L.w >= L.listW + 20, "the box holds its rows, " .. where)
+				expectTrue(L.w <= math.max(W - 24, HL.BTN_W + 20) or L.cols == 1, "the box fits the window, " .. where)
+				expectTrue(L.noteY >= L.listY + L.listH, "the note sits under the list, " .. where)
+				expectTrue(L.h >= L.noteY + L.noteH + L.cancelH, "the Cancel plate has room, " .. where)
+			end
+		end
+	end
+end })
+
+table.insert(tests, { name = "Counter Haggle hit area: its centre and whole rect are clear of Marlo's speech plate, the bell, tabs, Next boss, Next Round and every card at seven window sizes", fn = function()
+	local SL = require(script.Parent.Parent.Engine.ShopSceneLayout)
+	local function hit(a, b) return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h end
+	local sizes = { { 1660, 1080 }, { 1340, 900 }, { 1020, 720 }, { 1480, 560 }, { 800, 360 }, { 700, 300 }, { 400, 800 } }
+	for _, sz in ipairs(sizes) do
+		for _, c in ipairs({ { 1, 1 }, { 2, 2 }, { 4, 3 } }) do
+			local W, H = sz[1], sz[2]
+			local where = string.format("%dx%d, %d offers, %d packs", W, H, c[1], c[2])
+			local r = SL.rects(W, H, { offers = c[1], packs = c[2] })
+			local hr = SL.haggleHit(r.props.ledger, H)
+			expectTrue(hr.h >= 44 and hr.w >= 44, "44 px touch size, " .. where)
+			expectTrue(hr.x >= 0 and hr.y >= 0 and hr.x + hr.w <= W and hr.y + hr.h <= H, "inside the Counter, " .. where)
+			local bellHit = { x = r.props.bell.x, y = r.props.bell.y, w = r.props.bell.w, h = r.props.bell.h }
+			local others = { bubble = r.bubble, bell = bellHit, tabs = r.tabs, nextBoss = r.nextBoss, leave = r.leave }
+			for name, rc in pairs(others) do
+				expectFalse(hit(hr, rc), "Haggle hit area misses " .. name .. ", " .. where)
+			end
+			local cx, cy = hr.x + hr.w / 2, hr.y + hr.h / 2
+			for name, rc in pairs(others) do
+				expectFalse(cx >= rc.x and cx < rc.x + rc.w and cy >= rc.y and cy < rc.y + rc.h, "Haggle centre is not under " .. name .. ", " .. where)
+			end
+			for i, rc in ipairs(r.offers or {}) do expectFalse(hit(hr, rc), "Haggle hit area misses offer " .. i .. ", " .. where) end
+			for i, rc in ipairs(r.packs or {}) do expectFalse(hit(hr, rc), "Haggle hit area misses pack " .. i .. ", " .. where) end
+		end
+	end
+end })
+
+
 return tests

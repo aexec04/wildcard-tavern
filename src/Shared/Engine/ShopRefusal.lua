@@ -7,11 +7,12 @@
 	  ShopRefusal.haggle(code)                             -> the reason for a Haggle.canStart / Haggle.start code
 	  ShopRefusal.rerollLabel(cost)                        -> "Reroll 3"
 	  ShopRefusal.haggleLabel(view)                        -> "Haggle" or "Haggled" (view = Haggle.view)
-	  ShopRefusal.haggleDenied(view)                       -> why a click on Haggle does nothing right now, or nil
+	  ShopRefusal.haggleDenied(view, usedLine)             -> why a click on Haggle does nothing right now, or nil (usedLine: what the visit's haggle did)
 	  ShopRefusal.hiddenCodes                              codes after which the Haggle control is not shown at all
 ]]
 
 local ShopRefusal = {}
+ShopRefusal.labels = require(script.Parent.HaggleLabels) -- the words of the Haggle chooser and bar
 
 ShopRefusal.REASONS = {
 	wrong_phase = "The Counter is closed right now.",
@@ -21,6 +22,7 @@ ShopRefusal.REASONS = {
 	used = "You already haggled this visit.",
 	bad_item = "That item is no longer on offer.",
 	not_open = "The haggle bar is not open.",
+	fixed_price = "House Passes have a fixed price. Only Patrons and Packs can be haggled.",
 	tips = "Not enough tips to reroll.",
 	slow = "One moment, the Counter is busy.",
 }
@@ -49,10 +51,11 @@ function ShopRefusal.haggleLabel(view)
 end
 
 -- nil when a click on Haggle should open the chooser; otherwise the one line to show.
-function ShopRefusal.haggleDenied(view)
+function ShopRefusal.haggleDenied(view, usedLine)
 	if not view then return ShopRefusal.REASONS.wrong_phase end
 	if view.available then return nil end
 	if view.open then return nil end -- the bar is already up
+	if view.used and type(usedLine) == "string" and usedLine ~= "" then return usedLine end -- says what the one haggle did
 	return ShopRefusal.haggle(view.reason or (view.used and "used") or "wrong_phase")
 end
 

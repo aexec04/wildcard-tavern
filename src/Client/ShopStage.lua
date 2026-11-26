@@ -66,21 +66,38 @@ local BRASS = Color3.fromRGB(200, 165, 90)
 
 local REROLL_ON_BELL = true -- Reroll is the painted service bell itself: its name plate shows only while the pointer is on the bell
 
+-- A phone or tablet has no pointer to hover with, so the bell would never show its name: there the plate stays up.
+local function noPointer()
+	local ok, touchOnly = pcall(function()
+		local uis = game:GetService("UserInputService")
+		return uis.TouchEnabled and not uis.MouseEnabled
+	end)
+	return ok and touchOnly == true
+end
+ShopStage.noPointer = noPointer
+
 local function bindHover(button, tagLabel, glow, showOnHover)
 	if button:GetAttribute("TagHover") then return end
 	button:SetAttribute("TagHover", true)
+	showOnHover = showOnHover and not noPointer()
 	if showOnHover then tagLabel.Visible = false end
-	button.MouseEnter:Connect(function()
+	local function on()
 		if showOnHover then tagLabel.Visible = true end
 		tagLabel.BackgroundColor3 = PLATE_HOVER
 		ShopPaint.hover(tagLabel, true)
 		if glow and not calm() then glow.root.Visible = true end
-	end)
-	button.MouseLeave:Connect(function()
+	end
+	local function off()
 		if showOnHover then tagLabel.Visible = false end
 		tagLabel.BackgroundColor3 = PLATE
 		ShopPaint.hover(tagLabel, false)
 		if glow then glow.root.Visible = false end
+	end
+	button.MouseEnter:Connect(on)
+	button.MouseLeave:Connect(off)
+	pcall(function() -- a gamepad cursor on the bell shows its name too
+		button.SelectionGained:Connect(on)
+		button.SelectionLost:Connect(off)
 	end)
 end
 
@@ -280,10 +297,12 @@ function ShopStage.new(deps)
 		if haggle and r.props.ledger then
 			-- Haggle = the ledger AND its tag: one hit area, as wide as the tag and tall enough to include it
 			local l = r.props.ledger
-			local w = math.max(l.w, 84)
+			local _, frameH = size()
+			local hit = Layout.haggleHit(l, frameH) -- the same rect the layout keeps Marlo's speech plate and the bell clear of
+			local w = hit.w
 			haggle.AnchorPoint = Vector2.new(0, 0)
-			haggle.Position = UDim2.fromOffset(l.x - (w - l.w) / 2, l.y)
-			haggle.Size = UDim2.fromOffset(w, l.h + TAG_H + TAG_GAP)
+			haggle.Position = UDim2.fromOffset(hit.x, hit.y)
+			haggle.Size = UDim2.fromOffset(w, hit.h)
 			quiet(haggle)
 			haggle.Text = ""
 			-- ShopHaggle writes the state word ("Haggle" / "Haggled") into this attribute; a relayout must not reset it

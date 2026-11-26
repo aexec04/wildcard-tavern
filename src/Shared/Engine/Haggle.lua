@@ -64,6 +64,8 @@ function Haggle.stop(state, now)
 	h.used = true
 	h.kind, h.id = o.kind, o.id
 	h.delta = hit and -1 or 1
+	h.hit = hit
+	h.timedOut = elapsed > Haggle.DURATION -- lets the Counter say WHY a price rose: the bar ran out, or the needle stopped outside the green
 	return true, { hit = hit, angle = angle, delta = h.delta, kind = o.kind, id = o.id, timedOut = elapsed > Haggle.DURATION }
 end
 
@@ -109,6 +111,7 @@ function Haggle.view(state, ctx, phase)
 		open = h and h.open and { kind = h.open.kind, id = h.open.id } or nil,
 		used = h and h.used or false,
 		kind = h and h.kind, id = h and h.id, delta = h and h.delta,
+		hit = h and h.hit, timedOut = h and h.timedOut,
 		speed = Haggle.SPEED, center = Haggle.CENTER, width = Haggle.WIDTH, duration = Haggle.DURATION,
 	}
 end

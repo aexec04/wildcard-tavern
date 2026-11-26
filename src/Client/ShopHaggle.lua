@@ -17,6 +17,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ShopRefusal = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ShopRefusal"))
+local HaggleLabels = ShopRefusal.labels -- the chooser and bar words (Engine/HaggleLabels), reached through ShopRefusal
 local ScrollLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ScrollOfferLayout"))
 local ContentArt = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ContentArt"))
 local ImageSpace = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ImageSpace"))
@@ -124,12 +125,17 @@ function ShopHaggle.new(deps)
 	chooserList.Size = UDim2.new(1, -20, 0, 60)
 	chooserList.ZIndex = Z
 	chooserList.Parent = chooser
-	local chooserLayout = Instance.new("UIListLayout")
-	chooserLayout.FillDirection = Enum.FillDirection.Horizontal
-	chooserLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	chooserLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	chooserLayout.Padding = UDim.new(0, 8)
-	chooserLayout.Parent = chooserList
+	local chooserGrid = Instance.new("UIGridLayout") -- entries wrap into rows that fit the window (Engine/HaggleLabels.chooserLayout)
+	chooserGrid.SortOrder = Enum.SortOrder.LayoutOrder
+	chooserGrid.FillDirection = Enum.FillDirection.Horizontal
+	chooserGrid.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	chooserGrid.CellSize = UDim2.fromOffset(HaggleLabels.BTN_W, HaggleLabels.BTN_H)
+	chooserGrid.CellPadding = UDim2.fromOffset(HaggleLabels.GAP, HaggleLabels.GAP)
+	chooserGrid.Parent = chooserList
+	-- one line under the entries: why a House Pass is not among them (its price is fixed)
+	local chooserNote = label(chooser, { text = "", size = 15, sizeUdim = UDim2.new(1, -24, 0, 48), position = UDim2.fromOffset(12, 100) })
+	chooserNote.Name = "HaggleNote"
+	chooserNote.Visible = false
 
 	-- Cancel (text button under the items), plus a dim click-catcher behind the plate: both close the chooser.
 	local cancelButton = Instance.new("TextButton")
@@ -182,7 +188,7 @@ function ShopHaggle.new(deps)
 	bar.Name = "HaggleBar"
 	bar.AnchorPoint = Vector2.new(0.5, 0.5)
 	bar.Position = UDim2.fromScale(0.5, 0.5)
-	bar.Size = UDim2.fromOffset(420, 130)
+	bar.Size = UDim2.fromOffset(440, 156)
 	bar.BackgroundColor3 = PARCHMENT
 	bar.ZIndex = Z
 	bar.Visible = false
@@ -196,11 +202,12 @@ function ShopHaggle.new(deps)
 		s.Thickness = 2
 		s.Parent = bar
 	end
-	local barTitle = label(bar, { text = "Stop in the green!", size = 18, sizeUdim = UDim2.new(1, 0, 0, 30), position = UDim2.fromOffset(0, 6) })
+	-- names the item being haggled for (HaggleLabels.barTitle), up to two lines
+	local barTitle = label(bar, { text = "Stop in the green!", size = 16, sizeUdim = UDim2.new(1, -16, 0, 44), position = UDim2.fromOffset(8, 4) })
 	local track = Instance.new("Frame")
 	track.BackgroundColor3 = Color3.fromRGB(120, 90, 60)
 	track.BorderSizePixel = 0
-	track.Position = UDim2.fromOffset(20, 44)
+	track.Position = UDim2.fromOffset(20, 58)
 	track.Size = UDim2.new(1, -40, 0, 26)
 	track.ZIndex = Z
 	track.Parent = bar
@@ -220,7 +227,7 @@ function ShopHaggle.new(deps)
 	needle.Position = UDim2.fromScale(0, 0.5)
 	needle.ZIndex = Z + 2
 	needle.Parent = track
-	local stopButton = button(bar, "Stop", GREEN, UDim2.fromOffset(120, 40), UDim2.new(0.5, -60, 1, -50))
+	local stopButton = button(bar, "Stop", GREEN, UDim2.fromOffset(120, 44), UDim2.new(0.5, -60, 1, -52))
 
 	-- Wandering Stranger card (bottom left, above the footer).
 	local card = Instance.new("Frame")
@@ -432,7 +439,7 @@ function ShopHaggle.new(deps)
 		return true
 	end
 
-	local view = { haggle = nil }
+	local view = { haggle = nil, state = nil }
 	local barConn, barToken = nil, 0
 
 	local function closeBar()
@@ -451,10 +458,11 @@ function ShopHaggle.new(deps)
 		end
 	end
 
-	local function openBar(h)
+	local function openBar(h, state)
 		if bar.Visible then
 			return
 		end
+		barTitle.Text = HaggleLabels.barTitle(h.open and h.open.kind, h.open and HaggleLabels.find(state, h.open.kind, h.open.id))
 		bar.Visible = true
 		chooser.Visible = false
 		barToken += 1
@@ -481,7 +489,9 @@ function ShopHaggle.new(deps)
 
 	haggleButton.MouseButton1Click:Connect(function()
 		playClickSfx()
-		local denied = ShopRefusal.haggleDenied(view.haggle)
+		local h = view.haggle
+		local usedName = h and h.used and HaggleLabels.find(view.state, h.kind, h.id)
+		local denied = ShopRefusal.haggleDenied(h, HaggleLabels.usedLine(h, usedName and usedName.name or nil))
 		ShopTrace.log("Haggle clicked: %s", denied or "chooser toggled")
 		if denied then
 			chooser.Visible = false
@@ -517,32 +527,38 @@ function ShopHaggle.new(deps)
 				child:Destroy()
 			end
 		end
-		local order = 0
-		local function add(kind, item)
-			order += 1
-			local b = button(chooserList, string.format("%s\n%d Tips", item.name or item.id, item.price or 0), WOOD, UDim2.fromOffset(120, 56))
+		local entries = HaggleLabels.entries(state)
+		for order, e in ipairs(entries) do
+			local item = e.offer
+			-- kind word, full name and price on three lines, so "Jumbo" or "Flush" is never all the plate says
+			local b = button(chooserList, HaggleLabels.chooserText(e.kind, item), WOOD, UDim2.fromOffset(HaggleLabels.BTN_W, HaggleLabels.BTN_H))
+			b.Name = "Haggle_" .. e.kind .. "_" .. tostring(item.id)
 			b.TextWrapped = true
 			b.TextSize = 15
 			b.LayoutOrder = order
 			b.MouseButton1Click:Connect(function()
 				playClickSfx()
 				chooser.Visible = false
-				fire("Haggle", "start", kind, item.id)
+				fire("Haggle", "start", e.kind, item.id)
 			end)
 		end
-		for _, offer in ipairs(state.shopOffers or {}) do
-			add("patron", offer)
-		end
-		for _, pack in ipairs(state.packOffers or {}) do
-			add("pack", pack)
-		end
-		chooser.Size = UDim2.fromOffset(math.max(260, order * 128 + 12), 164)
+		local note = HaggleLabels.fixedNote(state)
+		chooserNote.Text = note or ""
+		chooserNote.Visible = note ~= nil
+		local W = shopFrame.AbsoluteSize.X
+		local L = HaggleLabels.chooserLayout(#entries, W > 0 and W or 1000, note ~= nil)
+		chooser.Size = UDim2.fromOffset(L.w, L.h)
+		chooserList.Position = UDim2.fromOffset(10, L.listY)
+		chooserList.Size = UDim2.new(1, -20, 0, L.listH)
+		chooserNote.Position = UDim2.fromOffset(12, L.noteY)
+		chooserNote.Size = UDim2.new(1, -24, 0, L.noteH)
 	end
 
 	-- Called from rebuildShop on every render while the shop is open.
 	function self.update(state)
 		local h = state and state.haggle
 		view.haggle = h
+		view.state = state
 		-- Not drawn on ranked boards and in the tutorial; otherwise it stays: "Haggle", or "Haggled" once the visit's haggle is used,
 		-- dimmed while it cannot be used (the label is the stage's gold tag, or the button's own text without the stage).
 		haggleButton.Visible = h ~= nil and (h.available == true or not ShopRefusal.hiddenCodes[h.reason])
@@ -563,13 +579,16 @@ function ShopHaggle.new(deps)
 			fillChooser(state)
 		end
 		if h and h.open then
-			openBar(h)
+			openBar(h, state)
 		elseif bar.Visible then
 			closeBar()
 		end
 		if h and h.used and h.delta and lastShown ~= tostring(h.id) .. h.delta then
 			lastShown = tostring(h.id) .. h.delta
-			say(h.delta < 0 and "Fair deal! One Tip off." or "Too slow! That costs one more.")
+			local o = HaggleLabels.find(state, h.kind, h.id)
+			local line = HaggleLabels.resultLine(h, o and o.name or nil)
+			say(line)
+			if h.delta > 0 and deps.warn then deps.warn(line) end -- a price that rose says why on the Counter too
 		elseif not (h and h.used) then
 			lastShown = nil
 		end

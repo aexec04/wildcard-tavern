@@ -78,6 +78,21 @@ ShopSceneLayout.COUNTER_CROP = { 0.0, 0.36, 1.0, 0.50 }
 local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 local function rect(x, y, w, h) return { x = math.floor(x + 0.5), y = math.floor(y + 0.5), w = math.floor(w + 0.5), h = math.floor(h + 0.5) } end
 
+-- The Haggle control is the ledger book AND its name plate: one hit area as wide as the plate (at least HAGGLE_MIN_W) and as tall
+-- as the book plus the plate (tag height 28 plus 12 gap, Client/ShopStage). Nothing else may be drawn over it.
+ShopSceneLayout.HAGGLE_MIN_W = 84
+ShopSceneLayout.HAGGLE_TAG = 40
+-- frameH (optional): on a very short window the plate would hang below the screen, so the hit area stops 4 px above the foot and
+-- the plate (which sits at the foot of the hit area) lies over the lower part of the book instead of being cut off.
+function ShopSceneLayout.haggleHit(l, frameH)
+	local w = math.max(l.w, ShopSceneLayout.HAGGLE_MIN_W)
+	local h = l.h + ShopSceneLayout.HAGGLE_TAG
+	if frameH and l.y + h > frameH - 4 then
+		h = math.max(l.h, frameH - 4 - l.y)
+	end
+	return { x = l.x - (w - l.w) / 2, y = l.y, w = w, h = h }
+end
+
 function ShopSceneLayout.intersects(a, b)
 	return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
 end
@@ -582,11 +597,13 @@ function ShopSceneLayout.rects(W, H, counts)
 		local marloH = stripH
 		out.marlo = rect(8, stripY, marloH * ShopSceneLayout.MARLO_RATIO, marloH)
 		local bell = rect(out.leave.x - 8 - 48, stripY + (stripH - T) / 2, 48, T)
-		local ledger = rect(bell.x - 8 - 64, bell.y, 64, T)
+		local ledger = rect(bell.x - 20 - 64, bell.y, 64, T) -- 20 apart: the Haggle hit area reaches 10 px past the book
 		out.props = { bell = bell, ledger = ledger }
 		out.light = rect(8, out.surfaceY, W - 16, counterH * 0.4)
 		local bx = out.marlo.x + out.marlo.w + 8
-		out.bubble = rect(bx, stripY + (stripH - ShopSceneLayout.BUBBLE_H) / 2, math.max(80, ledger.x - 8 - bx), ShopSceneLayout.BUBBLE_H)
+		-- the Haggle hit area is wider than the book (HAGGLE_MIN_W) and carries its name plate, so the speech plate stops short of that
+		local hitLeft = ShopSceneLayout.haggleHit(ledger).x
+		out.bubble = rect(bx, stripY + (stripH - ShopSceneLayout.BUBBLE_H) / 2, math.max(80, hitLeft - 8 - bx), ShopSceneLayout.BUBBLE_H)
 	else
 		local marloH = H * 0.24
 		local marloW = marloH * ShopSceneLayout.MARLO_RATIO
