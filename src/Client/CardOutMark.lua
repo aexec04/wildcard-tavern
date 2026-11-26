@@ -18,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Engine = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine")
 local BossRounds = require(Engine:WaitForChild("BossRounds"))
 local BossRules = require(Engine:WaitForChild("BossRules"))
+local OutMarkRules = require(Engine:WaitForChild("OutMarkRules"))
 
 local CardOutMark = {}
 
@@ -40,8 +41,7 @@ end
 
 function CardOutMark.isOut(card, state)
 	-- the marks live only while a round is being played under the rule: they are gone the moment it ends (shop, Round Select, run over)
-	if state and state.phase ~= nil and state.phase ~= "playing" then return false end
-	if state and state.roundOver then return false end
+	if not OutMarkRules.live(state) then return false end -- live is false whenever state.phase ~= "playing"
 	return BossRules.switchesOff(card, bossOf(state))
 end
 
@@ -106,6 +106,13 @@ end
 
 -- Every hand slot carries its card's index in the hand (the HandIndex attribute the hub sets when it builds the slot).
 function CardOutMark.refresh(handFrame, state)
+	if not OutMarkRules.live(state) then
+		-- not the live table (Round Select, Shop, Map, Run Over ...): sweep every mark, wherever it hangs, so none can show through
+		for _, d in ipairs(handFrame:GetDescendants()) do
+			if d.Name == "OutMark" then d:Destroy() end
+		end
+		return
+	end
 	local hand = state and state.hand or {}
 	for _, slot in ipairs(handFrame:GetChildren()) do
 		local index = slot:GetAttribute("HandIndex")

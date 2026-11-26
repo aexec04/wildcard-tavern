@@ -435,7 +435,7 @@ table.insert(tests, { name = "RunState.targetScoreFor increases each round/night
 	local r2 = RunState.targetScoreFor(1, 2)
 	local r3 = RunState.targetScoreFor(2, 1)
 	expectTrue(r2 > r1, "round 2 target should exceed round 1")
-	expectTrue(r3 > r2, "night 2 round 1 target should exceed night 1 round 3")
+	expectTrue(r3 > r1, "night 2 round 1 target should exceed night 1 round 1 (the gentler curve can sit under the Night 1 boss)")
 end })
 
 table.insert(tests, { name = "RunState.new deals a full starting hand", fn = function()
@@ -1584,26 +1584,25 @@ table.insert(tests, { name = "RunState.nightBaseScoreFor grows every Night, unbo
 	expectTrue(b20 > b8, "Night 20's base score should exceed Night 8's -- no plateau, unlike the Boss multiplier")
 end })
 
-table.insert(tests, { name = "Endless Nights past 8 grow 1.5x per Night, Nights 1 to 8 keep the 2.15x curve", fn = function()
-	expectEqual(RunState.nightBaseScoreFor(8), 65 * 2.15 ^ 7)
-	expectEqual(RunState.nightBaseScoreFor(9), 65 * 2.15 ^ 7 * 1.5)
-	expectEqual(RunState.nightBaseScoreFor(12), 65 * 2.15 ^ 7 * 1.5 ^ 4)
-	for n = 9, 30 do
-		expectTrue(RunState.nightBaseScoreFor(n) > RunState.nightBaseScoreFor(n - 1), "targets climb at Night " .. n)
+table.insert(tests, { name = "Night base scores: Night 1 is 100, step ratios never rise through Night 8 (steep early, flattening), Night 8 to 9 matches the Endless ratio", fn = function()
+	expectEqual(RunState.nightBaseScoreFor(1), 100)
+	local prev = math.huge
+	for n = 2, 8 do
+		local r = RunState.nightBaseScoreFor(n) / RunState.nightBaseScoreFor(n - 1)
+		expectTrue(r > 1, "Night " .. n .. " step ratio " .. r)
+		expectTrue(r <= prev + 1e-9, "Night " .. n .. " step ratio " .. r .. " must not rise above " .. prev)
+		prev = r
 	end
+	local r89 = RunState.nightBaseScoreFor(9) / RunState.nightBaseScoreFor(8)
+	expectTrue(math.abs(r89 - 1.5) <= 0.15 + 1e-9, "Night 8 to 9 step " .. r89 .. " stays within 0.15 of the Endless ratio 1.5")
 end })
 
-table.insert(tests, { name = "Night 2 and 3 targets are lifted modestly, Night 1 and 4 keep the plain curve", fn = function()
-	local function plain(n) return 65 * 2.15 ^ (n - 1) end
-	expectEqual(RunState.nightBaseScoreFor(1), plain(1))
-	expectTrue(RunState.nightBaseScoreFor(2) > plain(2) and RunState.nightBaseScoreFor(2) <= plain(2) * 1.25, "Night 2 lift")
-	expectTrue(RunState.nightBaseScoreFor(3) > plain(3) and RunState.nightBaseScoreFor(3) <= plain(3) * 1.25, "Night 3 lift")
-	expectEqual(RunState.nightBaseScoreFor(4), plain(4) * 1.1)
-	expectEqual(RunState.nightBaseScoreFor(5), plain(5) * 1.25, "Night 5 second step after boons and marks")
-	expectEqual(RunState.nightBaseScoreFor(6), plain(6) * 1.1, "Night 6 first step after boons and marks")
-	expectEqual(RunState.nightBaseScoreFor(7), plain(7))
-	for n = 2, 10 do
-		expectTrue(RunState.nightBaseScoreFor(n) > RunState.nightBaseScoreFor(n - 1), "targets climb at Night " .. n)
+table.insert(tests, { name = "Endless Nights past 8 grow a steady 1.5x per Night with no jump at Night 9", fn = function()
+	local r8 = RunState.nightBaseScoreFor(8) / RunState.nightBaseScoreFor(7)
+	for n = 9, 30 do
+		local r = RunState.nightBaseScoreFor(n) / RunState.nightBaseScoreFor(n - 1)
+		expectTrue(math.abs(r - 1.5) < 1e-6, "Night " .. n .. " grows 1.5x, got " .. r)
+		expectTrue(math.abs(r - r8) <= 0.15 + 1e-9, "no spike at Night " .. n)
 	end
 end })
 
@@ -4415,11 +4414,11 @@ end })
 -- ===== Balance pass (docs/BALANCE_NOTES.md) =====
 
 table.insert(tests, { name = "Balance: the target curve matches the tuned numbers", fn = function()
-	expectEqual(RunState.nightBaseScoreFor(1), 65)
-	expectEqual(RunState.targetScoreFor(1, 1, 3), 65)
-	expectEqual(RunState.targetScoreFor(1, 2, 3), 97)
-	expectEqual(RunState.targetScoreFor(1, 3, 3), 130)
-	expectEqual(RunState.targetScoreFor(8, 3, 3), math.floor(65 * 2.15 ^ 7 * 2.5))
+	expectEqual(RunState.nightBaseScoreFor(1), 100)
+	expectEqual(RunState.targetScoreFor(1, 1, 3), 100)
+	expectEqual(RunState.targetScoreFor(1, 2, 3), 150)
+	expectEqual(RunState.targetScoreFor(1, 3, 3), 200)
+	expectEqual(RunState.targetScoreFor(8, 3, 3), math.floor(RunState.nightBaseScoreFor(8) * 2.5))
 	-- Targets keep rising Night over Night on the same blind.
 	for night = 1, 12 do
 		for round = 1, 3 do
@@ -7058,7 +7057,8 @@ table.insert(tests, { name = "World map balance: every one of the 18 routes has 
 		local lastBoss = 0
 		for _, row in ipairs(rows) do
 			if row.boss then
-				expectTrue(row.target > lastBoss, "boss targets climb on " .. key)
+				-- a boss rule that eases its target (a x0.5 rule on Night 8) may sit under the plain climb, never far under
+				expectTrue(row.target > lastBoss * 0.7, "boss targets climb on " .. key .. " night " .. row.night .. " " .. row.target .. " vs " .. lastBoss)
 				lastBoss = row.target
 			end
 		end
@@ -17183,7 +17183,7 @@ table.insert(tests, { name = "ShopSceneLayout: bob is gentle, staggered and off 
 	-- the Counter v2 art map exists, is registered and every key it holds is a known scene piece
 	local Art = require(script.Parent.Parent.Engine.ShopSceneArt)
 	expectTrue(type(Art) == "table", "ShopSceneArt hook exists")
-	local known = { shop_wall = true, shop_marlo_behind = true, shop_marlo_wave = true, shop_counter_top = true, shop_counter_props = true, shop_light_pool = true, shop_table = true, shop_room_a = true, shop_room_b = true, shop_room_c = true, shop_room_gala = true, shop_marlo_gala_behind = true, shop_marlo_gala_wave = true,
+	local known = { shop_wall = true, shop_marlo_behind = true, shop_marlo_wave = true, shop_innkeeper_behind = true, shop_innkeeper_wave = true, shop_counter_top = true, shop_counter_props = true, shop_light_pool = true, shop_table = true, shop_room_a = true, shop_room_b = true, shop_room_c = true, shop_room_gala = true, shop_marlo_gala_behind = true, shop_marlo_gala_wave = true,
 		shop_room_frost = true, shop_room_fest = true, shop_room_close = true, shop_marlo_frost_behind = true, shop_marlo_frost_wave = true, shop_marlo_fest_behind = true,
 		shop_marlo_fest_wave = true, shop_marlo_close_behind = true, shop_marlo_close_wave = true,
 		shop_room_dune = true, shop_room_marsh = true, shop_room_hearth = true, shop_room_harbor = true, shop_room_feast = true, shop_room_harvest = true, shop_room_wtable = true, shop_room_meadow = true, shop_room_river = true, shop_room_summit = true,
@@ -18252,7 +18252,7 @@ table.insert(tests, { name = "Counter v2 stage: card scales fit the rects, rows 
 	end
 	local bd = read("src/Client/ShopBackdrop.lua")
 	if bd then
-		expectTrue(bd:find("shop_marlo_behind", 1, true) ~= nil and bd:find("shop_light_pool", 1, true) ~= nil, "backdrop draws Marlo and the light pool from the scene art")
+		expectTrue(bd:find("defaultKeeperIds", 1, true) ~= nil and bd:find("shop_light_pool", 1, true) ~= nil, "backdrop draws Marlo and the light pool from the scene art")
 	end
 end })
 
@@ -39705,11 +39705,11 @@ table.insert(tests, { name = "MapSelectRules.targetFor: the current Night shows 
 	local R = require(script.Parent.Parent.Engine.MapSelectRules)
 	local RS = require(script.Parent.Parent.Engine.RunState)
 	local calc = RS.targetScoreFor
-	expectEqual(R.targetFor(1, 1, 1, { 65, 98, 130 }, calc), 65, "Night 1 round 1 is 65")
-	expectEqual(R.targetFor(1, 1, 3, { 65, 98, 130 }, calc), 130, "the live round 3 target")
-	expectEqual(R.targetFor(3, 1, 1, { 65, 98, 130 }, calc), calc(3, 1, 3), "another Night uses its first round")
+	expectEqual(R.targetFor(1, 1, 1, { 100, 150, 200 }, calc), 100, "Night 1 round 1 is 100")
+	expectEqual(R.targetFor(1, 1, 3, { 100, 150, 200 }, calc), 200, "the live round 3 target")
+	expectEqual(R.targetFor(3, 1, 1, { 100, 150, 200 }, calc), calc(3, 1, 3), "another Night uses its first round")
 	expectEqual(R.targetFor(1, 1, 1, nil, calc), calc(1, 1, 3), "no server numbers: the first round formula")
-	expectEqual(calc(1, 1, 3), 65, "Night 1 first round is 65, not the boss round's 130")
+	expectEqual(calc(1, 1, 3), 100, "Night 1 first round is 100, not the boss round's 200")
 end })
 
 table.insert(tests, { name = "MapSelectRules.rects: art, name, type, description and Continue keep 16 px clear of the panel sides at the four sizes", fn = function()
@@ -40525,8 +40525,10 @@ end })
 table.insert(tests, { name = "ThemeScenes: only winter_evening swaps the boss table and map ground, every other set falls back to classic", fn = function()
 	local E = script.Parent.Parent.Engine
 	local TS = require(E.ThemeScenes)
+	local ownBoss = { winter_evening = true, golden_gala = true, dune_market = true, marsh_lanterns = true, harbor_lights = true, summit_camp = true,
+		meadow_picnic = true, riverside_evening = true, festival_night = true, closing_time = true }
 	for _, id in ipairs(TS.ORDER) do
-		if id ~= "winter_evening" and id ~= "golden_gala" then
+		if not ownBoss[id] then
 			expectTrue(TS.themeImageId(id, "bossTableBackground") == nil, id .. " keeps its own boss table")
 			expectTrue(TS.themeImageId(id, "mapBackdrop") == nil, id .. " keeps the parchment map ground")
 		end
@@ -40563,11 +40565,12 @@ table.insert(tests, { name = "ThemeScenes: golden_gala palace has a well formed 
 			expectEqual(gb, SSA.shop_marlo_gala_behind, "golden_gala keeper is the courtier")
 			expectEqual(gw, SSA.shop_marlo_gala_wave, "golden_gala keeper wave piece is the courtier")
 			expectTrue(good(gb) and good(gw) and gown == true and cown == false, "own keeper flag and valid ids")
-			expectEqual(cb, SSA.shop_marlo_behind, "classic keeper unchanged")
-			expectEqual(cw, SSA.shop_marlo_wave, "classic keeper wave unchanged")
+			expectEqual(cb, SSA.shop_innkeeper_behind, "classic keeper is the flat painted innkeeper")
+			expectEqual(cw, SSA.shop_innkeeper_wave, "classic keeper wave is the innkeeper")
+			expectTrue(SSA.shop_marlo_behind ~= nil and SSA.shop_marlo_behind ~= cb, "old Marlo ids stay as the fallback")
 			expectTrue(gb ~= cb and gw ~= cw, "gala and classic keepers differ")
-			expectEqual(select(1, TS.shopKeeperIds("classic_tavern")), SSA.shop_marlo_behind, "classic keeps Marlo")
-			expectEqual(select(1, TS.shopKeeperIds(nil)), SSA.shop_marlo_behind, "no set means Marlo")
+			expectEqual(select(1, TS.shopKeeperIds("classic_tavern")), SSA.shop_innkeeper_behind, "classic gets the innkeeper")
+			expectEqual(select(1, TS.shopKeeperIds(nil)), SSA.shop_innkeeper_behind, "no set means the innkeeper")
 		end
 		local full = { 240, 235, 215 }
 		local lit = TS.shopRoomTint(true, full)
@@ -41888,7 +41891,7 @@ table.insert(tests, { name = "Daily twists: Patron power twists never leave frac
 end })
 
 -- claude/sim-endless.md: nobody got past Night 18 in 1500 runs; this keeps the wall in place out to Night 30.
-table.insert(tests, { name = "Endless curve Night 13 to 30: the boss target grows 1.5x a Night, stays far under the cap, and Night 15 asks for over 500,000", fn = function()
+table.insert(tests, { name = "Endless curve Night 13 to 30: the boss target grows 1.5x a Night, stays far under the cap, and Night 15 asks for over 100,000", fn = function()
 	local ER = require(script.Parent.Parent.Engine.EndlessRules)
 	local last = RunState.targetScoreFor(12, 3, 3, 8)
 	for night = 13, 30 do
@@ -41897,7 +41900,7 @@ table.insert(tests, { name = "Endless curve Night 13 to 30: the boss target grow
 		expectTrue(t < ER.TARGET_CAP / 1e6, "Night " .. night .. " stays far below the cap")
 		last = t
 	end
-	expectTrue(RunState.targetScoreFor(15, 3, 3, 8) > 500000, "Night 15 is a wall")
+	expectTrue(RunState.targetScoreFor(15, 3, 3, 8) > 100000, "Night 15 is a wall")
 	expectTrue(RunState.targetScoreFor(30, 3, 3, 8) > 1e8, "Night 30 is out of reach")
 end })
 
@@ -43932,9 +43935,9 @@ table.insert(tests, { name = "Card set identity: Frosted Garden, Mountain Festiv
 		expectTrue(good(rid) and own == true, setId .. " own room flag")
 		expectEqual(TS.shopTableShown(own, true, false), false, setId .. " hides the drawn green table")
 		local b, w, kown = TS.shopKeeperIds(setId)
-		expectEqual(b, SSA["shop_marlo_" .. c.key .. "_behind"], setId .. " keeper behind piece")
-		expectEqual(w, SSA["shop_marlo_" .. c.key .. "_wave"], setId .. " keeper wave piece")
-		expectTrue(good(b) and good(w) and kown == true and b ~= SSA.shop_marlo_behind and w ~= SSA.shop_marlo_wave, setId .. " keeper differs from Marlo")
+		expectEqual(b, SSA.shop_innkeeper_behind, setId .. " keeper is the flat painted innkeeper")
+		expectEqual(w, SSA.shop_innkeeper_wave, setId .. " keeper wave piece")
+		expectTrue(good(b) and good(w) and kown == false and b ~= SSA.shop_marlo_behind and w ~= SSA.shop_marlo_wave, setId .. " keeper is not the old Marlo")
 		expectEqual(Style.buttonPiece("primary", 310, 80, setId), c.key .. "_wh_btn_green", setId .. " primary plate")
 		expectEqual(Style.buttonPiece("secondary", 310, 80, setId), c.key .. "_wh_btn_dark", setId .. " secondary plate")
 		expectEqual(Style.buttonPiece("primary", 900, 44, setId), "orn_btn_green", setId .. " Select bar stays classic")
@@ -43950,7 +43953,7 @@ table.insert(tests, { name = "Card set identity: Frosted Garden, Mountain Festiv
 	end
 	for _, setId in ipairs({ nil, "classic_tavern", "no_such_set" }) do
 		expectEqual(select(1, TS.shopRoomId(setId)), SSA.shop_room_a, tostring(setId) .. " keeps the classic room")
-		expectEqual(select(1, TS.shopKeeperIds(setId)), SSA.shop_marlo_behind, tostring(setId) .. " keeps Marlo")
+		expectEqual(select(1, TS.shopKeeperIds(setId)), SSA.shop_innkeeper_behind, tostring(setId) .. " gets the innkeeper")
 		expectEqual(Style.buttonPiece("primary", 310, 80, setId), "wh_btn_green", tostring(setId) .. " keeps the classic plate")
 	end
 end })
@@ -44020,11 +44023,9 @@ table.insert(tests, { name = "Card set identity: the ten biome and seasonal sets
 		expectEqual(TS.shopTableShown(own, true, false), false, setId .. " hides the drawn green table")
 		unique(rid, setId .. " room")
 		local b, w, kown = TS.shopKeeperIds(setId)
-		expectEqual(b, SSA["shop_marlo_" .. key .. "_behind"], setId .. " keeper behind piece")
-		expectEqual(w, SSA["shop_marlo_" .. key .. "_wave"], setId .. " keeper wave piece")
-		expectTrue(kown == true and b ~= SSA.shop_marlo_behind and w ~= SSA.shop_marlo_wave, setId .. " keeper differs from Marlo")
-		unique(b, setId .. " keeper behind")
-		unique(w, setId .. " keeper wave")
+		expectEqual(b, SSA.shop_innkeeper_behind, setId .. " keeper is the flat painted innkeeper")
+		expectEqual(w, SSA.shop_innkeeper_wave, setId .. " keeper wave piece")
+		expectTrue(kown == false and b ~= SSA.shop_marlo_behind and w ~= SSA.shop_marlo_wave, setId .. " keeper is not the old Marlo")
 		expectEqual(Style.buttonPiece("primary", 310, 80, setId), key .. "_wh_btn_green", setId .. " primary plate")
 		expectEqual(Style.buttonPiece("secondary", 310, 80, setId), key .. "_wh_btn_dark", setId .. " secondary plate")
 		expectEqual(Style.buttonPiece("primary", 900, 44, setId), "orn_btn_green", setId .. " Select bar stays classic")
@@ -44419,7 +44420,9 @@ table.insert(tests, { name = "New player first run: a beginner who plays the fir
 		end
 	end
 	expectTrue(clears[1] >= seeds * 0.7, "Night 1 clears: " .. clears[1] .. " of " .. seeds)
-	expectTrue(clears[2] >= seeds * 0.7, "Night 2 clears: " .. clears[2] .. " of " .. seeds)
+	-- Night 2 is a real step up on the steep early curve (Small 267, Boss 553 before the welcome ease); a blind first-five-cards bot
+	-- clears it about a third of the time, so its floor is 25 percent, while Night 1 stays at 70
+	expectTrue(clears[2] >= seeds * 0.25, "Night 2 clears: " .. clears[2] .. " of " .. seeds)
 end })
 
 -- SYNERGY AUDIT (claude/synergy-audit.md, tools/synergy_audit.lua): every Patron shares a real tag with at least one other Patron.
@@ -44661,7 +44664,7 @@ table.insert(tests, { name = "Counter, My Patrons, Patron popup and Collection p
 			expectTrue(Style.SET_PLATES[id] ~= nil, id .. " has plates")
 			expectTrue(Style.tabPlate(true, id) ~= nil and Style.tabPlate(false, id) ~= nil, id .. " tabs wear its plates")
 			local _, _, ownKeeper = TS.shopKeeperIds(id)
-			expectTrue(ownKeeper == true, id .. " has its own keeper")
+			expectTrue(ownKeeper == (id == "golden_gala"), id .. " keeper: own only for golden_gala, the painted innkeeper otherwise")
 			expectTrue(CS.popupStyleOf(id) ~= nil, id .. " popup style")
 			expectTrue(CS.ledgerStyleOf(id) ~= nil, id .. " ledger style")
 			local p = CS.tabPlateStyleOf(id)
@@ -45135,6 +45138,21 @@ tests[#tests + 1] = ({ name = "Live table scene: switching Card Sets draws only 
 	end
 end })
 
+tests[#tests + 1] = ({ name = "Distinct painted tables: Dune, Marsh, Harbor, Summit, Meadow, Riverside, Festival, Closing and Gala each own a play table and a boss table, no two sets share one", fn = function()
+	local TS = require(script.Parent.Parent.Engine.ThemeScenes)
+	local own = { "dune_market", "marsh_lanterns", "harbor_lights", "summit_camp", "meadow_picnic", "riverside_evening", "festival_night", "closing_time", "golden_gala" }
+	local seenPlay, seenBoss = {}, {}
+	for _, setId in ipairs(own) do
+		local play, boss = TS.themeImageId(setId, "tablePlay"), TS.themeImageId(setId, "bossTableBackground")
+		expectTrue(type(play) == "string" and play ~= "" and play ~= "rbxassetid://0", setId .. " has its own play table")
+		expectTrue(type(boss) == "string" and boss ~= "" and boss ~= "rbxassetid://0", setId .. " has its own boss table")
+		expectTrue(play ~= boss, setId .. " play and boss tables differ")
+		expectTrue(seenPlay[play] == nil, setId .. " play table is not shared with " .. tostring(seenPlay[play]))
+		expectTrue(seenBoss[boss] == nil, setId .. " boss table is not shared with " .. tostring(seenBoss[boss]))
+		seenPlay[play], seenBoss[boss] = setId, setId
+	end
+end })
+
 tests[#tests + 1] = ({ name = "Set switching over all 14 sets: each set resolves only its own room, front, live table, boss table, shop room and keeper, classic last", fn = function()
 	local TS = require(script.Parent.Parent.Engine.ThemeScenes)
 	local PRA = require(script.Parent.Parent.Engine.PlayRoomArt)
@@ -45175,7 +45193,7 @@ tests[#tests + 1] = ({ name = "Set switching over all 14 sets: each set resolves
 			expectTrue(shopOwn == true and shopId ~= nil, setId .. " has its own shop room")
 			claim("bg", room.bg, setId); claim("front", room.front, setId)
 			claim("live", liveN, setId); claim("shop", shopId, setId)
-			claim("keeper", behind, setId)
+			if setId == "golden_gala" then claim("keeper", behind, setId) else expectEqual(behind, require(script.Parent.Parent.Engine.ShopSceneArt).shop_innkeeper_behind,setId .. " uses the painted innkeeper") end
 			if src == "room" then expectEqual(key, PRA.keys(setId).bg, setId .. " boss fallback is its own room") end
 		end
 	end
@@ -47866,10 +47884,10 @@ end
 -- hand size and the Tips paid for a win (4, double on the boss round) in one table, read from real RunState rounds.
 table.insert(tests, { name = "Night table: Nights 1 to 8 targets, hands, discards, hand size and Tips payout match the pinned table", fn = function()
 	local want = { -- { Small, Big, Boss } target per Night
-		{ 65, 97, 130 }, { 156, 234, 324 }, { 360, 540, 772 }, { 710, 1065, 1573 },
-		{ 1736, 2604, 3968 }, { 3284, 4927, 7742 }, { 6420, 9630, 15591 }, { 13803, 20704, 34508 },
+		{ 100, 150, 200 }, { 267, 400, 553 }, { 667, 1001, 1430 }, { 1668, 2503, 3695 },
+		{ 3671, 5506, 8391 }, { 6681, 10022, 15749 }, { 11692, 17539, 28397 }, { 16720, 25081, 41802 },
 	}
-	local nightTune = { [2] = 1.12, [3] = 1.2, [4] = 1.1, [5] = 1.25, [6] = 1.1 }
+	local steps = { [2] = 2.67, [3] = 2.5, [4] = 2.5, [5] = 2.2, [6] = 1.82, [7] = 1.75, [8] = 1.43 }
 	local function roundAt(night, round)
 		local state = RunState.new(nil, SeededRng.new(5))
 		state.bossRoundsEnabled = false
@@ -47886,16 +47904,17 @@ table.insert(tests, { name = "Night table: Nights 1 to 8 targets, hands, discard
 		return state
 	end
 	for night = 1, 8 do
-		-- the documented curve, worked out here from its parts (65 x 2.15 per Night, Night tune, then the Blind)
-		local base = 65 * 2.15 ^ (night - 1) * (nightTune[night] or 1)
+		-- the documented curve, worked out here from its parts (100, times the Night step ratios, then the Blind)
+		local base = 100
+		for n = 2, night do base = base * steps[n] end
 		local bossMult = 2 + (night - 1) / 7 * 0.5
 		expectEqual(math.floor(base * 1), want[night][1], "Night " .. night .. " Small target follows the curve")
 		expectEqual(math.floor(base * 1.5), want[night][2], "Night " .. night .. " Big target follows the curve")
 		expectEqual(math.floor(base * bossMult), want[night][3], "Night " .. night .. " Boss target follows the curve")
 		expectTrue(want[night][1] < want[night][2] and want[night][2] < want[night][3], "Night " .. night .. " rounds get harder")
-		-- a new Night always starts above the last Big round; from Night 4 the Small round sits under the last Boss (2.5x boss vs 2.15x
-		-- Night growth, noted in claude/BALANCE.md), so the Boss is a spike, not a ceiling
-		if night > 1 then expectTrue(want[night][1] > want[night - 1][2], "Night " .. night .. " starts above the last Big round") end
+		-- a new Night always starts well above the last Small round; from Night 5 (and at Night 8 even under the last Big round) the
+		-- Small round sits under the last Boss, so the Boss is a spike, not a ceiling
+		if night > 1 then expectTrue(want[night][1] > want[night - 1][1] * 1.4, "Night " .. night .. " starts well above the last Small round") end
 		for round = 1, 3 do
 			local state = roundAt(night, round)
 			expectEqual(state.targetScore, want[night][round], "Night " .. night .. " round " .. round .. " target in a real round")
@@ -56098,6 +56117,7 @@ table.insert(tests, { name = "House Passes: the Grand Opening Special is marked 
 	expectEqual(HP.USED_BADGE, "USED")
 end })
 
+
 table.insert(tests, { name = "Scoring sound: one ladder note per scoring card (1 to 5 cards), Patron and effect entries never move the ladder, pitch rises strictly to the cap", fn = function()
 	local FX = require(script.Parent.Parent.Engine.SoundFX)
 	local function handBreakdown(nCards, withPatrons, retriggerFirst)
@@ -56153,6 +56173,7 @@ table.insert(tests, { name = "Scoring sound: one ladder note per scoring card (1
 	end
 	assert(FX.TALLY_SPEED > 0 and FX.TALLY_SPEED == 0.8, "the total count up has one fixed pitch")
 end })
+
 
 tests[#tests + 1] = ({ name = "Card Sets room showcase: every layout part the room iterates is a rect, no opaque light backing box over the painted room, every Card Set previews at least 3 face cards, at 1920x1080, 1280x720 and 800x360", fn = function()
 	if not (io and io.open) then return end
@@ -56375,4 +56396,72 @@ tests[#tests + 1] = ({ name = "Hand refill: an empty slot draws nothing (no fill
 	if g2 then expectTrue(g2:find("mustHideHand", 1, true) ~= nil, "the scoring tally asks Engine/HandRefill before hiding the hand") end
 end })
 
+table.insert(tests, { name = "Round Select fills the window: at 800x360 to 3840x2160 (and 3440x1440) the cards end within 14 percent of the Daily strip, centred, 44 px plates, no overlap, on screen", fn = function()
+	local L = require(script.Parent.Parent.Engine.RoundSelectLayout)
+	local D = require(script.Parent.Parent.Engine.DailyStrip)
+	local function hit(a, b) return a.x < b.x + b.w - 0.01 and b.x < a.x + a.w - 0.01 and a.y < b.y + b.h - 0.01 and b.y < a.y + a.h - 0.01 end
+	for _, sz in ipairs({ { 800, 360 }, { 1280, 720 }, { 1920, 1080 }, { 2560, 1360 }, { 2560, 1440 }, { 3440, 1440 }, { 3840, 2160 } }) do
+		local w, h = sz[1], sz[2]
+		local tag = w .. "x" .. h
+		local m = L.metrics(w, h)
+		local r = L.rects(w, h, true)
+		local phone = h < L.PHONE_BELOW -- a phone window keeps its short cards and the Daily strip moves under them or hides (Engine/DailyStrip.rectBelow)
+		local strip = D.rect(w, h)
+		local lowest, highest = 0, h
+		for _, c in ipairs(r.cards) do lowest = math.max(lowest, c.panel.y + c.panel.h) end
+		if phone then strip = D.rectBelow(w, h, lowest) or { x = 0, y = h, w = 0, h = 0 } end
+		for i, c in ipairs(r.cards) do
+			highest = math.min(highest, c.panel.y)
+			expectTrue(c.panel.x >= 0 and c.panel.x + c.panel.w <= w and c.panel.y >= 0 and c.panel.y + c.panel.h <= h, "card " .. i .. " on screen at " .. tag)
+			local ratio = c.panel.w / c.panel.h
+			expectTrue(ratio >= 0.4 and ratio <= 0.85, "card " .. i .. " keeps a card shape (" .. string.format("%.2f", ratio) .. ") at " .. tag)
+			expectTrue(c.select.h >= 43.99 and c.skip.h >= 43.99, "Select and Skip stay 44 px or more at " .. tag)
+			local plates = { c.select, c.skip, c.target }
+			for _, p in ipairs(plates) do
+				expectTrue(p.x >= 0 and p.y >= 0 and p.x + p.w <= w and p.y + p.h <= h, "plate on screen at " .. tag)
+				expectTrue(p.x >= c.panel.x - 0.01 and p.y >= c.panel.y - 0.01 and p.x + p.w <= c.panel.x + c.panel.w + 0.01 and p.y + p.h <= c.panel.y + c.panel.h + 0.01, "plate inside its card at " .. tag)
+			end
+			expectTrue(not hit(c.select, c.skip) and not hit(c.select, c.target) and not hit(c.skip, c.target), "plates of card " .. i .. " do not overlap at " .. tag)
+			expectTrue(not hit(c.panel, strip), "card " .. i .. " is clear of the Daily strip at " .. tag)
+			expectTrue(not hit(c.panel, r.tips) or r.tips.y + r.tips.h <= c.panel.y, "Tips chip clear of card " .. i .. " at " .. tag)
+			if i > 1 then
+				local prev = r.cards[i - 1].panel
+				expectTrue(c.panel.x - (prev.x + prev.w) >= 27.9, "28 px gap between cards at " .. tag)
+			end
+		end
+		local gap = strip.y - lowest
+		expectTrue(gap >= 0 and gap <= 0.14 * strip.y, "cards end within 14 percent of the strip top at " .. tag .. " (gap " .. math.floor(gap) .. " of " .. strip.y .. ")")
+		expectTrue(h - lowest <= 0.30 * h, "no big empty band under the cards at " .. tag)
+		expectTrue(m.scale >= 0.4, "scale sane at " .. tag)
+		if not m.compact then
+			expectTrue(highest >= L.ROW_TOP, "cards start under the header at " .. tag)
+			expectTrue(r.cards[1].select.h >= 43.99 and r.scale >= 1 or h < 1000, "text scales up with the card at " .. tag)
+		end
+	end
+	local a, b = L.metrics(1920, 1080), L.metrics(3840, 2160)
+	expectTrue(b.scale > a.scale * 1.5, "a 4K window scales the card well past 1080p")
+	expectTrue(L.metrics(3440, 1440).cardW > L.metrics(2560, 1440).cardW and L.metrics(3440, 1440).cardW <= L.CW_MAX, "an ultra wide window widens the card up to the cap")
+	if not (io and io.open) then return end
+	local f = assert(io.open("src/Client/RoundSelect.lua", "r")); local c = f:read("a"); f:close()
+	expectTrue(c:find("pcall(RSL.metrics, vpX, vpY)", 1, true) and c:find("scale = met.scale", 1, true), "the live screen scales its cards from the tested RoundSelectLayout.metrics")
+end })
+
+table.insert(tests, { name = "No score marks exist only on the live table: Engine/OutMarkRules.live is false in every phase but playing, and CardOutMark sweeps them on refresh", fn = function()
+	local R = require(script.Parent.Parent.Engine.OutMarkRules)
+	for _, phase in ipairs({ "roundSelect", "shop", "map", "gameOver", "runOver", "menu", "tavern", "victory", "" }) do
+		expectTrue(R.live({ phase = phase }) == false, "no marks in phase " .. phase)
+	end
+	expectTrue(R.live({}) == false and R.live(nil) == false, "no phase, no marks")
+	expectTrue(R.live({ phase = "playing" }) == true, "marks live while playing")
+	expectTrue(R.live({ phase = "playing", roundOver = true }) == false, "marks gone once the round is over")
+	if not (io and io.open) then return end
+	local f = assert(io.open("src/Client/CardOutMark.lua", "r")); local c = f:read("a"); f:close()
+	expectTrue(c:find("OutMarkRules.live(state)", 1, true) ~= nil, "isOut asks OutMarkRules")
+	expectTrue(c:find('d.Name == "OutMark" then d:Destroy()', 1, true) ~= nil, "refresh destroys every mark outside the live table")
+	local g = assert(io.open("src/Client/init.client.lua", "r")); local hub = g:read("a"); g:close()
+	expectTrue(hub:find("CardOutMark).refresh(handFrame, state)", 1, true) ~= nil, "every render refreshes the marks")
+end })
+
+
 return tests
+

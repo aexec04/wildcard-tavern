@@ -29,13 +29,34 @@ M.ROW_TOP_PHONE, M.ROW_BOTTOM_PHONE, M.TIPS_TOP_PHONE = 48, 12, 6
 
 function M.isCompact(h) return h < M.COMPACT_BELOW end
 
--- { compact, cardW, cardH, rowTop, rowBottom, scale } for a screen of w x h.
+-- FULL cards (windows 800 px high or more): the card is built at CARD_W x CARD_H and scaled up (text and plates with it) until it fills
+-- the free height between the header and the Daily strip. When the scale hits its cap (4K) the card grows taller instead of leaving a
+-- band, and on wide screens it grows wider (up to CW_MAX). The painted art is a cover crop, so it never stretches.
+M.MAX_FIT_BIG = 3.0 -- the largest UIScale of a full card (a 3840x2160 window needs about 3)
+M.CH_MAX = 780 -- the tallest a full card grows (unscaled px)
+M.CW_MAX = 440 -- the widest a full card grows on an ultra wide window
+M.HOVER = 1.05 -- headroom for the 1.04x hovered card
+
+local function fullMetrics(w, h)
+	local rowW, rowH = w - 2 * M.ROW_SIDE, h - M.ROW_TOP - M.ROW_BOTTOM
+	local avail = (rowH - 8) / M.HOVER
+	-- wider cards on wide windows, only while three of them still fit at the scale the height allows
+	local want = math.floor(math.max(M.CARD_W, math.min(M.CW_MAX, M.CARD_W * (w / h) / (16 / 9))))
+	local s = math.max(M.MIN_FIT, math.min(M.MAX_FIT_BIG, avail / M.CARD_H))
+	local cw = want
+	local function fitW(width) return (rowW / M.HOVER - CardFit.MIN_GAP * (CardFit.COUNT - 1)) / CardFit.COUNT / width end
+	if fitW(cw) < s then cw = M.CARD_W end
+	s = math.max(M.MIN_FIT, math.min(s, fitW(cw)))
+	local tall = math.max(M.CARD_H, math.min(M.CH_MAX, math.floor(avail / s)))
+	local top = M.ROW_TOP + math.max(0, math.floor((rowH - tall * s) / 2))
+	return { compact = false, cardW = cw, cardH = tall, rowTop = M.ROW_TOP, cardTop = top, rowBottom = M.ROW_BOTTOM, scale = s }
+end
+
+-- { compact, cardW, cardH, rowTop, cardTop, rowBottom, scale } for a screen of w x h.
 function M.metrics(w, h)
 	local rowW = w - 2 * M.ROW_SIDE
 	if not M.isCompact(h) then
-		local rowH = h - M.ROW_TOP - M.ROW_BOTTOM
-		return { compact = false, cardW = M.CARD_W, cardH = M.CARD_H, rowTop = M.ROW_TOP, rowBottom = M.ROW_BOTTOM,
-			scale = CardFit.scale(h, rowW, rowH, M.CARD_H, M.CARD_W, M.MAX_FIT, M.MIN_FIT) }
+		return fullMetrics(w, h)
 	end
 	local phone = h < M.PHONE_BELOW
 	local top, bottom = phone and M.ROW_TOP_PHONE or M.ROW_TOP, phone and M.ROW_BOTTOM_PHONE or M.ROW_BOTTOM
@@ -43,7 +64,7 @@ function M.metrics(w, h)
 	local s = CardFit.scale(h, rowW, rowH, M.CH_C, M.CW_C, M.MAX_FIT_C, 0.5)
 	-- the card grows taller (not wider) to fill the free row height, so the art keeps its room; the plates stay real size
 	local tall = phone and M.CH_C or math.max(M.CH_C, math.min(M.CH_MAX_C, math.floor(rowH / s))) -- phones keep the short card: the Daily strip sits low there
-	return { compact = true, cardW = M.CW_C, cardH = tall, rowTop = top, rowBottom = bottom, scale = s }
+	return { compact = true, cardW = M.CW_C, cardH = tall, rowTop = top, cardTop = top, rowBottom = bottom, scale = s }
 end
 
 function M.scale(w, h)
@@ -54,7 +75,7 @@ local function rect(x, y, w, h) return { x = x, y = y, w = w, h = h } end
 
 function M.rects(w, h, hasSkip)
 	local m = M.metrics(w, h)
-	local s, rowTop = m.scale, m.rowTop
+	local s, rowTop = m.scale, m.cardTop
 	local cw, ch, gap = m.cardW * s, m.cardH * s, CardFit.padding(s, m.cardW)
 	local x0 = (w - (cw * CardFit.COUNT + gap * (CardFit.COUNT - 1))) / 2
 	local out = { scale = s, cards = {} }
