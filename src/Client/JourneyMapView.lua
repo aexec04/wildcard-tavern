@@ -1603,8 +1603,16 @@ return function(deps)
 			local cap = (st and tonumber(st.nightCap)) or JourneyMap.NightCap
 			if cap and cap < 999 and data.night == cap then keyNight = cap end
 		end
+		local keyBranch = nil -- a region's last Night on the road taken so far says the first clear earns a Key
+		if data.night and data.kind ~= "endless" and not keyNight then
+			local st = deps.getLatestState()
+			pcall(function()
+				local route = st and st.worldRoute
+				keyBranch = route ~= nil and route[data.night] ~= nil and require(Engine:WaitForChild("BossRoom")).branchKeyNote({ night = data.night, round = 3, worldRoute = route, config = { roundsPerNight = 3 } }) ~= nil
+			end)
+		end
 		return MapSelectRules.describe({ name = node.name.Text, -- the chosen road's stop name when the road is picked
-			description = info.description, typeId = node.ntype, state = node.state, target = target, bossLine = bossLine, keyNight = keyNight }),
+			description = info.description, typeId = node.ntype, state = node.state, target = target, bossLine = bossLine, keyNight = keyNight, keyBranch = keyBranch }),
 			mapArt(info.art), info.icon
 	end
 	-- the panel steps down to a strip, then to a tab, when it would cover a node or label (MapSelectRules.pickMode)

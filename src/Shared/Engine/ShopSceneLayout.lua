@@ -35,6 +35,7 @@ ShopSceneLayout.CARD_RATIO = 0.72    -- width / height of an offer card
 ShopSceneLayout.MAX_AMBIENT = 14     -- cap on ambient objects (motes, glow, sway)
 ShopSceneLayout.HOVER_OVERLAP = 0.15 -- offers may overlap Marlo by this share of his width
 ShopSceneLayout.MIN_W, ShopSceneLayout.MIN_H = 320, 400
+ShopSceneLayout.FLOOR_W, ShopSceneLayout.FLOOR_H = 320, 300 -- a minimised or tiny window lays out as this size at least: no negative card sizes, the controls keep their 44 px
 ShopSceneLayout.TIGHT_BELOW = 380 -- under this height the Next boss plate shares the tabs' row
 ShopSceneLayout.SHORT_BELOW = 420 -- under this height a wide window uses the one row layout (800x360: the table cards were 77 px wide, the packs ran off the bottom)
 ShopSceneLayout.FACE_X0, ShopSceneLayout.FACE_X1, ShopSceneLayout.FACE_H = 0.25, 0.75, 0.35 -- Marlo's face: middle half of his rect, top 35 percent
@@ -554,7 +555,7 @@ local function roomRects(W, H, out, nOffers, nPacks)
 end
 
 function ShopSceneLayout.rects(W, H, counts)
-	W, H = math.max(W, 1), math.max(H, 1)
+	W, H = math.max(W, ShopSceneLayout.FLOOR_W), math.max(H, ShopSceneLayout.FLOOR_H)
 	local nOffers = (counts and counts.offers) or 3
 	local nPacks = (counts and counts.packs) or 2
 	local short = H < ShopSceneLayout.SHORT_BELOW and not ShopSceneLayout.isPhone(W, H) -- a wide but short window (phone landscape)

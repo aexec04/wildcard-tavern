@@ -22,6 +22,11 @@ function M.discard(root, buttons, deckFrame, point)
 	local ey = deckFrame.AbsolutePosition.Y + deckFrame.AbsoluteSize.Y / 2 - origin.Y
 	if point then ex, ey = point.x, point.y end -- Gameplay v2: a discard pile point at the bottom right (root pixels)
 	local started, count = 0, #buttons
+	local tint = nil -- the set's trim colour: looked up once for the whole discard, not once per card
+	pcall(function()
+		local skin = require(script.Parent.HudTheme).skin()
+		tint = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("CosmeticSets")).deckTint(skin and skin.id)
+	end)
 	for order, button in ipairs(buttons) do
 		local p = PM.flight(order, count, calm, fast)
 		if p and button and button.Parent then
@@ -36,31 +41,28 @@ function M.discard(root, buttons, deckFrame, point)
 			ghost.Position = UDim2.fromOffset(sx, sy)
 			ghost.Rotation = button.AbsoluteRotation
 			ghost.ZIndex = 90
-			for _, d in ipairs(ghost:GetDescendants()) do
-				if d:IsA("GuiObject") then d.Active = false; d.ZIndex = math.max(d.ZIndex, 90) end
-			end
 			local fades = {} -- slide-and-fade: every visible part fades out over the second half of the flight
-			for _, d in ipairs(ghost:GetDescendants()) do
+			for _, d in ipairs(ghost:GetDescendants()) do -- one pass over the copy (it was two): lock input, lift the layer, note what fades
 				if d:IsA("GuiObject") then
-					local f = { obj = d, bg = d.BackgroundTransparency }
-					if d:IsA("ImageLabel") or d:IsA("ImageButton") then f.img = d.ImageTransparency end
-					if d:IsA("TextLabel") or d:IsA("TextButton") then f.txt = d.TextTransparency; f.stroke = d.TextStrokeTransparency end
-					fades[#fades + 1] = f
+					d.Active = false
+					d.ZIndex = math.max(d.ZIndex, 90)
+					if d.Visible then -- a hidden part has nothing to fade: it costs no write per step
+						local f = { obj = d, bg = d.BackgroundTransparency }
+						if d:IsA("ImageLabel") or d:IsA("ImageButton") then f.img = d.ImageTransparency end
+						if d:IsA("TextLabel") or d:IsA("TextButton") then f.txt = d.TextTransparency; f.stroke = d.TextStrokeTransparency end
+						fades[#fades + 1] = f
+					end
 				end
 			end
 			local ghostBg = ghost.BackgroundTransparency
 			local ghostEdge = nil -- the set's card back trim colour around the ghost (classic: none)
-			pcall(function()
-				local skin = require(script.Parent.HudTheme).skin()
-				local tint = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("CosmeticSets")).deckTint(skin and skin.id)
-				if tint then
-					ghostEdge = Instance.new("UIStroke")
-					ghostEdge.Name = "SetGhostEdge"
-					ghostEdge.Thickness = 2
-					ghostEdge.Color = Color3.fromRGB(tint.trim[1], tint.trim[2], tint.trim[3])
-					ghostEdge.Parent = ghost
-				end
-			end)
+			if tint then
+				ghostEdge = Instance.new("UIStroke")
+				ghostEdge.Name = "SetGhostEdge"
+				ghostEdge.Thickness = 2
+				ghostEdge.Color = Color3.fromRGB(tint.trim[1], tint.trim[2], tint.trim[3])
+				ghostEdge.Parent = ghost
+			end
 			local sc = Instance.new("UIScale")
 			sc.Parent = ghost
 			ghost.Parent = root

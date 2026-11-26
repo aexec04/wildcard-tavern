@@ -895,7 +895,8 @@ return function(deps)
 			and "Night begins. Play this round, or skip it for a Tag."
 			or "Play this round, or skip it for a Tag."
 		pcall(function() -- say when a Key is on offer (winning the run), so it is no surprise (Engine/BossRoom.keyNote)
-			local note = require(game:GetService("ReplicatedStorage").Shared.Engine.BossRoom).keyNote(state)
+			local BossRoom = require(game:GetService("ReplicatedStorage").Shared.Engine.BossRoom)
+			local note = BossRoom.keyNote(state) or BossRoom.branchKeyNote(state) -- the run win Key, or the first clear of a region
 			if note then subtitleLabel.Text = note end
 		end)
 		welcomeLabel.Visible = state.welcomeEase == true

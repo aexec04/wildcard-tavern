@@ -43360,7 +43360,7 @@ table.insert(tests, { name = "HandReadout: name and base Chips x Mult at the han
 	if f then
 		local src = f:read("*a"); f:close()
 		expectTrue(src:find('"reduceShake"', 1, true) ~= nil, "Calm mode skips the fade")
-		expectTrue(src:find("Enum.Font.Garamond", 1, true) ~= nil, "serif")
+		expectTrue(src:find("Enum.Font.Merriweather", 1, true) ~= nil, "serif")
 		local hub = io.open("src/Client/init.client.lua", "r")
 		local h = hub:read("*a"); hub:close()
 		expectTrue(h:find("script.HandReadout", 1, true) ~= nil, "the hub feeds the readout on selection")
@@ -57446,6 +57446,73 @@ table.insert(tests, { name = "CollectionTileWindow: lazy grid range covers the v
 	local built = { [1] = true, [3] = true }
 	local miss = W.missing(built, 1, 4)
 	expectEqual(#miss, 2); expectEqual(miss[1], 2); expectEqual(miss[2], 4)
+end })
+
+-- ===== Boss room, Key notes, shop floor, fonts, discard cost (tester Donny, 2026-11-25) =====
+
+table.insert(tests, { name = "Boss room dress: bigger tint, two ember lights and a rope, one breath in normal play, no pulse and no fade in Calm mode", fn = function()
+	local BR = require(script.Parent.Parent.Engine.BossRoom)
+	local n, c = BR.dress(false), BR.dress(true)
+	expectTrue(BR.tint(false).transparency <= 0.62 and BR.tint(false).edge >= 0.5, "the wash and edges are clearly stronger")
+	expectTrue(n.pulse ~= nil and n.pulse > 1, "the lights breathe slowly in normal play")
+	expectTrue(c.pulse == nil and c.fadeIn == 0 and c.fadeOut == 0, "Calm mode: no pulse, no fade, no tween")
+	expectTrue(n.lightSize.w < 0.5 and n.lightSize.h < 0.5, "the lights stay in the corners")
+	local f = io and io.open and io.open("src/Client/BossRoomDress.lua", "r")
+	if f then
+		local src = f:read("*a"); f:close()
+		expectTrue(src:find("Active = false", 1, true) ~= nil and src:find("spec.pulse then", 1, true) ~= nil, "display only, tween only when there is a pulse")
+		expectTrue(not src:find("Balatro", 1, true), "no reference game name")
+	end
+end })
+
+table.insert(tests, { name = "Key notes: a region's last Night says the first clear earns a Key on Round Select and the Map; the run win keeps its own line", fn = function()
+	local BR, MS, WM = require(script.Parent.Parent.Engine.BossRoom), require(script.Parent.Parent.Engine.MapSelectRules), require(script.Parent.Parent.Engine.WorldMap)
+	local route, id = { WM.Start }, WM.Start
+	for _ = 1, 12 do
+		local nx = WM.choicesAfter(id)
+		if not nx or #nx == 0 then break end
+		id = nx[1]; route[#route + 1] = id
+	end
+	local said = 0
+	for i = 1, #route do
+		local st = { night = i, round = 3, worldRoute = route, nightCap = 8, config = { roundsPerNight = 3 } }
+		local b = BR.branchKeyNote(st)
+		if b then said = said + 1; expectTrue(b:find("Key", 1, true) and not b:find("--", 1, true), "names the Key, no dashes"); expectEqual(BR.keyNote(st), nil, "never both lines") end
+		expectEqual(BR.branchKeyNote({ night = i, round = 1, worldRoute = route }), nil, "only on the last round")
+	end
+	expectTrue(said >= 2, "at least two region ends on the default road")
+	expectEqual(BR.branchKeyNote({ night = 1, round = 3, worldRoute = route }), nil, "the plain road pays no Key")
+	local d = MS.describe({ name = "x", typeId = "encounter", state = "current", keyBranch = true })
+	expectEqual(d.line, MS.BRANCH_KEY_LINE, "the map node carries the same line")
+	expectEqual(MS.BRANCH_KEY_LINE, BR.branchKeyNote({ night = 3, round = 3, worldRoute = route }), "Round Select and the Map use the same words")
+end })
+
+table.insert(tests, { name = "Counter shop at a minimised window (200x120, 100x60, 280x200, 1x1): no negative or NaN size anywhere", fn = function()
+	local L = require(script.Parent.Parent.Engine.ShopSceneLayout)
+	for _, sz in ipairs({ { 200, 120 }, { 100, 60 }, { 280, 200 }, { 500, 260 }, { 1, 1 }, { 0, 0 } }) do
+		local r = L.rects(sz[1], sz[2], { offers = 4, packs = 2, room = true })
+		local function ok(rc) return rc.w >= 0 and rc.h >= 0 and rc.w == rc.w and rc.x == rc.x and rc.y == rc.y end
+		for k, v in pairs(r) do if type(v) == "table" and v.w then expectTrue(ok(v), k .. " is sane at " .. sz[1] .. "x" .. sz[2]) end end
+		for i, o in ipairs(r.offers) do expectTrue(ok(o), "offer " .. i .. " sane at " .. sz[1] .. "x" .. sz[2]) end
+		for i, o in ipairs(r.packs) do expectTrue(ok(o), "pack " .. i .. " sane at " .. sz[1] .. "x" .. sz[2]) end
+		expectTrue(r.tabs.h >= 44, "tabs keep 44 px")
+	end
+end })
+
+table.insert(tests, { name = "House fonts: no Garamond or Antique on player screens; discard ghosts are built in one pass with the set tint looked up once", fn = function()
+	local f = io and io.open and io.open("src/Client/CardFlights.lua", "r")
+	if not f then return end
+	local flights = f:read("*a"); f:close()
+	expectTrue(select(2, flights:gsub("GetDescendants", "")) == 1, "one pass over each ghost")
+	expectTrue(select(2, flights:gsub("deckTint", "")) == 1, "the set tint is read once per discard")
+	for _, file in ipairs({ "HandReadout", "ShopHaggle" }) do
+		local h = io.open("src/Client/" .. file .. ".lua", "r")
+		if h then
+			local src = h:read("*a"); h:close()
+			expectTrue(not src:find("Enum.Font.Garamond", 1, true), file .. " uses the house serif")
+		end
+	end
+	expectEqual(require(script.Parent.Parent.Engine.ConceptTSkin).TITLE_FONT, "Merriweather", "title plates use the house serif")
 end })
 
 return tests

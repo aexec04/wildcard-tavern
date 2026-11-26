@@ -336,7 +336,7 @@ function ShopHaggle.new(deps)
 	local medallionIcon = label(medallion, { size = 36, color = CREAM })
 	medallionIcon.ZIndex = Z + 3
 	medallionIcon.TextWrapped = false
-	local scrollTitle = label(scrollRoot, { size = ScrollLayout.TEXT_TITLE, color = SCROLL_INK, font = Enum.Font.Garamond })
+	local scrollTitle = label(scrollRoot, { size = ScrollLayout.TEXT_TITLE, color = SCROLL_INK, font = Enum.Font.Merriweather })
 	scrollTitle.Name = "OfferTitle"
 	scrollTitle.ZIndex = Z + 2
 	local scrollBless = label(scrollRoot, { size = ScrollLayout.TEXT_BODY, color = Color3.fromRGB(34, 84, 40) })

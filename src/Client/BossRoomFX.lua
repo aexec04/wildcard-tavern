@@ -1,6 +1,7 @@
 --[[
 	Client/BossRoomFX.lua
-	The Boss Round changes the whole room: a crimson wash over the table and a darker edge, faded in when the boss appears and
+	The Boss Round changes the whole room: a crimson wash over the table, a darker edge, two ember corner lights and a crimson rope
+	(Client/BossRoomDress), faded in when the boss appears and
 	faded out when it is gone (numbers and words in Engine/BossRoom, tested). Display only, never takes input. Calm mode
 	(Reduce Shake or Reduce Motion) places the wash at once and creates no tween.
 
@@ -13,7 +14,7 @@ local BossRoom = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 local ClientSettings = require(script.Parent.ClientSettings)
 
 local M = {}
-local wash, edges
+local wash, edges, dress
 
 local function calm()
 	local c = false
@@ -22,10 +23,15 @@ local function calm()
 end
 
 local function remove()
-	local w, e = wash, edges
-	wash, edges = nil, nil
+	local w, e, d = wash, edges, dress
+	wash, edges, dress = nil, nil, nil
 	if not w then return end
 	local spec = BossRoom.tint(calm())
+	if d then
+		local Dress = require(script.Parent.BossRoomDress)
+		Dress.fade(d, 1, spec.fadeOut) -- the lights and the rope leave with the wash (no tween in Calm mode: at once)
+		if spec.fadeOut > 0 then task.delay(spec.fadeOut + 0.1, function() if d.Parent then d:Destroy() end end) else d:Destroy() end
+	end
 	if spec.fadeOut > 0 and w.Parent then
 		pcall(function()
 			local tw = TweenService:Create(w, TweenInfo.new(spec.fadeOut), { BackgroundTransparency = 1 })
@@ -63,6 +69,11 @@ function M.set(parent, on)
 			left = { strength = spec.edge, extent = 0.2 }, right = { strength = spec.edge, extent = 0.2 },
 			top = { strength = spec.edge, extent = 0.16 }, bottom = { strength = spec.edge, extent = 0.16 },
 		}).holder
+	end)
+	pcall(function() -- ember lights in the top corners and a crimson rope round the table (Engine/BossRoom.dress)
+		local Dress = require(script.Parent.BossRoomDress)
+		dress = Dress.build(parent, BossRoom.dress(calm()))
+		if dress and spec.fadeIn > 0 then Dress.fade(dress, 0, spec.fadeIn) end
 	end)
 	if spec.fadeIn > 0 then
 		pcall(function() TweenService:Create(w, TweenInfo.new(spec.fadeIn), { BackgroundTransparency = spec.transparency }):Play() end)

@@ -4,7 +4,7 @@
 
 	canSelect(state)                    -> false for a locked node (locked nodes cannot be selected)
 	describe(node)                      -> { name, typeId, typeText, typeIcon, line, target (nil when it does not apply), button = { text, enabled, visible }, status }
-	                                       node = { name, description, typeId, state, target, bossLine, keyNight (the Night number when this is the final Night's node) }
+	                                       node = { name, description, typeId, state, target, bossLine, keyNight (the Night number when this is the final Night's node), keyBranch (true on a region's last Night) }
 	keyLine(night)                      -> "Clear Night 8 to win and earn a Key."
 	bossLine(night, currentNight, bossModifier) -> one kind line about the Night's boss rule (the real rule on the current Night, else a surprise line)
 	rects(zone, mode)                   -> { art, name, type, line, target, rule (full mode with room only), button, w, h } inside zone = { x, y, w, h } (relative to the zone's top left)
@@ -46,6 +46,9 @@ function M.keyLine(night)
 	return string.format("Clear Night %d to win and earn a Key.", math.floor(tonumber(night) or 0))
 end
 
+-- A region's last Night: the first clear of the region earns a Key (same words as Round Select's line, Engine/BossRoom.branchKeyNote)
+M.BRANCH_KEY_LINE = "Last stop of this region. Clear it the first time to earn a Key."
+
 function M.canSelect(state)
 	return state ~= "locked"
 end
@@ -64,6 +67,9 @@ function M.describe(node)
 	}
 	if node.keyNight then -- the final Night's node: when a Key is earned, in place of its flavour line
 		out.keyLine = M.keyLine(node.keyNight)
+		out.line = out.keyLine
+	elseif node.keyBranch then -- the last Night of a region on the chosen road
+		out.keyLine = M.BRANCH_KEY_LINE
 		out.line = out.keyLine
 	end
 	if typeId == "encounter" or typeId == "boss" then
