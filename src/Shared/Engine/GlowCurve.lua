@@ -18,8 +18,7 @@ local function smoothstep(x)
 	return x * x * (3 - 2 * x)
 end
 
-function GlowCurve.rings(n, peak, inner)
-	n = math.max(GlowCurve.MIN_STEPS, math.floor(n or GlowCurve.DEFAULT_STEPS))
+local function build(n, peak, inner)
 	peak = math.max(0, math.min(0.95, peak or 0.2))
 	inner = math.max(0, math.min(0.9, inner or 0)) -- 0..0.9: the glow holds its peak out to this fraction of the radius (a card sits there), then eases out
 	local out, below = {}, 0
@@ -32,6 +31,21 @@ function GlowCurve.rings(n, peak, inner)
 		out[i] = { size = size, transparency = 1 - a }
 	end
 	return out
+end
+
+function GlowCurve.rings(n, peak, inner)
+	return build(math.max(GlowCurve.MIN_STEPS, math.floor(n or GlowCurve.DEFAULT_STEPS)), peak, inner)
+end
+
+-- Fewer discs for dark, low contrast shades (the felt corners and edges): at least COARSE_MIN steps, and never so few that one step
+-- shows more than COARSE_MAX_STEP opacity. Each disc is 2 instances, so 16 steps instead of 32 saves 32 instances per glow.
+GlowCurve.COARSE_MIN = 12
+GlowCurve.COARSE_MAX_STEP = 0.045
+function GlowCurve.coarse(n, peak, inner)
+	n = math.max(GlowCurve.COARSE_MIN, math.floor(n or 16))
+	peak = math.max(0, math.min(0.95, peak or 0.2))
+	while n < GlowCurve.DEFAULT_STEPS and peak * 1.5 / n > GlowCurve.COARSE_MAX_STEP do n = n + 1 end
+	return build(n, peak, inner)
 end
 
 function GlowCurve.cumulative(rings)

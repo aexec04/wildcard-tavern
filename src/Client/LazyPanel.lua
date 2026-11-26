@@ -28,14 +28,24 @@ pcall(function() UserInputService.InputBegan:Connect(function() lastInput = os.c
 -- after the call, builds ONE panel at a time, and only when the player has not touched anything for 1.5 s; the next waits 0.5 s.
 -- A big tree (the Collection) is never prefetched here. Calling it twice does nothing.
 local prefetching = false
+local playStarted = false
+-- Add a build that is not a panel (the Round Select cards): `afterPlay` entries wait until the first Play press, so the Menu stays light.
+function LazyPanel.addPrefetch(id, build, afterPlay, isBuilt)
+	pending[#pending + 1] = { id = id, build = build, built = isBuilt or function() return false end, afterPlay = afterPlay == true }
+end
+function LazyPanel.playPressed() playStarted = true end
 function LazyPanel.startPrefetch(after)
 	if prefetching then return end
 	prefetching = true
 	task.spawn(function()
 		task.wait(after or 8)
-		while #pending > 0 do
-			if os.clock() - lastInput >= 1.5 then
-				local entry = table.remove(pending, 1)
+		while #pending > 0 do -- ends when every entry is built; entries that wait for Play keep the loop alive
+			local pick
+			for i, e in ipairs(pending) do
+				if not e.afterPlay or playStarted then pick = i break end
+			end
+			if pick and os.clock() - lastInput >= 1.5 then
+				local entry = table.remove(pending, pick)
 				if not entry.built() then
 					local t0 = os.clock()
 					pcall(entry.build)

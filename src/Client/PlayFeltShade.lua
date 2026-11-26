@@ -165,13 +165,13 @@ function M.install(root, art)
 		for i = 1, 4 do
 			corners[i] = SoftGlow.build(frame, {
 				name = "Corner" .. i, color = Color3.fromRGB(8, 14, 8), position = UDim2.fromOffset(0, 0),
-				size = UDim2.fromOffset(10, 10), peak = PM.FELT.cornerPeak, zIndex = 0,
+				size = UDim2.fromOffset(10, 10), peak = PM.FELT.cornerPeak, zIndex = 0, steps = 16,
 			})
 		end
 		for i = 1, 4 do
 			edges[i] = SoftGlow.build(frame, {
 				name = "Edge" .. i, color = Color3.fromRGB(8, 14, 8), position = UDim2.fromOffset(0, 0),
-				size = UDim2.fromOffset(10, 10), peak = PM.FELT.edgePeak, zIndex = 0,
+				size = UDim2.fromOffset(10, 10), peak = PM.FELT.edgePeak, zIndex = 0, steps = 16,
 			})
 		end
 		if stack.Parent == frame then

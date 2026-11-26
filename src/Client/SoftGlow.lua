@@ -23,7 +23,8 @@ end
 local SoftGlow = {}
 
 local function apply(rings, peak, inner)
-	local spec = GlowCurve.rings(#rings, peak, inner)
+	local spec = (#rings < GlowCurve.MIN_STEPS) and GlowCurve.coarse(#rings, peak, inner) or GlowCurve.rings(#rings, peak, inner)
+	if #spec ~= #rings then return end
 	for i, ring in ipairs(rings) do ring.BackgroundTransparency = spec[i].transparency end
 end
 
@@ -47,7 +48,7 @@ function SoftGlow.build(parent, opts)
 			if key == "performanceMode" and root.Parent then root.Visible = value ~= true end
 		end)
 	end
-	local spec = GlowCurve.rings(GlowCurve.DEFAULT_STEPS, opts.peak, opts.inner)
+	local spec = opts.steps and GlowCurve.coarse(opts.steps, opts.peak, opts.inner) or GlowCurve.rings(GlowCurve.DEFAULT_STEPS, opts.peak, opts.inner)
 	local rings = {}
 	for i, s in ipairs(spec) do
 		if perfOn then break end

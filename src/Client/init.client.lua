@@ -1410,27 +1410,52 @@ local JourneyOverlay = require(script.Journey)({
 -- Needs RoundRewardPopupModule.showRoundReward/UnlockPopupModule.showUnlockPopup as deps (for its Tag-result
 -- confirmation popups), which is why this is required down here, after
 -- RoundRewardPopupModule/UnlockPopupModule above have already run.
-local RoundSelectOverlay = require(script.RoundSelect)({
-	root = root,
-	SIDEBAR_WIDTH = SidebarModule.SIDEBAR_WIDTH,
-	polishPanel = VisualHelpersModule.polishPanel,
-	polishButton = VisualHelpersModule.polishButton,
-	roundCorner = VisualHelpersModule.roundCorner,
-	playClickSfx = SoundModule.playClickSfx,
-	tweenTo = VisualHelpersModule.tweenTo,
-	addTooltip = addTooltip,
-	BossRounds = BossRounds,
-	RunStateEngine = RunStateEngine,
-	SelectRoundRemote = SelectRoundRemote,
-	SkipRoundRemote = SkipRoundRemote,
-	showConfirmDialog = ConfirmDialogModule.showConfirmDialog, -- a rare Tag asks before the skip
-	showRoundReward = RoundRewardPopupModule.showRoundReward,
-	showUnlockPopup = UnlockPopupModule.showUnlockPopup,
-	showWarning = showWarning,
-	getLatestState = function()
-		return latestState
-	end,
-})
+-- Built on its first need (the first Round Select), not at startup: the shell below is all the hub and InputGuard see until then, and
+-- its Visible is mirrored onto the real frame. The three round cards and their buttons are hundreds of instances (Client/RoundSelect).
+local RoundSelectOverlay = (function()
+	local shell = Instance.new("Frame")
+	shell.Name = "RoundSelectShell"
+	shell.Size = UDim2.fromOffset(0, 0)
+	shell.BackgroundTransparency = 1
+	shell.BorderSizePixel = 0
+	shell.Active = false
+	shell.Visible = false
+	shell.Parent = root
+	local api = { roundSelectFrame = shell }
+	local function ensure()
+		if api.real then return api.real end
+		api.real = require(script.RoundSelect)({
+			root = root,
+			SIDEBAR_WIDTH = SidebarModule.SIDEBAR_WIDTH,
+			polishPanel = VisualHelpersModule.polishPanel,
+			polishButton = VisualHelpersModule.polishButton,
+			roundCorner = VisualHelpersModule.roundCorner,
+			playClickSfx = SoundModule.playClickSfx,
+			tweenTo = VisualHelpersModule.tweenTo,
+			addTooltip = addTooltip,
+			BossRounds = BossRounds,
+			RunStateEngine = RunStateEngine,
+			SelectRoundRemote = SelectRoundRemote,
+			SkipRoundRemote = SkipRoundRemote,
+			showConfirmDialog = ConfirmDialogModule.showConfirmDialog, -- a rare Tag asks before the skip
+			showRoundReward = RoundRewardPopupModule.showRoundReward,
+			showUnlockPopup = UnlockPopupModule.showUnlockPopup,
+			showWarning = showWarning,
+			getLatestState = function()
+				return latestState
+			end,
+		})
+		api.real.roundSelectFrame.Visible = shell.Visible
+		return api.real
+	end
+	function api.rebuildRoundSelect(...) return ensure().rebuildRoundSelect(...) end
+	api.ensure = ensure
+	shell:GetPropertyChangedSignal("Visible"):Connect(function()
+		if api.real then api.real.roundSelectFrame.Visible = shell.Visible end
+	end)
+	pcall(function() require(script.LazyPanel).addPrefetch("roundSelect", ensure, true, function() return api.real ~= nil end) end) -- built in idle time once Play was pressed
+	return api
+end)()
 do -- overlays disable the gameplay hit areas (deck pile, hand, Play/Discard/Sort); see Client/InputGuard.lua
 	local okGuard, errGuard = pcall(function()
 		local guardLock = require(script.InputGuard).install({
@@ -1456,7 +1481,7 @@ do -- overlays disable the gameplay hit areas (deck pile, hand, Play/Discard/Sor
 		local bus = require(script.TutorialBus)
 		bus.register("menuPlay", MenuScreen.menuPlayButton)
 		bus.register("selectButton", function()
-			for _, d in ipairs(RoundSelectOverlay.roundSelectFrame:GetDescendants()) do
+			for _, d in ipairs((RoundSelectOverlay.real or RoundSelectOverlay).roundSelectFrame:GetDescendants()) do
 				if d.Name == "SelectButton" and d:IsA("TextButton") and d.Visible then
 					-- the round's own plates (name, Tag, target) are lit with Select: the line says "Pick The Corner Table",
 					-- and with the button alone its caption sat on top of that very name
@@ -2955,7 +2980,7 @@ do -- STATE RESYNC: the push sent at join can land before this listener exists, 
 end
 do -- Studio trace: Play pressed but the run never showed (prints the open popup stack so the blocker can be named)
 	MenuScreen.menuPlayButton.MouseButton1Click:Connect(function()
-		pcall(function() require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ContentArt")).releaseDeferred(4) end) -- Collection and account art load after the table is up
+		pcall(function() require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ContentArt")).releaseDeferred(4); require(script.LazyPanel).playPressed() end) -- Collection and account art load after the table is up; Round Select builds in idle time
 		task.delay(2, function()
 			if latestState == nil then
 				warn("[Play trace] no table state received 2 s after Play (asking the server again)")
