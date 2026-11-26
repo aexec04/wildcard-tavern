@@ -46,6 +46,7 @@ local SetBackdropArt = require(script.Parent.SetBackdropArt) -- biome sets: gene
 local SetPanelArt = require(script.Parent.SetPanelArt) -- slice-friendly panel borders, one per set (generated)
 local SetPanelFit = require(script.Parent.SetPanelFit) -- which of them pass the slice fit test (generated)
 local SetSkinArt = require(script.Parent.SetSkinArt) -- per-set UI skin images: generated map, empty until recorded
+local SetFaceTheme = require(script.Parent.SetFaceTheme) -- per-set readable face theme (tint, border, ornaments)
 local SetSceneryArt = require(script.Parent.SetSceneryArt) -- per-set gameplay scenery: generated map, empty until recorded
 
 local CosmeticSets = {}
@@ -702,6 +703,7 @@ function CosmeticSets.skinOf(set)
 		images = images,
 		neutral = false,
 		classicFace = set and set.classicFace == true or nil,
+		themedFace = set and SetFaceTheme.of(set.id) ~= nil or nil, -- every themed set draws the readable painted face plus its SetFaceTheme layers
 		index = { red = CosmeticSets.indexStyle(set, true), black = CosmeticSets.indexStyle(set, false) },
 		colors = {
 			paper = face.paper, border = face.border, pip = face.pip,
@@ -962,7 +964,11 @@ CosmeticSets.TITLE_MIN_CONTRAST = 7
 function CosmeticSets.titleBandOf(setId)
 	local ring = CosmeticSets.ringColorOf(setId)
 	if not ring then return nil end
-	local fill = mix({ 40, 28, 20 }, ring, 0.3)
+	-- the set accent with its chroma doubled, pulled toward dark: an icy set reads deep blue, not neutral grey (still 7:1 under cream)
+	local grey = (ring[1] + ring[2] + ring[3]) / 3
+	local vivid = {}
+	for i = 1, 3 do vivid[i] = math.max(0, math.min(255, math.floor(grey + (ring[i] - grey) * 2 + 0.5))) end
+	local fill = mix({ 20, 14, 10 }, vivid, 0.36)
 	local guard = 0
 	while CosmeticSets.contrastRatio(fill, CosmeticSets.TITLE_INK) < CosmeticSets.TITLE_MIN_CONTRAST and guard < 40 do
 		fill = mix(fill, { 20, 14, 10 }, 0.15)

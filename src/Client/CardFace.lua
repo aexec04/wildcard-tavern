@@ -96,6 +96,8 @@ local foilLog = { done = false }
 local function addSetLayers(face, zIndex, rankText)
 	pcall(require(script.Parent.SetSkin).cardLayers, face, zIndex, rankText) -- set art: paper tile, court ornament, frame
 	if not setFace or setFace.neutral then return end
+	local SS = require(script.Parent.SetSkin)
+	if SS.faceTint() and SS.ivoryAlone() then return end -- a themed set draws SetFaceLayers instead of the wash, pips and frost edge
 	local wash = Instance.new("Frame")
 	wash.Name = "SetPaper"
 	wash.Size = UDim2.fromScale(1, 1)
@@ -407,6 +409,8 @@ function CardFace.build(button, rankText, suitText, isRed, zIndex, hiddenWildcar
 			painted.BackgroundTransparency = 1
 			painted.Image = paintedId
 			painted.ScaleType = Enum.ScaleType.Stretch
+			local tint = require(script.Parent.SetSkin).faceTint() -- the Card Set's paper tint, nil on the default set
+			if tint then painted.ImageColor3 = tint end
 			painted.Size = UDim2.fromScale(1, 1)
 			painted.ZIndex = zIndex + 1
 			painted.Active = false

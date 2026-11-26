@@ -395,6 +395,13 @@ return function(deps)
 			local p, b = theme.face.paper, theme.face.border
 			face.BackgroundColor3 = Color3.fromRGB(p[1], p[2], p[3])
 			faceStroke.Color = Color3.fromRGB(b[1], b[2], b[3])
+			local SFT = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("SetFaceTheme"))
+			if SFT.of(set.id) then -- the themed face: tinted ivory paper, the set's edge colour (SetSkin.cardLayers adds border and ornaments)
+				local pp = SFT.paperOf(set.id)
+				face.BackgroundColor3 = Color3.fromRGB(pp[1], pp[2], pp[3])
+				local e = SFT.of(set.id).edge
+				faceStroke.Color = Color3.fromRGB(e[1], e[2], e[3])
+			end
 		end
 		SetSkin.cardLayers(face, 42, "K", theme.skin)
 		label(face, {

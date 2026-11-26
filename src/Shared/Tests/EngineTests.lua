@@ -20127,7 +20127,15 @@ table.insert(tests, { name = "The Counter's Reroll and Haggle on the real stage:
 
 		-- the pill hangs under the painted prop: the old hit area (the row, the prop rect) did not include it
 		local rowBottom = rerollRow.AbsolutePosition.Y + rerollRow.AbsoluteSize.Y
-		expectTrue(bellTag.AbsolutePosition.Y >= rowBottom or (bellTag.AbsoluteSize.Y >= 44 and bellTag.AbsolutePosition.Y >= rerollRow.AbsolutePosition.Y), "the Reroll pill is the 44 px plate that is the row itself, or sits below the bell's own rect (" .. bellTag.AbsolutePosition.Y .. " vs " .. rowBottom .. ")" .. where)
+		expectTrue(bellTag.AbsolutePosition.Y >= rowBottom or (bellTag.AbsoluteSize.Y >= 44 and bellTag.AbsolutePosition.Y >= rerollRow.AbsolutePosition.Y)
+			or bellTag.AbsolutePosition.Y + bellTag.AbsoluteSize.Y <= H, "the Reroll plate sits below the bell's own rect, or (a short window) lies over its lower part, always on screen (" .. bellTag.AbsolutePosition.Y .. " vs " .. rowBottom .. ")" .. where)
+		-- Reroll and Haggle wear the SAME compact plate: same height and fill, both shrink to their words, both always visible, both on screen
+		expectTrue(bellTag.Visible and haggleTag.Visible, "both plates are visible without hover" .. where)
+		expectEqual(bellTag.AbsoluteSize.Y, haggleTag.AbsoluteSize.Y, "both plates are the same height" .. where)
+		expectEqual(bellTag.BackgroundColor3, haggleTag.BackgroundColor3, "both plates share the fill" .. where)
+		expectTrue(haggleTag.AbsoluteSize.X <= require(Engine.ShopSceneLayout).PLATE_MAX_W and bellTag.AbsoluteSize.X <= require(Engine.ShopSceneLayout).PLATE_MAX_W, "neither plate is stretched past the compact width" .. where)
+		expectEqual(haggleTag.AbsoluteSize.X, require(Engine.ShopSceneLayout).plateWidth("Haggle"), "the Haggle plate is as wide as its word needs" .. where)
+		expectEqual(bellTag.AbsoluteSize.X, require(Engine.ShopSceneLayout).plateWidth("Reroll 3"), "the Reroll plate is as wide as its words need" .. where)
 
 		-- a click on the middle of each pill, and on each prop, reaches that control
 		local x, y = centre(bellTag)
@@ -20478,6 +20486,97 @@ table.insert(tests, { name = "Counter room: the Haggle ledger is 1.5x its old si
 			expectFalse(SL.intersects(l, r.leave), "ledger clear of Next Round" .. where)
 		end
 	end
+end })
+
+table.insert(tests, { name = "Counter shop cards rest on the felt: one even row on one baseline, packs as big as offers, lower corners and contact shadow inside the felt, price chips inside the table (live rects from ShopSceneLayout.rects)", fn = function()
+	local SL = require(script.Parent.Parent.Engine.ShopSceneLayout)
+	local CS = require(script.Parent.Parent.Engine.CardShape)
+	expectEqual(CS.shape("pack", 1).h, CS.shape("patron", 1).h, "a pack is as tall as a Patron card")
+	expectEqual(CS.shape("pack", 1).w, CS.shape("patron", 1).w, "...and as wide")
+	expectEqual(SL.cardH(220), CS.shape("patron", 1).h, "the layout's card height is the drawn card's height")
+	for _, frame in ipairs({ { 1920, 1080 }, { 1920, 957 }, { 1660, 1080 }, { 1280, 720 } }) do
+		local W, H = frame[1], frame[2]
+		for _, c in ipairs({ { 2, 2 }, { 3, 2 }, { 3, 1 }, { 1, 0 } }) do
+			local where = " (" .. c[1] .. " offers, " .. c[2] .. " packs at " .. W .. "x" .. H .. ")"
+			local r = SL.rects(W, H, { offers = c[1], packs = c[2], room = true })
+			expectTrue(r.fitted, "the row fits the felt" .. where)
+			local index, baseline, tall = 0, nil, r.offers[1].h
+			for _, list in ipairs({ r.offers, r.packs }) do
+				for _, card in ipairs(list) do
+					index = index + 1
+					expectEqual(card.h, tall, "every card, packs too, is as tall as an offer" .. where)
+					expectEqual(card.h, SL.cardH(card.w), "the rect is the real card height" .. where)
+					baseline = baseline or (card.y + card.h)
+					expectEqual(card.y + card.h, baseline, "one baseline: every card's lower edge is level" .. where)
+					local corners = SL.corners(card, SL.cardTilt(index))
+					for _, k in ipairs({ 3, 4 }) do
+						expectTrue(SL.insideTable(r.felt, 0, corners[k].x, corners[k].y + SL.SHADOW_DROP), "card " .. index .. " lower corner " .. k .. " and its contact shadow are on the felt, not over the rim" .. where)
+					end
+					expectTrue(card.y + card.h + SL.SHADOW_DROP <= r.table.y + r.table.h, "the price chip (inside the card's lower strip) is inside the table" .. where)
+					expectTrue(card.x >= r.felt.x and card.x + card.w <= r.felt.x + r.felt.w, "card " .. index .. " is between the felt's side edges" .. where)
+					expectTrue(card.y >= r.surfaceY - 1, "card " .. index .. " starts below the counter top" .. where)
+				end
+			end
+			local sc = SL.cardScales(r)
+			if r.packs[1] then expectTrue(math.abs(sc.pack - sc.patron) < 1e-9, "packs are drawn at the Patron scale" .. where) end
+		end
+	end
+end })
+
+table.insert(tests, { name = "Reroll and Haggle share ONE compact name plate rule: it shrinks to its words, never past the compact width, always on screen, same height (five sizes, both props)", fn = function()
+	local SL = require(script.Parent.Parent.Engine.ShopSceneLayout)
+	for _, frame in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 1024, 768 }, { 844, 390 }, { 390, 700 } }) do
+		local W, H = frame[1], frame[2]
+		local r = SL.rects(W, H, { offers = 3, packs = 2, room = true })
+		for propName, texts in pairs({ bell = { "Reroll 5", "Reroll 12", "Reroll 3, 2 short" }, ledger = { "Haggle", "Haggled" } }) do
+			local prop = r.props[propName]
+			for _, text in ipairs(texts) do
+				local where = " (" .. text .. " under the " .. propName .. " at " .. W .. "x" .. H .. ")"
+				local p = SL.platePlace(prop, text, W, H)
+				expectEqual(p.h, SL.PLATE_H, "plate height" .. where)
+				expectEqual(p.w, SL.plateWidth(text), "plate width follows its words" .. where)
+				expectTrue(p.w >= SL.PLATE_MIN_W and p.w <= SL.PLATE_MAX_W, "compact, never stretched" .. where)
+				expectTrue(p.x >= 0 and p.y >= 0 and p.x + p.w <= W and p.y + p.h <= H, "on screen, nothing cut off" .. where)
+				expectTrue(p.y >= prop.y, "never above its prop" .. where)
+				local hit = SL.union(prop, p)
+				expectTrue(hit.x <= p.x and hit.y <= p.y and hit.x + hit.w >= p.x + p.w and hit.y + hit.h >= p.y + p.h and hit.x <= prop.x and hit.y + hit.h >= prop.y + prop.h, "the hit area covers the prop and its plate" .. where)
+			end
+		end
+	end
+	expectEqual(SL.plateWidth("Reroll 5"), 96, "Reroll 5 is 96 px wide")
+	expectTrue(SL.plateWidth("Haggle") < SL.PLATE_MAX_W and SL.plateWidth("Haggle") >= SL.PLATE_MIN_W, "Haggle is compact like it")
+	if not (io and io.open) then return end
+	local f = assert(io.open("src/Client/ShopStage.lua", "r"))
+	local src = f:read("*a")
+	f:close()
+	expectTrue(src:find('propPlate(haggle, cover, haggle, "HaggleTag"', 1, true) ~= nil and src:find('propPlate(parts.rerollRow, bell, parts.rerollButton, "BellTag"', 1, true) ~= nil, "both plates come from the same helper")
+	expectTrue(src:find('bindHover(parts.rerollButton, bellTag, propGlow("Reroll", bell), false)', 1, true) ~= nil, "the Reroll plate is always visible; hover only brightens it")
+	expectTrue(src:find("TweenService", 1, true) == nil, "ShopStage makes no tweens, so Calm mode and Reduce motion are unchanged")
+end })
+
+table.insert(tests, { name = "Shop packs: the face carries only the art, the name and the price; the size word and the contents live in the tooltip; the Buy plate never covers the art or the name", fn = function()
+	local Packs = require(script.Parent.Parent.Engine.Packs)
+	for _, pack in ipairs(Packs.Definitions) do
+		local plain, jumbo = Packs.tooltipLine(pack), Packs.tooltipLine(pack, "JUMBO")
+		expectEqual(plain, Packs.tipLine(pack), pack.id .. ": a plain pack's tooltip is its tip line")
+		expectTrue(jumbo:find("Jumbo size.", 1, true) == 1 and jumbo:find(Packs.holdsLine(pack), 1, true) ~= nil, pack.id .. ": a Jumbo says its size and what it holds")
+		expectTrue(Packs.tooltipLine(pack, "MEGA"):find("Mega size.", 1, true) == 1, pack.id .. ": a Mega says so")
+		expectFalse(jumbo:find("--", 1, true) or jumbo:find("\226\128\148", 1, true), pack.id .. ": no dashes")
+	end
+	if not (io and io.open) then return end
+	local function read(path)
+		local f = assert(io.open(path, "r"))
+		local s = f:read("*a")
+		f:close()
+		return s
+	end
+	local shop, cards = read("src/Client/Shop.lua"), read("src/Client/ShopCards.lua")
+	local spec = shop:match('kind = "pack", layoutOrder = index, name = pack.name.-onAction = function')
+	expectTrue(spec ~= nil, "found the pack card spec")
+	expectTrue(spec:find("holds =", 1, true) == nil and spec:find("badge =", 1, true) == nil, "no contents pill and no size badge on a pack face")
+	expectTrue(shop:find("Packs.tooltipLine(definition, sizeBadge)", 1, true) ~= nil, "the tooltip carries the size and the contents")
+	expectTrue(cards:find('spec.kind == "pack"', 1, true) ~= nil and cards:find("shape.bannerTop + BANNER_H", 1, true) ~= nil, "a pack's Buy plate stands under the ribbon, on the price strip")
+	expectTrue(cards:find("buttonFit.MinTextSize", 1, true) ~= nil, "the Buy words shrink to the plate instead of being cut off")
 end })
 
 table.insert(tests, { name = "Counter room: 3, 4 and 5 offers never overlap, stay inside the felt and keep a gap of 2 percent of the room width (1280x720, 1920x1080, phone)", fn = function()
@@ -35067,13 +35166,13 @@ table.insert(tests, { name = "Gameplay v2 played lane: cards land under the cent
 	assert(read("src/Client/Gameplay2.lua"):find("not self.playing", 1, true), "the old hand level plate is hidden while a hand scores")
 end })
 
-table.insert(tests, { name = "Counter room: normal offers are about 170 x 230 (3 offers with 2 packs), the Reroll plate is 44 px under the Patron row, left aligned, clear of every card", fn = function()
+table.insert(tests, { name = "Counter room: 3 offers with 2 packs lie in one even row on the felt (packs as tall as the offers, about 118 x 200 or more), the Reroll plate is 44 px under the Patron row, left aligned, clear of every card", fn = function()
 	local SL = require(script.Parent.Parent.Engine.ShopSceneLayout)
 	for _, sz in ipairs({ { 1920, 957 }, { 1920, 1080 } }) do
 		for _, c in ipairs({ { 3, 2 }, { 3, 1 }, { 3, 0 } }) do
 			local r = SL.rects(sz[1], sz[2], { offers = c[1], packs = c[2], room = true })
-			assert(r.offers[1].w >= 165 and r.offers[1].h >= 224, "offers about 170 x 230 at " .. sz[1] .. "x" .. sz[2] .. " with " .. c[2] .. " packs, got " .. r.offers[1].w .. " x " .. r.offers[1].h)
-			if c[2] > 0 then assert(r.packs[1].w >= 77, "packs keep their minimum width") end
+			assert(r.offers[1].w >= 110 and r.offers[1].h >= 188, "offers about 118 x 200 at " .. sz[1] .. "x" .. sz[2] .. " with " .. c[2] .. " packs, got " .. r.offers[1].w .. " x " .. r.offers[1].h)
+			if c[2] > 0 then assert(r.packs[1].w == r.offers[1].w and r.packs[1].h == r.offers[1].h, "packs are as big as the offers") end
 			local p = SL.rerollPlate(r)
 			assert(p.h == 44 and p.x >= r.offers[1].x, "Reroll plate is 44 px tall and starts inside the Patron row span")
 			for _, list in ipairs({ r.offers, r.packs }) do
@@ -35084,7 +35183,7 @@ table.insert(tests, { name = "Counter room: normal offers are about 170 x 230 (3
 	end
 	-- 4 and 5 offers shrink gracefully (never below the old sizes) and still get a plate
 	local r4 = SL.rects(1920, 957, { offers = 4, packs = 2, room = true })
-	assert(r4.offers[1].w >= 155 and SL.rerollPlate(r4).h == 44)
+	assert(r4.offers[1].w >= 90 and SL.rerollPlate(r4).h == 44)
 	if not io then return end
 	local f = assert(io.open("src/Client/ShopStage.lua", "r")); local src = f:read("a"); f:close()
 	assert(src:find("Layout.rerollPlate", 1, true), "ShopStage places the Reroll row from the same layout function")
@@ -35246,17 +35345,17 @@ table.insert(tests, { name = "Gameplay v2 touch pass: table and Counter controls
 	assert(row:find("TipTap.tapCard", 1, true) and row:find("TipTap.tapAway", 1, true) and row:find("TipTap.longPress", 1, true), "PatronRow uses TipTap")
 end })
 
-table.insert(tests, { name = "Counter offers at 1920x957 and 1920x1080: a lone offer is 190 x 260 or more, three offers with two packs keep 190 wide, four stay 150 wide, Reroll directly under the row, nothing covers the bell, Next Round or the tabs", fn = function()
+table.insert(tests, { name = "Counter offers at 1920x957 and 1920x1080: a lone offer is 170 x 240 or more, three offers with two packs keep 110 wide on the felt, four stay 90 wide, Reroll directly under the row, nothing covers the bell, Next Round or the tabs", fn = function()
 	local S = require(script.Parent.Parent.Engine.ShopSceneLayout)
 	local function hit(a, b) return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h end
 	for _, sz in ipairs({ { 1920, 957 }, { 1920, 1080 } }) do
 		local function rects(o, k) return S.rects(sz[1], sz[2], { offers = o, packs = k, room = true }) end
 		local one = rects(1, 0).offers[1]
-		assert(one.w >= 190 and one.h >= 260 and one.w <= S.OFFER_MAX_W, "a lone offer is 190 x 260 or more at " .. sz[2] .. ": " .. one.w .. "x" .. one.h)
-		assert(rects(1, 2).offers[1].w >= 190 and rects(3, 0).offers[1].w >= 190, "one offer with packs, and three offers, keep 190 wide")
+		assert(one.w >= 170 and one.h >= 240 and one.w <= S.OFFER_MAX_W, "a lone offer is 170 x 240 or more at " .. sz[2] .. ": " .. one.w .. "x" .. one.h)
+		assert(rects(1, 2).offers[1].w >= 170 and rects(3, 0).offers[1].w >= 170, "one offer with packs, and three offers, keep 170 wide")
 		local three = rects(3, 2)
-		assert(three.offers[1].w >= 190 and three.offers[1].h >= 250, "three offers with two packs keep 190 x 250: " .. three.offers[1].w .. "x" .. three.offers[1].h)
-		assert(rects(4, 2).offers[1].w >= 150 and rects(4, 0).offers[1].w >= 150, "four offers stay 150 wide")
+		assert(three.offers[1].w >= 110 and three.offers[1].h >= 188, "three offers with two packs keep 110 x 188 on the felt: " .. three.offers[1].w .. "x" .. three.offers[1].h)
+		assert(rects(4, 2).offers[1].w >= 90 and rects(4, 0).offers[1].w >= 150, "four offers stay readable")
 		for _, counts in ipairs({ { 1, 0 }, { 1, 2 }, { 3, 0 }, { 3, 2 }, { 4, 2 } }) do
 			local r = rects(counts[1], counts[2])
 			local plate = S.rerollPlate(r)
@@ -43676,7 +43775,7 @@ table.insert(tests, { name = "Golden Gala: premium classic card, ink 7:1, other 
 	expectTrue(skin.classicFace == true, "gala shows the classic face")
 	expectTrue(CFA.ivoryAlone(skin, "rbxassetid://1"), "gala draws no paper tile, court or drape frame")
 	expectTrue(CFA.ivoryAlone(CS.skinOf(CS.getById("winter_evening")), "rbxassetid://1"), "Frosted Garden draws the ivory face alone")
-	expectFalse(CFA.ivoryAlone(CS.skinOf(CS.getById("meadow_picnic")), "rbxassetid://1"), "other sets keep their layers")
+	expectTrue(CFA.ivoryAlone(CS.skinOf(CS.getById("meadow_picnic")), "rbxassetid://1"), "every themed set now draws the readable painted face plus its SetFaceTheme layers")
 	expectTrue(PPP.X_CLEAR >= 52, "Patron Power text keeps clear of the 44 px X plus its 8 px inset")
 end })
 
@@ -56752,6 +56851,60 @@ table.insert(tests, { name = "First Night bonuses: Night 2 opens with ONE choice
 	local src = f:read("*a"); f:close()
 	expectTrue(src:find("not RunChoice.early(session.state) and RunChoice.boonDraft", 1, true) ~= nil, "the server skips the boon draft on Night 2")
 	expectTrue(src:find("RunChoice.afterReward(session.state, true)", 1, true) ~= nil, "the server asks afterReward for the event")
+end })
+
+table.insert(tests, { name = "SetFaceTheme: all 14 themed sets resolve a face, tint keeps ink at 4.5:1, sets differ, classic and unknown fall back", fn = function()
+	local SFT = require(script.Parent.Parent.Engine.SetFaceTheme)
+	local CS = require(script.Parent.Parent.Engine.CosmeticSets)
+	local seen, n = {}, 0
+	for _, set in ipairs(CS.Definitions) do
+		if set.id == CS.DefaultId then
+			expectTrue(SFT.of(set.id) == nil, "the default set keeps the clean classic face")
+			expectTrue(CS.skinOf(set).themedFace == nil, "classic skin has no themed face")
+			expectTrue(SFT.paperOf(set.id)[1] == SFT.IVORY[1], "classic paper is the plain ivory")
+		else
+			local th = SFT.of(set.id)
+			expectTrue(th ~= nil, set.id .. " has a face theme")
+			if th then
+				n = n + 1
+				local c = SFT.contrast(th)
+				expectTrue(c.red >= 4.5, set.id .. " red pips on the tinted paper 4.5:1, got " .. c.red)
+				expectTrue(c.black >= 4.5, set.id .. " black index on the tinted paper 4.5:1, got " .. c.black)
+				expectTrue(SFT.passes(th), set.id .. " passes")
+				expectTrue(CS.skinOf(set).themedFace == true, set.id .. " draws the painted face plus theme layers")
+				for _, k in ipairs({ "tint", "edge", "accent" }) do
+					expectTrue(type(th[k]) == "table" and #th[k] == 3, set.id .. " has a " .. k)
+				end
+				expectTrue(th.shape == "diamond" or th.shape == "ring" or th.shape == "dot" or th.shape == "bar" or th.shape == "square", set.id .. " has a known ornament shape")
+				local key = table.concat(th.edge, ",") .. "|" .. table.concat(th.accent, ",")
+				expectTrue(not seen[key], set.id .. " has its own edge and accent pair")
+				seen[key] = true
+				local hl = SFT.heroLook({ paper = { 1, 1, 1 }, edge = { 2, 2, 2 } }, set.id)
+				expectTrue(hl.edge[1] == th.edge[1] and hl.accent ~= nil, set.id .. " hero look wears the theme")
+			end
+		end
+	end
+	expectEqual(n, 14, "fourteen themed sets")
+	expectTrue(SFT.of("no_such_set") == nil and SFT.of(nil) == nil, "unknown and nil fall back to no theme")
+	local look = { paper = { 9, 9, 9 } }
+	expectTrue(SFT.heroLook(look, "classic_tavern") == look and SFT.heroLook(nil, "winter_evening") == nil, "heroLook leaves a classic or missing look alone")
+	expectTrue(SFT.ornamentScale("K") > SFT.ornamentScale("7") and SFT.ornamentScale("A") > 1, "court cards and aces draw larger motifs")
+	local bad = { tint = { 120, 140, 90 } }
+	expectFalse(SFT.passes(bad), "the contrast helper rejects a tint that is too dark")
+	-- the title band keeps cream 7:1 and is no longer neutral grey for the icy set
+	local b = CS.titleBandOf("winter_evening")
+	expectTrue(b.fill[3] - b.fill[1] >= 30, "Frosted Garden plates read blue, not grey")
+	if not io then return end
+	local f = io.open("src/Client/SetFaceLayers.lua", "r")
+	if f then
+		local src = f:read("*a"); f:close()
+		expectTrue(not src:find("TweenService", 1, true) and not src:find(":Create(", 1, true), "face layers create no tweens (Calm mode and Reduce motion)")
+	end
+	local g = io.open("src/Client/SetSkin.lua", "r")
+	if g then
+		local src = g:read("*a"); g:close()
+		expectTrue(src:find("SetFaceLayers", 1, true) ~= nil and src:find("faceTint", 1, true) ~= nil, "cardLayers draws the theme and the painted face wears the tint")
+	end
 end })
 
 return tests

@@ -19,6 +19,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local ClientSettings = require(script.Parent.ClientSettings)
 local FullScreen = require(script.Parent.PanelFullScreen)
+local SetFaceTheme = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("SetFaceTheme"))
 
 local CardSetsRoom = {}
 
@@ -240,7 +241,7 @@ function CardSetsRoom.new(ctx)
 		stroke(card, rgb(look.edge), 1.5)
 		local pip = math.max(2, math.min(4, math.floor(r.w * 0.05)))
 		for _, pos in ipairs({ { 4, 4 }, { r.w - 4 - pip, r.h - 4 - pip } }) do
-			solid(card, rgb(look.edge), { x = pos[1], y = pos[2], w = pip, h = pip }, z + 1, pip)
+			solid(card, rgb(look.accent or look.edge), { x = pos[1], y = pos[2], w = pip, h = pip }, z + 1, pip)
 		end
 		if look.motif == "frost" then
 			local fr = solid(card, Color3.fromRGB(235, 245, 255), { x = 3, y = 3, w = r.w - 6, h = r.h - 6 }, z, 3)
@@ -327,7 +328,7 @@ function CardSetsRoom.new(ctx)
 		local scene = miniScene(frame, tb, { rail = hp.rail and rel(hp.rail), felt = rel(hp.felt), prop = hp.prop and rel(hp.prop) }, sceneSet, z + 1, true)
 		local function inScene(r) return { x = r.x - tb.x, y = r.y - tb.y, w = r.w, h = r.h } end
 		if entry.set then
-			local look = ctx.CosmeticSets.cardLook(entry.set)
+			local look = SetFaceTheme.heroLook(ctx.CosmeticSets.cardLook(entry.set), entry.set.id) -- tinted paper, set edge and accent (never a cream box)
 			local ranks = { { "A", false }, { "K", true }, { "Q", false }, { "J", true }, { "10", false } }
 			for i, rk in ipairs(ranks) do
 				local c = ivoryCard(scene, inScene(rel(hp.fan[i])), look, rk[1], rk[2], 20 + z + i * 2)

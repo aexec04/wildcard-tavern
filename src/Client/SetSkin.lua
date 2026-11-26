@@ -358,6 +358,11 @@ function SetSkin.cardLayers(face, zIndex, rankText, skin)
 		warn(("[SetSkin] cardLayers set=%s ivoryAlone=%s SetSkinFrame=%s SetSkinPaper=%s"):format(tostring(skin.id), tostring(ivory), tostring(not ivory and skin.images.faceFrame ~= nil), tostring(not ivory and skin.images.facePaper ~= nil)))
 	end
 	if ivory then images = {} end -- the painted ivory face stands alone: no paper tile, court ornament or orange frame
+	if ivory and not skin.neutral then
+		-- a themed set: the same readable face plus its code-drawn border and corner ornaments (Engine/SetFaceTheme)
+		pcall(function() require(script.Parent.SetFaceLayers).draw(face, zIndex, rankText, skin.id) end)
+		return
+	end
 	if skin.neutral and not images.faceFrame then
 		pcall(function() require(script.Parent.ClassicCardFrame).draw(face, zIndex) end) -- the default set's real border
 	end
@@ -406,6 +411,14 @@ function SetSkin.indexInfo(isRed, skin)
 	if not style then return nil end
 	local win = SkinSlice.indexWindow(skin.images.faceFrame and SkinSlice.metrics(skin.id, "face_frame") or nil)
 	return { ink = rgb(style.ink), stroke = rgb(style.plate), dark = style.dark == true, layout = SkinSlice.indexLayout(win) }
+end
+
+-- Colour multiplied over the painted face for the equipped (or given) themed set, nil for the default set.
+function SetSkin.faceTint(skin)
+	skin = skin or current
+	if skin.neutral or not skin.id then return nil end
+	local ok, c = pcall(function() return require(script.Parent.SetFaceLayers).tint(skin.id) end)
+	return ok and c or nil
 end
 
 -- True when the equipped skin shows the painted ivory face alone (CardFace then uses CardFaceArt.IVORY_LAYOUT).
