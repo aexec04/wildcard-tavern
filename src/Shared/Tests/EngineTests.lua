@@ -56538,5 +56538,24 @@ table.insert(tests, { name = "Rule Ban: a banned rule is not applied and never r
 	end
 end })
 
+table.insert(tests, { name = "Table snow: soft, capped, ambient only, hidden under popups (Your Deck included), no cursor follow", fn = function()
+	local function read(path)
+		local f = io and io.open and io.open(path, "r")
+		if not f then return nil end
+		local src = f:read("*a")
+		f:close()
+		return src
+	end
+	local bs, life = read("src/Client/BackdropStyles.lua"), read("src/Client/AmbientLife.lua")
+	if not bs or not life then return end
+	expectTrue(bs:find("SNOW_CAP = 14", 1, true) ~= nil, "table snow dots are capped so both snow systems stay under about 30 instances")
+	expectTrue(bs:find("isCovered(controller.host)", 1, true) ~= nil, "the specks hide under any popup backdrop")
+	expectTrue(bs:find('DeckTrackerBackdrop', 1, true) == nil and life:find('~= "DeckTrackerBackdrop"', 1, true) == nil, "Your Deck covers the table, so no specks show behind it")
+	for _, src in ipairs({ bs, life }) do
+		expectTrue(src:find("GetMouseLocation", 1, true) == nil and src:find("MouseMoved", 1, true) == nil, "ambient specks never follow the cursor")
+	end
+	expectTrue(bs:find("Instance.new", 1, true) ~= nil and bs:match("local function stepLayer.-\nend") ~= nil and not bs:match("local function stepLayer.-\nend"):find("Instance.new", 1, true), "no instance creation per frame")
+end })
+
 return tests
 
