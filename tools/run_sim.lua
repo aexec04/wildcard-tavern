@@ -11,7 +11,10 @@
 		lua5.3 tools/run_sim.lua --chase-table --runs 300 --build mid
 
 	Options:
-		--bot random|greedy|decent|builder   (default decent; builder also picks which draw to chase)
+		--bot random|greedy|decent|builder|build   (default decent; builder also picks which draw to chase;
+		                             build follows a strategy profile: --build ID or --build all, see tools/sim/builds/README.lua)
+		--build-table                clear rate per Night 1 to 10 and win rate per build profile; --out-outbox also writes it to
+		                             claude/OUTBOX.md section "Build bot table"
 		--stake N                    run on stake 1 to 8 (default 1)
 		--stakes                     every stake x every bot, one summary line each
 		--ladder                     all three bots, one summary line each
@@ -68,7 +71,8 @@ local function parseArgs(argv)
 	local flags = {
 		["--ladder"] = "ladder", ["--variants"] = "variants", ["--start-decks"] = "startDecks", ["--bosses"] = "bosses",
 		["--patron-lift"] = "patronLift", ["--patron-table"] = "patronTable", ["--stakes"] = "stakes", ["--endless"] = "endless",
-		["--chase-table"] = "chaseTable", ["--random-patrons"] = "randomPatrons", ["--combos"] = "combos", ["--late"] = "late", ["--patron-rates"] = "patronRates", ["--boss-rules"] = "bossRules", ["--pair-rates"] = "pairRates", ["--daily-twists"] = "dailyTwists", ["--boss-late"] = "bossLate", ["--offers"] = "offers", ["--shop-econ"] = "shopEcon", ["--welcome"] = "welcome", ["--pacing"] = "pacing", ["--boons"] = "boons", ["--boss-boons"] = "bossBoons", ["--night-rates"] = "nightRates",	}
+		["--chase-table"] = "chaseTable", ["--random-patrons"] = "randomPatrons", ["--combos"] = "combos", ["--late"] = "late", ["--patron-rates"] = "patronRates", ["--boss-rules"] = "bossRules", ["--pair-rates"] = "pairRates", ["--daily-twists"] = "dailyTwists", ["--boss-late"] = "bossLate", ["--offers"] = "offers", ["--shop-econ"] = "shopEcon", ["--welcome"] = "welcome", ["--pacing"] = "pacing", ["--boons"] = "boons", ["--boss-boons"] = "bossBoons", ["--night-rates"] = "nightRates", ["--build-table"] = "buildTable", ["--out-outbox"] = "outOutbox",
+	}
 	local i = 1
 	while i <= #argv do
 		local a = argv[i]
@@ -85,6 +89,10 @@ local function parseArgs(argv)
 			error("Unknown option: " .. tostring(a))
 		end
 	end
+	if cfg.build and not cfg.chaseTable and cfg.bot == "decent" then
+		cfg.bot = "build" -- --build ID alone means the build bot (--chase-table uses --build for its own Patron set)
+	end
+	if cfg.buildTable then cfg.bot = "build" end
 	return cfg
 end
 
@@ -145,6 +153,7 @@ local function workerArgs(run, firstRun, count, outPath)
 	if run.lateStart then
 		table.insert(parts, "--late-start"); table.insert(parts, run.lateStart)
 		table.insert(parts, "--late-count"); table.insert(parts, run.lateCount)	end
+	if run.build and run.bot == "build" then table.insert(parts, "--build"); table.insert(parts, run.build) end
 	if run.randomPatrons then table.insert(parts, "--random-patrons") end
 	if run.patronOffers then table.insert(parts, "--patron-offers"); table.insert(parts, run.patronOffers) end
 	if run.packOffers then table.insert(parts, "--pack-offers"); table.insert(parts, run.packOffers) end
@@ -207,6 +216,123 @@ local function runAndSummarize(label, overrides)
 	print(Report.summaryLine(label, summary))
 	io.stdout:flush()
 	return summary, records
+end
+
+
+-- ===== Build bot (strategy profiles in tools/sim/builds) =====
+
+local function listProfiles()
+	local ids = {}
+	local pipe = io.popen('ls "' .. toolsDir .. '/sim/builds" 2>/dev/null')
+	if pipe then
+		for name in pipe:lines() do
+			local id = name:match("^(.+)%.lua$")
+			if id and id ~= "README" then ids[#ids + 1] = id end
+		end
+		pipe:close()
+	end
+	table.sort(ids)
+	return ids
+end
+
+-- Per Night: runs that reached it, and runs that cleared every round of it (a Night is 3 rounds).
+local function nightClears(records)
+	local reached, cleared = {}, {}
+	for _, rec in ipairs(records) do
+		local byNight = {}
+		for _, r in ipairs(rec.rounds or {}) do
+			local n = byNight[r.night] or { rounds = 0, ok = 0 }
+			n.rounds, n.ok = n.rounds + 1, n.ok + (r.cleared and 1 or 0)
+			byNight[r.night] = n
+		end
+		for night, n in pairs(byNight) do
+			reached[night] = (reached[night] or 0) + 1
+			if n.ok == n.rounds and n.rounds >= 3 then cleared[night] = (cleared[night] or 0) + 1 end
+		end
+	end
+	return reached, cleared
+end
+
+local function buildIds()
+	if cfg.build and cfg.build ~= "all" then return { cfg.build } end
+	return listProfiles()
+end
+
+local function labelOf(id)
+	local profile = Sim.loadProfile(id)
+	return profile.label or id
+end
+
+local function runBuild(id)
+	local run = runConfig({ bot = "build", build = id })
+	local records = collect(run)
+	local summary = Report.aggregate(records)
+	local reached, cleared = nightClears(records)
+	return summary, reached, cleared
+end
+
+local function writeOutbox(lines)
+	local path = toolsDir .. "/../claude/OUTBOX.md"
+	local file = io.open(path, "r")
+	local text = file and file:read("*a") or ""
+	if file then file:close() end
+	local header = "## Build bot table"
+	local section = header .. " (" .. os.date("%Y-%m-%d") .. ")\n" .. table.concat(lines, "\n") .. "\n"
+	local first = text:find("\n" .. header, 1, true)
+	if first then
+		local after = text:find("\n## ", first + 2, true) -- replace the old section, keep the rest
+		text = text:sub(1, first) .. section .. (after and ("\n" .. text:sub(after + 1)) or "")
+	else
+		text = text .. (text:sub(-1) == "\n" and "\n" or "\n\n") .. section
+	end
+	local out = assert(io.open(path, "w"))
+	out:write(text)
+	out:close()
+	print("wrote section 'Build bot table' to " .. path)
+end
+
+if cfg.buildTable or (cfg.bot == "build" and cfg.build == "all") then
+	local table_mode = cfg.buildTable
+	local maxN = math.min(cfg.maxNight, 10)
+	local rows = {}
+	for _, id in ipairs(buildIds()) do
+		local summary, reached, cleared = runBuild(id)
+		rows[#rows + 1] = { id = id, summary = summary, reached = reached, cleared = cleared }
+		if not table_mode then
+			print(Report.summaryLine(id, summary))
+			local parts = {}
+			for night = 1, maxN do
+				if reached[night] then
+					parts[#parts + 1] = string.format("N%d %.0f%%", night, 100 * (cleared[night] or 0) / reached[night])
+				end
+			end
+			print("    clear rate per Night: " .. table.concat(parts, "  "))
+			io.stdout:flush()
+		end
+	end
+	if table_mode then
+		local lines = {}
+		lines[#lines + 1] = string.format("%d runs per build, seed %d, difficulty %s, deck %s. Cell = percent of runs that reached the Night and cleared all its rounds ('-' = nobody reached it). Win = percent of runs that won.",
+			cfg.runs, cfg.seed, cfg.difficulty, cfg.deck)
+		lines[#lines + 1] = ""
+		local head, rule = { "build" }, { "---" }
+		for night = 1, maxN do head[#head + 1] = "N" .. night; rule[#rule + 1] = "---" end
+		head[#head + 1] = "Win"; rule[#rule + 1] = "---"
+		lines[#lines + 1] = "| " .. table.concat(head, " | ") .. " |"
+		lines[#lines + 1] = "| " .. table.concat(rule, " | ") .. " |"
+		for _, row in ipairs(rows) do
+			local cells = { labelOf(row.id) .. " (" .. row.id .. ")" }
+			for night = 1, maxN do
+				local r = row.reached[night]
+				cells[#cells + 1] = r and string.format("%.0f%%", 100 * (row.cleared[night] or 0) / r) or "-"
+			end
+			cells[#cells + 1] = string.format("%.1f%%", 100 * row.summary.winRate)
+			lines[#lines + 1] = "| " .. table.concat(cells, " | ") .. " |"
+		end
+		for _, line in ipairs(lines) do print(line) end
+		if cfg.outOutbox then writeOutbox(lines) end
+	end
+	os.exit(0)
 end
 
 -- ===== Report modes =====

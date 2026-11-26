@@ -13,7 +13,9 @@
 		           play, a Flush draw, a Straight draw, its pairs and its high
 		           cards on sampled redraws and goes for whichever scores best
 		           with its own Patrons. Sim.chaseTable plays hands this way.
-	All four share the shop policy in Sim.shopVisit.
+		build   -- the builder bot steered by a strategy profile (tools/sim/builds/<id>.lua, --build ID; contract in
+		           tools/sim/builds/README.lua): it favours the profile's hands, Patrons and Recipes.
+	All five share the shop policy in Sim.shopVisit.
 
 	Determinism: each run is a pure function of (config, seed). playHand rolls
 	Lucky/Brittle procs with math.random, so runOne reseeds that too.
@@ -32,6 +34,42 @@ local MAX_REROLLS_PER_VISIT = 3
 local RICH_MARGIN = 10 -- Tips to keep beyond a reroll's cost before rerolling
 local SWAP_FACTOR = 1.3 -- a new Patron must beat the weakest seat by this much
 local ROLLOUTS = 6 -- builder bot: sampled redraws per draw it weighs
+
+-- ===== Strategy profiles (bot "build") =====
+
+local profileCache = {}
+
+-- Loads tools/sim/builds/<id>.lua (run_sim.lua puts tools/sim on package.path). Fields are all optional.
+function Sim.loadProfile(id)
+	id = id or "_baseline"
+	if profileCache[id] then
+		return profileCache[id]
+	end
+	local ok, profile = pcall(require, "builds." .. id)
+	assert(ok and type(profile) == "table", "build profile '" .. tostring(id) .. "' did not load: " .. tostring(profile))
+	profile.id = profile.id or id
+	profileCache[id] = profile
+	return profile
+end
+
+local function handWeight(profile, name)
+	return profile and profile.hands and tonumber(profile.hands[name]) or 0
+end
+
+local function playBias(profile)
+	return profile and tonumber(profile.playBias) or 0.15
+end
+
+-- Flat extra added to a Patron's gain per point of patronBonus, so a Patron the neutral probe cannot see still gets bought.
+local BONUS_FLAT = 0.05
+
+local function patronBonus(state, def)
+	local profile = state.simProfile
+	if not profile or not profile.patronBonus then
+		return 0
+	end
+	return math.max(-1, tonumber(profile.patronBonus(def, state.ownedPatrons)) or 0)
+end
 
 local VOUCHERS_WANTED = { double_shift = true, late_kitchen = true, grand_opening = true }
 
@@ -224,7 +262,7 @@ local function scorePlay(state, hand, combo, patrons)
 end
 
 -- Best legal play for the current hand. Ties keep the fewest cards.
-function Sim.bestPlay(state)
+function Sim.bestPlay(state, profile)
 	local hand = state.hand
 	local bySize = combosFor(#hand)
 	local boss = state.bossModifier
@@ -232,17 +270,28 @@ function Sim.bestPlay(state)
 	local minCards = (boss and boss.minCardsPerHand) or (state.challenge and state.challenge.minCardsPerHand) or 1
 	state.simCounters = E.RunState.runCounters(state)
 	local bestScore, bestCombo = -1, nil
+	local prefEff, prefScore, prefCombo = 0, 0, nil -- best play of a preferred hand, ranked by score x weight
 	for size = math.min(minCards, #hand), math.min(5, #hand) do
 		if not required or size == required then
 			for _, combo in ipairs(bySize[size]) do
-				local score = scorePlay(state, hand, combo, state.ownedPatrons)
+				local score, handResult = scorePlay(state, hand, combo, state.ownedPatrons)
 				if score > bestScore then
 					bestScore, bestCombo = score, combo
+				end
+				if profile and score > 0 then
+					local weight = handWeight(profile, handResult.name)
+					if weight > 0 and score * weight > prefEff then
+						prefEff, prefScore, prefCombo = score * weight, score, combo
+					end
 				end
 			end
 		end
 	end
-	return bestScore, bestCombo
+	-- a preferred hand is played while it scores within playBias of the best play
+	if prefCombo and prefScore >= bestScore * (1 - playBias(profile)) then
+		return prefScore, prefCombo, bestScore
+	end
+	return bestScore, bestCombo, bestScore
 end
 
 -- ===== Discard heuristic (decent bot) =====
@@ -452,14 +501,18 @@ local function quickBest(state)
 				local key = handResult.name .. size
 				local entry = best[key]
 				if not entry or weight > entry.weight then
-					best[key] = { weight = weight, combo = combo }
+					best[key] = { weight = weight, combo = combo, name = handResult.name }
 				end
 			end
 		end
 	end
 	local bestScore = -1
+	local profile = state.simProfile
 	for _, entry in pairs(best) do
 		local score = scorePlay(state, hand, entry.combo, state.ownedPatrons)
+		if profile and handWeight(profile, entry.name) > 0 then
+			score = score * (1 + playBias(profile)) -- a draw into a preferred hand is worth a little more
+		end
 		if score > bestScore then
 			bestScore = score
 		end
@@ -486,6 +539,40 @@ local function rolloutValue(state, toss, rng)
 	return total / ROLLOUTS
 end
 
+-- A profile keepRule may return positions (numbers), cards of `hand`, or a set keyed by either. Gives a position list.
+function Sim.normalizeKeep(hand, keep)
+	if type(keep) ~= "table" then
+		return nil
+	end
+	local function position(card)
+		for i, c in ipairs(hand) do
+			if c == card then
+				return i
+			end
+		end
+	end
+	local seen, out = {}, {}
+	local function take(i)
+		if i and hand[i] and not seen[i] then
+			seen[i] = true
+			out[#out + 1] = i
+		end
+	end
+	for k, v in pairs(keep) do
+		if type(v) == "number" then
+			take(v)
+		elseif type(v) == "table" then
+			take(position(v))
+		elseif v == true and type(k) == "table" then
+			take(position(k))
+		elseif v == true and type(k) == "number" then
+			take(k)
+		end
+	end
+	table.sort(out)
+	return #out > 0 and out or nil
+end
+
 -- The toss that scores best on sampled redraws, or nothing when every draw would average less than the play in hand
 -- (`holding`). Keeping the cards of that play and tossing the rest is always one of the choices.
 local function builderToss(state, combo, holding, rng, rec)
@@ -510,6 +597,10 @@ local function builderToss(state, combo, holding, rng, rec)
 	add("straight", straightDraw(hand))
 	add("pairs", pairKeep(hand))
 	add("high", highKeep(hand))
+	local profile = state.simProfile
+	if profile and profile.keepRule then
+		add("rule", Sim.normalizeKeep(hand, profile.keepRule(hand)))
+	end
 	local best, bestValue = nil, -1
 	for _, candidate in ipairs(candidates) do
 		local value = rolloutValue(state, candidate.toss, rng)
@@ -556,14 +647,22 @@ local function playRound(state, cfg, rng, rec)
 			result = E.RunState.playHand(state, randomPlay(state, rng))
 			use.hands = use.hands + 1
 		else
-			local bestScore, combo = Sim.bestPlay(state)
+			local profile = cfg.bot == "build" and state.simProfile or nil
+			local bestScore, combo, rawBest = Sim.bestPlay(state, profile)
 			local pace = (state.targetScore - state.roundScore) / state.handsRemaining
 			local toss = {}
-			if bestScore < pace and state.discardsRemaining > 0 then
+			if rawBest < pace and state.discardsRemaining > 0 then
 				if cfg.bot == "decent" then
 					toss = discardList(state.hand)
 				elseif cfg.bot == "builder" then
 					toss = builderToss(state, combo, bestScore, rng, rec)
+				elseif profile then
+					local holding = bestScore
+					local name = E.HandEvaluator.evaluate(pickCards(state.hand, combo.played)).name
+					if handWeight(profile, name) > 0 then
+						holding = holding * (1 + playBias(profile))
+					end
+					toss = builderToss(state, combo, holding, rng, rec)
 				end
 			end
 			if #toss > 0 then
@@ -698,7 +797,12 @@ local function patronGains(state, rng, patrons)
 	local gains = {}
 	for _, patron in ipairs(patrons) do
 		local value = tableValue(probe, samples, withPatron(state.ownedPatrons, patron))
-		gains[patron.id] = (value - base) / base + (UNSEEN_GAIN[patron.id] or 0)
+		local gain = (value - base) / base + (UNSEEN_GAIN[patron.id] or 0)
+		local bonus = patronBonus(state, patron)
+		if bonus ~= 0 then
+			gain = (gain > 0 and gain * (1 + bonus) or gain) + math.max(0, bonus) * BONUS_FLAT
+		end
+		gains[patron.id] = gain
 	end
 	return gains, probe, samples, base
 end
@@ -708,6 +812,10 @@ local function weakestSeat(state, probe, samples, base)
 	for _, patron in ipairs(state.ownedPatrons) do
 		local value = tableValue(probe, samples, withoutPatron(state.ownedPatrons, patron.id))
 		local loss = (base - value) / base + (UNSEEN_GAIN[patron.id] or 0)
+		local bonus = patronBonus(state, patron)
+		if bonus ~= 0 then
+			loss = loss * (1 + bonus) + math.max(0, bonus) * BONUS_FLAT
+		end
 		if loss < weakestLoss then
 			weakest, weakestLoss = patron, loss
 		end
@@ -800,6 +908,10 @@ local function recipeUsable(state, use)
 	return true
 end
 
+local function totalHeldRecipes(state)
+	return #state.houseRecipeInventory + #state.menuRecipeInventory + #state.secretRecipeInventory
+end
+
 local function useHeldRecipes(state, rec)
 	for _, group in ipairs({
 		{ list = state.menuRecipeInventory, fn = E.RunState.useMenuRecipe },
@@ -811,6 +923,15 @@ local function useHeldRecipes(state, rec)
 			local use = RECIPE_USE[id]
 			if group.list == state.menuRecipeInventory then
 				use = {}
+			end
+			local profile = state.simProfile
+			if profile and profile.recipeHand and group.list == state.menuRecipeInventory then
+				-- a build spends Menu Recipes on its own hands, and on others only to free a full box
+				local handName = E.Recipes.getMenuRecipeById(id).handName
+				if handName ~= profile.recipeHand and handWeight(profile, handName) <= 0
+					and totalHeldRecipes(state) < E.RunState.recipeSlotLimit(state) then
+					use = nil
+				end
 			end
 			if recipeUsable(state, use) then
 				local opts = recipeOptions(state, use)
@@ -852,6 +973,13 @@ local function itemValue(state, item, gains, topHand, rec)
 		return math.min(10, 3 + 10 * (gains[item.id] or 0))
 	elseif item.category == "menu" then
 		local recipe = E.Recipes.getMenuRecipeById(item.id)
+		local profile = state.simProfile
+		if profile and profile.recipeHand then
+			if recipe.handName == profile.recipeHand then
+				return 10
+			end
+			return handWeight(profile, recipe.handName) > 0 and 5 or 1
+		end
 		if recipe.handName == topHand then
 			return 8
 		end
@@ -987,10 +1115,6 @@ local function buyVoucher(state, offers, cfg, rec)
 	end
 end
 
-local function totalHeldRecipes(state)
-	return #state.houseRecipeInventory + #state.menuRecipeInventory + #state.secretRecipeInventory
-end
-
 local function buyPacks(state, offers, cfg, rng, rec)
 	local remaining = {}
 	for _, pack in ipairs(offers.packs) do
@@ -1048,7 +1172,8 @@ function Sim.shopVisit(state, cfg, rng, rec)
 		buyPatrons(state, offers, cfg, rng, rec)
 		buyPacks(state, offers, cfg, rng, rec)
 		local cost = E.RunState.rerollCost(state, rerollCost)
-		if rerolls == MAX_REROLLS_PER_VISIT or state.tips - cfg.bank < cost + RICH_MARGIN then
+		local noReroll = state.simProfile and state.simProfile.reroll == false
+		if noReroll or rerolls == MAX_REROLLS_PER_VISIT or state.tips - cfg.bank < cost + RICH_MARGIN then
 			break
 		end
 		state.tips = state.tips - cost
@@ -1120,6 +1245,9 @@ function Sim.runOne(cfg, seed)
 	}, rng)
 	local rec = newRecord(seed)
 	state.simRecord = rec
+	if cfg.bot == "build" then
+		state.simProfile = Sim.loadProfile(cfg.build)
+	end
 	if cfg.startTips then state.tips = state.tips + cfg.startTips end -- --start-tips N: Tips banked from quests and chests
 	if cfg.forcePatron then
 		for id in string.gmatch(cfg.forcePatron, "[^,]+") do
