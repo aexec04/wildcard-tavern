@@ -152,14 +152,23 @@ end
 -- A control that is a painted prop AND its name plate (the bell with "Reroll 5", the ledger with "Haggle"). `host` carries the plate and sits
 -- at hostRect (play area pixels); `button` is the control to click (the host itself for Haggle) and gets a hit area that covers prop and
 -- plate, because the plate is only a label. Returns the plate. Same placing rule for both: Layout.platePlace.
-local function propPlate(host, hostRect, button, name, text, prop, W, H)
-	local p = Layout.platePlace(prop, text, W, H)
+local function propPlate(host, hostRect, button, name, text, prop, W, H, avoid)
+	local p = Layout.platePlace(prop, text, W, H, avoid)
 	local cover = Layout.union(prop, p)
 	if button ~= host then
 		button.Position = UDim2.fromOffset(cover.x - hostRect.x, cover.y - hostRect.y)
 		button.Size = UDim2.fromOffset(cover.w, cover.h)
 	end
 	return tag(host, name, text, { x = p.x - hostRect.x, y = p.y - hostRect.y, w = p.w, h = p.h }), cover
+end
+
+-- The dealt cards' rects (offers then packs) of a layout: the Reroll and Haggle plates keep clear of them.
+local function cardRects(r)
+	local out = {}
+	for _, list in ipairs({ r.offers or {}, r.packs or {} }) do
+		for _, c in ipairs(list) do out[#out + 1] = c end
+	end
+	return out
 end
 
 function ShopStage.new(deps)
@@ -326,9 +335,9 @@ function ShopStage.new(deps)
 			quiet(haggle)
 			haggle.Text = ""
 			local label = haggle:GetAttribute("Label") or "Haggle"
-			local cover = Layout.union(l, Layout.platePlace(l, label, W, H))
+			local cover = Layout.union(l, Layout.platePlace(l, label, W, H, cardRects(r)))
 			place(haggle, cover)
-			local haggleTag = propPlate(haggle, cover, haggle, "HaggleTag", label, l, W, H)
+			local haggleTag = propPlate(haggle, cover, haggle, "HaggleTag", label, l, W, H, cardRects(r))
 			bindHover(haggle, haggleTag, propGlow("Haggle", l))
 		end
 		local chip = shopFrame:FindFirstChild("BossScoutChip", true)
@@ -421,7 +430,7 @@ function ShopStage.new(deps)
 				bellTag = tag(parts.rerollRow, "BellTag", label, { x = 0, y = 0, w = plate.w, h = plate.h })
 				bellTag.TextSize = 18
 			else -- the bell with its always visible "Reroll 5" plate: the same compact plate Haggle wears, kept on screen
-				bellTag = propPlate(parts.rerollRow, bell, parts.rerollButton, "BellTag", label, bell, W, H)
+				bellTag = propPlate(parts.rerollRow, bell, parts.rerollButton, "BellTag", label, bell, W, H, cardRects(r))
 			end
 			-- the plate is always readable (a touch screen has no hover); the pointer only brightens it and lights the glow
 			bindHover(parts.rerollButton, bellTag, propGlow("Reroll", bell), false)

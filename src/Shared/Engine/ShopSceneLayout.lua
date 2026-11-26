@@ -26,6 +26,9 @@ ShopSceneLayout.HOVER_PX = 14        -- offers float this far above the counter 
 ShopSceneLayout.LIFT_PX = 6          -- extra lift on hover
 ShopSceneLayout.BOB_PX = 5           -- gentle bob amplitude
 ShopSceneLayout.BOB_PERIOD = 3.5     -- seconds
+ShopSceneLayout.KEEPER_RATIO = 2 / 3   -- width / height of the painted innkeeper and courtier (1024 x 1536)
+ShopSceneLayout.KEEPER_BASE = 0.82     -- the plank baked into the keeper art starts here (share of his height)
+ShopSceneLayout.KEEPER_TOP = 0.08      -- the top of his head (the art has this much empty space above it)
 ShopSceneLayout.MARLO_RATIO = 0.75   -- width / height of shop_marlo_behind (3:4)
 ShopSceneLayout.ROW_GAP, ShopSceneLayout.ROW_PAD = 16, 14 -- Client/ShopCards row: gap between cards, padding at each end
 ShopSceneLayout.CARD_RATIO = 0.72    -- width / height of an offer card
@@ -116,13 +119,33 @@ end
 
 -- Where the plate stands, in the same pixels as `prop` ({ x, y, w, h }). frameW and frameH (optional) keep it on screen: on a very short window the
 -- plate would hang below the screen, so it lies over the lower part of the prop instead (4 px above the foot), never cut off.
-function ShopSceneLayout.platePlace(prop, text, frameW, frameH)
+function ShopSceneLayout.platePlace(prop, text, frameW, frameH, avoid)
 	local w, h = ShopSceneLayout.plateWidth(text), ShopSceneLayout.PLATE_H
 	local x = prop.x + (prop.w - w) / 2
 	local y = prop.y + prop.h + ShopSceneLayout.PLATE_GAP
 	if frameW then x = clamp(x, 4, math.max(4, frameW - w - 4)) end
 	if frameH and y + h > frameH - 4 then y = math.max(0, frameH - 4 - h) end
-	return rect(x, y, w, h)
+	local below = rect(x, y, w, h)
+	if not avoid or #avoid == 0 then return below end
+	local function clear(r)
+		if r.y < 0 or (frameH and r.y + r.h > frameH - 4) or (frameW and (r.x < 4 or r.x + r.w > frameW - 4)) then return false end
+		for _, c in ipairs(avoid) do
+			if ShopSceneLayout.intersects(r, c) then return false end
+		end
+		return true
+	end
+	-- under the prop; else just above it (the wall or shelf behind the counter), else beside it: the plate never lies over a card
+	local gap = ShopSceneLayout.PLATE_GAP
+	local tries = {
+		below,
+		rect(x, prop.y - gap - h, w, h),
+		rect(prop.x + prop.w + gap, prop.y + (prop.h - h) / 2, w, h),
+		rect(prop.x - gap - w, prop.y + (prop.h - h) / 2, w, h),
+	}
+	for _, r in ipairs(tries) do
+		if clear(r) then return r end
+	end
+	return below
 end
 
 -- The smallest rect holding both a and b: the hit area of a control that is a prop AND its plate (the plate is only a label).
@@ -167,6 +190,14 @@ end
 
 -- Is the point inside the table (a rounded rectangle whose ends are half circles of radius h / 2), shrunk by `inset` px all round?
 -- inset = TABLE_RIM gives the felt, TABLE_RIM + TABLE_MARGIN the area a card may use.
+-- Is the point inside the ellipse that fills rect `t` (the round platform's top seen from the front), shrunk by `inset` px all round?
+function ShopSceneLayout.insideEllipse(t, inset, x, y)
+	local a, b = t.w / 2 - inset, t.h / 2 - inset
+	if a <= 0 or b <= 0 then return false end
+	local dx, dy = (x - (t.x + t.w / 2)) / a, (y - (t.y + t.h / 2)) / b
+	return dx * dx + dy * dy <= 1 + 1e-9
+end
+
 function ShopSceneLayout.insideTable(t, inset, x, y)
 	local w, h = t.w - 2 * inset, t.h - 2 * inset
 	if w <= 0 or h <= 0 then return false end
@@ -339,8 +370,8 @@ ShopSceneLayout.SHADOW_DROP = 8  -- the soft contact shadow reaches this far und
 ShopSceneLayout.GROUP_GAP = 20   -- between the last Patron and the first pack in the row
 
 -- Deals the spread on the painted table as ONE even row (the Patrons, then the packs, all the same size and on one baseline). The row rests
--- on the felt: every card's lower corners, turned by its tilt, and the contact shadow under them stay above the felt's lower edge and
--- inside the table's oval (`rim`, FELT_INSET to spare), so nothing hangs over the wood rim at the front. The upper part of a card rises over
+-- on the felt: every card's lower corners, turned by its tilt, and the contact shadow under them stay inside the felt's ellipse (FELT_INSET to
+-- spare), so nothing hangs over the platform's round front edge. The upper part of a card rises over
 -- the counter front, never above `minTop` (the counter top surface). The biggest cards (width up to wMax) for which every card stays inside
 -- the region, on the table and clear of every keep-out rect win. Returns offers, packs, fitted, sideBySide (always true: one row), the row gap.
 local function dealInRoom(region, keepFull, nOffers, nPacks, wMax, felt, minTop, rim, keepLoose)
@@ -350,7 +381,9 @@ local function dealInRoom(region, keepFull, nOffers, nPacks, wMax, felt, minTop,
 	local inset, drop = ShopSceneLayout.FELT_INSET, ShopSceneLayout.SHADOW_DROP
 	-- Client/ShopCards lays the row out with this gap: it grows a little with the card height (a tilt swings the corners sideways)
 	local function gapFor(h) return math.max(ShopSceneLayout.ROW_GAP, math.ceil(0.03 * h + 12)) end
-	local function build(w)
+	local ell = base -- the ellipse the lower corners stay inside: the felt, or on a small window the whole table top (felt and rim)
+	local half = ell.h / 2
+	local function build(w, f) -- f: where the baseline stands, as a share of the felt's half height below its centre (the ellipse narrows toward the front)
 		local h = ShopSceneLayout.cardH(w)
 		local gap = gapFor(h)
 		local between = (nOffers > 0 and nPacks > 0) and ShopSceneLayout.GROUP_GAP or 0
@@ -358,7 +391,7 @@ local function dealInRoom(region, keepFull, nOffers, nPacks, wMax, felt, minTop,
 		local pkW = w * nPacks + gap * math.max(nPacks - 1, 0)
 		local x0 = cx - (offW + pkW + between) / 2
 		-- the baseline: the lower edge rests on the felt, a hand width above its bottom (room for the shadow and the tilt)
-		local bottom = base.y + base.h - inset - drop - (0.02 * w + 1)
+		local bottom = ell.y + half + f * half
 		local offers, packs = {}, {}
 		for i = 1, nOffers do offers[i] = { x = x0 + (i - 1) * (w + gap), y = bottom - h, w = w, h = h } end
 		for i = 1, nPacks do packs[i] = { x = x0 + offW + between + (i - 1) * (w + gap), y = bottom - h, w = w, h = h } end
@@ -379,10 +412,9 @@ local function dealInRoom(region, keepFull, nOffers, nPacks, wMax, felt, minTop,
 				if felt then
 					local table_ = rim or felt
 					if b.x < table_.x + inset or b.x + b.w > table_.x + table_.w - inset then return false end
-					for _, c in ipairs({ 3, 4 }) do -- the lower corners, and the shadow under them, are on the felt's depth and inside the table's oval
+					for _, c in ipairs({ 3, 4 }) do -- the lower corners, and the shadow under them, stay inside the platform's round front edge
 						local pt = ShopSceneLayout.corners(r, deg)[c]
-						if pt.y + drop > felt.y + felt.h - inset then return false end
-						if not ShopSceneLayout.insideTable(table_, inset, pt.x, pt.y + drop) then return false end
+						if not ShopSceneLayout.insideEllipse(ell, inset, pt.x, pt.y + drop) then return false end
 					end
 				end
 				for _, o in ipairs(boxes) do
@@ -393,8 +425,8 @@ local function dealInRoom(region, keepFull, nOffers, nPacks, wMax, felt, minTop,
 		end
 		return true
 	end
-	local function done(w, fitted)
-		local offers, packs = build(w)
+	local function done(w, f, fitted)
+		local offers, packs = build(w, f)
 		local function rounded(list)
 			local out = {}
 			for i, r in ipairs(list) do out[i] = rect(r.x, r.y, r.w, r.h) end
@@ -402,21 +434,34 @@ local function dealInRoom(region, keepFull, nOffers, nPacks, wMax, felt, minTop,
 		end
 		return rounded(offers), rounded(packs), fitted, true, gapFor(ShopSceneLayout.cardH(w))
 	end
-	local function search(keep)
-		for w = math.floor(wMax), minW, -2 do
-			local offers, packs = build(w)
-			if fits(offers, packs, keep) then return w end
+	local BASELINES = { 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0 } -- lowest first: the row sits as far toward the front as the ellipse lets it
+	local function search(keep) -- the widest cards (and the baseline they stand on) that fit
+		local bestW, bestF
+		for _, f in ipairs(BASELINES) do
+			for w = math.floor(wMax), minW, -2 do
+				if bestW and w <= bestW then break end
+				local offers, packs = build(w, f)
+				if fits(offers, packs, keep) then bestW, bestF = w, f break end
+			end
 		end
-		return nil
+		return bestW, bestF
 	end
 	-- keepFull also keeps the cards clear of the Reroll plate under the bell; on a small window that would make the cards tiny, so when the
 	-- looser list (the bell itself only) gives clearly bigger cards that list wins (the plate is drawn above the cards, still readable)
-	local wFull = search(keepFull)
-	local wLoose = keepLoose and search(keepLoose) or nil
-	local best = wFull
-	if wLoose and (not wFull or (wFull < ShopSceneLayout.READABLE_SCALE * 220 and wLoose > wFull + 4)) then best = wLoose end
-	if best then return done(best, true) end
-	return done(minW, false) -- nothing fits (a tiny window): the smallest row, resting on the felt anyway
+	local wFull, fFull = search(keepFull)
+	local wLoose, fLoose
+	if keepLoose then wLoose, fLoose = search(keepLoose) end
+	local best, bestF = wFull, fFull
+	if wLoose and (not wFull or (wFull < ShopSceneLayout.READABLE_SCALE * 220 and wLoose > wFull + 4)) then best, bestF = wLoose, fLoose end
+	if not best and felt and rim and rim ~= felt then -- a small window: the cards may rest on the rim too, still inside the platform's round edge
+		ell, half = rim, rim.h / 2
+		wFull, fFull = search(keepFull)
+		if keepLoose then wLoose, fLoose = search(keepLoose) end
+		best, bestF = wFull, fFull
+		if wLoose and (not wFull or (wFull < ShopSceneLayout.READABLE_SCALE * 220 and wLoose > wFull + 4)) then best, bestF = wLoose, fLoose end
+	end
+	if best then return done(best, bestF, true) end
+	return done(minW, 0, false) -- nothing fits (a tiny window): the smallest row on the felt's middle line anyway
 end
 
 local function roomRects(W, H, out, nOffers, nPacks)
@@ -439,12 +484,15 @@ local function roomRects(W, H, out, nOffers, nPacks)
 		out.props.ledger = rect(clamp(l.x, 4, math.max(4, W - l.w - 4)), l.y, l.w, l.h)
 	end
 
-	-- Marlo stands behind the counter: his height follows the picture (so the counter), his feet go below clipY and are clipped there
-	local marloH = R.marloH * p.h
-	local marloW = marloH * ShopSceneLayout.MARLO_RATIO
-	-- his waist is R.waist of the picture below the counter's back edge, with no clipping: the counter band drawn over him hides his lower body
-	local waistY = p.y + (R.counterBack + R.waist) * p.h
-	out.marlo = rect(p.x + R.marloX * p.w - marloW / 2, waistY - marloH, marloW, marloH)
+	-- The keeper (the flat painted innkeeper, 2:3, plank baked in below y = KEEPER_BASE): the counter band's top edge lines up with the
+	-- plank's top so the band hides the plank and his hands rest on the counter. His height follows the picture but is capped so the top of
+	-- his head (KEEPER_TOP of his rect) stays below the tab row and the Next boss strip.
+	local bandTopY = p.y + R.counterBack * p.h
+	local headRoom = bandTopY - (out.nextBoss.y + out.nextBoss.h) - 8
+	local marloH = math.min(R.marloH * p.h * 1.1, headRoom / (ShopSceneLayout.KEEPER_BASE - ShopSceneLayout.KEEPER_TOP))
+	marloH = math.max(marloH, 60)
+	local marloW = marloH * ShopSceneLayout.KEEPER_RATIO
+	out.marlo = rect(p.x + R.marloX * p.w - marloW / 2, bandTopY - ShopSceneLayout.KEEPER_BASE * marloH, marloW, marloH)
 	-- the counter band: the same picture cropped from the back edge to the foot of the front, at the same scale and place as the room
 	out.counterBand = ShopSceneLayout.picRect(W, H, R.counterX[1], R.counterBack, R.counterX[2], R.counterFront)
 
@@ -459,7 +507,7 @@ local function roomRects(W, H, out, nOffers, nPacks)
 	local faceRight = out.marlo.x + out.marlo.w * ShopSceneLayout.FACE_X1
 	local faceBottom = out.marlo.y + out.marlo.h * ShopSceneLayout.FACE_H
 	local nb = out.nextBoss
-	if nb.y < faceBottom and nb.x < faceRight and nb.x + nb.w > out.marlo.x + out.marlo.w * ShopSceneLayout.FACE_X0 then
+	if nb.y < faceBottom and nb.y + nb.h > out.marlo.y + out.marlo.h * ShopSceneLayout.KEEPER_TOP and nb.x < faceRight and nb.x + nb.w > out.marlo.x + out.marlo.w * ShopSceneLayout.FACE_X0 then
 		nb.x = clamp(faceRight + 8, 8, math.max(8, W - nb.w - 8))
 	end
 	local bubbleW, bubbleH = clamp(W * 0.22, 180, 320), ShopSceneLayout.BUBBLE_H

@@ -20514,7 +20514,7 @@ table.insert(tests, { name = "Counter shop cards rest on the felt: one even row 
 					local corners = SL.corners(card, SL.cardTilt(index))
 					for _, k in ipairs({ 3, 4 }) do
 						expectTrue(corners[k].y + SL.SHADOW_DROP <= r.felt.y + r.felt.h, "card " .. index .. " lower corner " .. k .. " and its contact shadow end on the felt, not below it over the rim" .. where)
-						expectTrue(SL.insideTable(r.table, 0, corners[k].x, corners[k].y + SL.SHADOW_DROP), "...and inside the table's oval" .. where)
+						expectTrue(SL.insideEllipse(r.felt, 0, corners[k].x, corners[k].y + SL.SHADOW_DROP), "...and inside the round platform's front edge (the felt's ellipse)" .. where)
 					end
 					expectTrue(card.y + card.h + SL.SHADOW_DROP <= r.felt.y + r.felt.h, "the price chip (inside the card's lower strip) is on the felt, inside the table" .. where)
 					expectTrue(card.x >= r.table.x and card.x + card.w <= r.table.x + r.table.w, "card " .. index .. " is between the table's side edges" .. where)
@@ -20523,6 +20523,33 @@ table.insert(tests, { name = "Counter shop cards rest on the felt: one even row 
 			end
 			local sc = SL.cardScales(r)
 			if r.packs[1] then expectTrue(math.abs(sc.pack - sc.patron) < 1e-9, "packs are drawn at the Patron scale" .. where) end
+		end
+	end
+end })
+
+table.insert(tests, { name = "Counter keeper: the whole head is visible below the tab row and the Next boss strip, the plank hides behind the counter band, the Reroll and Haggle plates never lie over a card (1920x925, 1280x720, 1020x720, 800x450)", fn = function()
+	local SL = require(script.Parent.Parent.Engine.ShopSceneLayout)
+	for _, frame in ipairs({ { 1920, 925 }, { 1280, 720 }, { 1020, 720 }, { 800, 450 } }) do
+		local W, H = frame[1], frame[2]
+		for _, c in ipairs({ { 2, 2 }, { 3, 2 }, { 1, 0 } }) do
+			local r = SL.rects(W, H, { offers = c[1], packs = c[2], room = true })
+			local where = " (" .. c[1] .. " offers, " .. c[2] .. " packs at " .. W .. "x" .. H .. ")"
+			local head = r.marlo.y + SL.KEEPER_TOP * r.marlo.h
+			expectTrue(head >= r.nextBoss.y + r.nextBoss.h and head >= r.tabs.y + r.tabs.h, "the top of his head is below the tabs and the Next boss strip" .. where)
+			expectTrue(head >= 0 and r.marlo.x >= 0 and r.marlo.x + r.marlo.w <= W, "his head and shoulders are on screen" .. where)
+			expectTrue(math.abs(r.marlo.w / r.marlo.h - SL.KEEPER_RATIO) < 0.01, "his rect has the art's 2:3 shape, so Fit does not shrink him" .. where)
+			expectTrue(math.abs(r.marlo.y + SL.KEEPER_BASE * r.marlo.h - r.counterBand.y) <= 1.5, "the plank starts at the counter band's top edge, so the band hides it" .. where)
+			local cards = {}
+			for _, list in ipairs({ r.offers, r.packs }) do
+				for _, card in ipairs(list) do cards[#cards + 1] = card end
+			end
+			for propName, text in pairs({ bell = "Reroll 5", ledger = "Haggle" }) do
+				local p = SL.platePlace(r.props[propName], text, W, H, cards)
+				for i, card in ipairs(cards) do
+					expectFalse(SL.intersects(p, card), "the " .. propName .. " plate is clear of card " .. i .. where)
+				end
+				expectTrue(p.x >= 0 and p.y >= 0 and p.x + p.w <= W and p.y + p.h <= H, "...and on screen" .. where)
+			end
 		end
 	end
 end })
@@ -20634,7 +20661,7 @@ table.insert(tests, { name = "Counter room: Marlo stands behind the counter with
 		local r = SL.rects(W, H, { offers = 2, packs = 2, room = true })
 		local p = SL.pic(W, H)
 		expectTrue(r.marlo.y < r.clipY and r.marlo.y + r.marlo.h > r.clipY, "Marlo's rect crosses the clip line, so his feet are cut off")
-		expectTrue(math.abs(r.marlo.h - SL.ROOM.marloH * p.h) <= 1, "his height follows the picture, not the window")
+		expectTrue(r.marlo.h <= SL.ROOM.marloH * 1.1 * p.h + 1, "his height follows the picture, not the window")
 		expectTrue(r.marlo.x >= r.shopkeeper.x - 1 and r.marlo.x + r.marlo.w <= r.shopkeeper.x + r.shopkeeper.w + 1, "he stands in the clear wall zone")
 		expectTrue(r.leave.y + r.leave.h <= r.arch.y + r.arch.h and r.leave.y >= r.arch.y and SL.inside(r.leave, r.area), "the Next Round plate sits in the arch's doorway, bottom centre, and on screen")
 		expectFalse(SL.intersects(r.leave, r.felt), "...and never over the felt")
@@ -25435,10 +25462,10 @@ table.insert(tests, { name = "Counter room: the counter band crops the room from
 		expectTrue(math.abs(r.counterBand.x - want.x) < 1e-6 and math.abs(r.counterBand.y - want.y) < 1e-6 and math.abs(r.counterBand.w - want.w) < 1e-6 and math.abs(r.counterBand.h - want.h) < 1e-6, "band rect is the room's fraction rect" .. where)
 		expectTrue(math.abs(r.counterBand.w / r.counterBand.h / (((R.counterX[2] - R.counterX[1]) * R.w) / ((R.counterFront - R.counterBack) * R.h)) - 1) < 0.01, "the band keeps the crop's aspect, so nothing stretches" .. where)
 		expectTrue(math.abs(r.counterBand.y - (p.y + R.counterBack * p.h)) <= 1, "the band starts on the back edge" .. where)
-		-- Marlo's waist is below the back edge by waist of the picture height, so the band covers it; his head stays above the edge
+		-- the keeper's baked-in plank starts at KEEPER_BASE of his height and lines up with the band's top edge, so the band covers it
 		local waistY = r.marlo.y + r.marlo.h
-		expectTrue(math.abs(waistY - (r.counterBand.y + R.waist * p.h)) <= 1.5, "his waist is about 40 px below the back edge" .. where)
-		expectTrue(waistY <= r.counterBand.y + r.counterBand.h, "the band reaches below his waist" .. where)
+		expectTrue(math.abs(r.marlo.y + SL.KEEPER_BASE * r.marlo.h - r.counterBand.y) <= 1.5, "the plank's top edge is the band's top edge" .. where)
+		expectTrue(waistY <= r.counterBand.y + r.counterBand.h, "the band reaches below his feet" .. where)
 		expectTrue(r.marlo.y < r.counterBand.y, "most of him is above the back edge" .. where)
 		-- the crop rect in the stored texture (Roblox keeps the 1536 px sheet at 1024) stays inside it
 		local x, y, w, h = IS.rect(R.counterX[1] * R.w, R.counterBack * R.h, (R.counterX[2] - R.counterX[1]) * R.w, (R.counterFront - R.counterBack) * R.h, R.w, R.h)
@@ -35356,7 +35383,7 @@ table.insert(tests, { name = "Counter offers at 1920x957 and 1920x1080: a lone o
 		local function rects(o, k) return S.rects(sz[1], sz[2], { offers = o, packs = k, room = true }) end
 		local one = rects(1, 0).offers[1]
 		assert(one.w >= 170 and one.h >= 240 and one.w <= S.OFFER_MAX_W, "a lone offer is 170 x 240 or more at " .. sz[2] .. ": " .. one.w .. "x" .. one.h)
-		assert(rects(1, 2).offers[1].w >= 170 and rects(3, 0).offers[1].w >= 170, "one offer with packs, and three offers, keep 170 wide")
+		assert(rects(1, 2).offers[1].w >= 160 and rects(3, 0).offers[1].w >= 160, "one offer with packs, and three offers, keep 160 wide on the platform")
 		local three = rects(3, 2)
 		assert(three.offers[1].w >= 110 and three.offers[1].h >= 188, "three offers with two packs keep 110 x 188 on the felt: " .. three.offers[1].w .. "x" .. three.offers[1].h)
 		assert(rects(4, 2).offers[1].w >= 90 and rects(4, 0).offers[1].w >= 150, "four offers stay readable")

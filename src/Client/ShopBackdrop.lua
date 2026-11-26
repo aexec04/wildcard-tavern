@@ -394,8 +394,9 @@ function ShopBackdrop.new(deps)
 			place(fallbackCounter, r.counter)
 		end
 		for name, img in pairs(props) do
-			if room and (name == "ledger" or name == "bell") then
-				-- the painted room already has its own book and bell: a second one stacked on top showed as a double. The hit areas stay.
+			if room and self.setRoom ~= true and (name == "ledger" or name == "bell") then
+				-- the classic painted room already has its own book and bell: a second one stacked on top showed as a double. The hit areas stay.
+				-- (a Card Set's own room paints neither, so there the set's props sheet draws the bell Reroll hangs its plate under, and the book)
 				img.Visible = false
 				if propShadows[name] then propShadows[name].Visible = false end
 			elseif r.props[name] then
