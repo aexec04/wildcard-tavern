@@ -102,7 +102,7 @@ local function floatLabel()
 	return slot
 end
 
-function M.float(pos, text, color)
+function M.float(pos, text, color, drift) -- drift: px the label travels, negative rises (default), positive sinks
 	if not rootOf() or not pos then return end
 	local slot = floatLabel()
 	local l = slot.label
@@ -115,12 +115,12 @@ function M.float(pos, text, color)
 	l.TextStrokeTransparency = 0
 	l.Visible = true
 	if calm() then -- stands still above the source for a beat, then goes: no tween
-		l.Position = UDim2.new(pos.X.Scale, pos.X.Offset, pos.Y.Scale, pos.Y.Offset - F.rise * 0.5)
+		l.Position = UDim2.new(pos.X.Scale, pos.X.Offset, pos.Y.Scale, pos.Y.Offset + (drift or -F.rise) * 0.5)
 		task.delay(0.6, function() if slot.token == my then l.Visible = false end end)
 		return
 	end
 	l.Position = pos
-	tw(l, { Position = UDim2.new(pos.X.Scale, pos.X.Offset, pos.Y.Scale, pos.Y.Offset - F.rise) }, F.dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	tw(l, { Position = UDim2.new(pos.X.Scale, pos.X.Offset, pos.Y.Scale, pos.Y.Offset + (drift or -F.rise)) }, F.dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	task.delay(F.dur * 0.5, function()
 		if slot.token == my then tw(l, { TextTransparency = 1, TextStrokeTransparency = 1 }, F.dur * 0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In) end
 	end)
@@ -224,6 +224,9 @@ local function sparkFrame(i)
 	f.BorderSizePixel = 0
 	f.AnchorPoint = Vector2.new(0.5, 0.5)
 	f.ZIndex = Z - 1
+	f.BackgroundTransparency = 1
+	f.Size = UDim2.fromOffset(0, 0)
+	f.Rotation = 0
 	f.Visible = false
 	f.Parent = rootOf()
 	s = { f = f, on = false }
@@ -304,6 +307,8 @@ function M.punch(amount, pos, color)
 			f.AnchorPoint = Vector2.new(0.5, 0.5)
 			f.BackgroundTransparency = 1
 			f.ZIndex = Z - 2
+			f.Visible = false
+			f.Size = UDim2.fromOffset(0, 0)
 			local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(1, 0); c.Parent = f
 			local st = Instance.new("UIStroke"); st.Thickness = 4; st.Parent = f
 			f.Parent = rootOf()

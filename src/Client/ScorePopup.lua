@@ -891,6 +891,7 @@ return function(deps)
 		task.delay(0.1, function()
 			if ghost.Parent then tweenTo(overlay, { BackgroundTransparency = 1 }, 0.2) end
 		end)
+		task.delay(0.45, function() if overlay.Parent then overlay.BackgroundTransparency = 1 end end) -- never left white
 	end
 
 	local function ensureSlotScale(frame)
@@ -1453,6 +1454,7 @@ return function(deps)
 					-- popup above if it can't be found.
 					local source = entry.source or { type = "hand" }
 					local sourcePos = nil
+					local sourceCard = nil -- a played card's ghost: its label floats BELOW the row, clear of the trigger line pill
 
 					if source.type == "card" then
 						local ghostEntry = findGhostForCard(cardGhosts, source.card)
@@ -1460,6 +1462,7 @@ return function(deps)
 							setPlayedRowFocus(playedGhosts, ghostEntry)
 							highlightGhost(ghostEntry)
 							sourcePos = centerOf(ghostEntry.ghost)
+							sourceCard = ghostEntry.ghost
 						end
 					elseif source.type == "heldCard" then
 						local ghostEntry = findGhostForCard(cardGhosts, source.card)
@@ -1519,8 +1522,12 @@ return function(deps)
 						if entry.kind == "xmult" then
 							Snap.punch(entry.amount, sourcePos or centerOf(scorePopup), color)
 						end
-						if sourcePos and not isPatronEntry and okAny and v2Any then -- (the old table flies its own text to the box)
-							Snap.float(sourcePos, Snap.rules.floatText(entry.kind, entry.amount), color)
+						if sourceCard and sourceCard.Parent and okAny and v2Any then -- (the old table flies its own text to the box)
+							-- starts under the lowest of the card and the trigger line pill and drifts further down, so the two never overlap
+							local bottom = sourceCard.AbsolutePosition.Y + sourceCard.AbsoluteSize.Y
+							if scorePopupEventLabel.Visible then bottom = math.max(bottom, scorePopupEventLabel.AbsolutePosition.Y + scorePopupEventLabel.AbsoluteSize.Y) end
+							local topLeft = sourcePos
+							Snap.float(UDim2.fromOffset(topLeft.X.Offset, bottom + 20), Snap.rules.floatText(entry.kind, entry.amount), color, 28)
 						end
 					end)
 
