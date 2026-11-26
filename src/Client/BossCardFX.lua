@@ -172,7 +172,8 @@ local function clearGlow()
 	glowFrames = nil
 end
 
-function M.hide()
+function M.hide(keepRoom)
+	if not keepRoom then pcall(function() require(script.Parent.BossRoomFX).set(nil, false) end) end
 	if card then card.Visible = false end
 	if seatCard then seatCard.Visible = false end
 	seatBossId = nil
@@ -197,7 +198,9 @@ M.setFace = setFace
 
 function M.update(layer, state, rects, viewW, viewH)
 	local name, rule = Moments.bossText(state)
-	if not name or state.phase ~= "playing" or layer:FindFirstChild("BossIntro") then M.hide(); return end
+	local onBoss = name ~= nil and state.phase == "playing"
+	pcall(function() require(script.Parent.BossRoomFX).set(layer, onBoss) end) -- the whole room turns crimson for a Boss Round and clears with it (Engine/BossRoom)
+	if not name or state.phase ~= "playing" or layer:FindFirstChild("BossIntro") then M.hide(true); return end
 	local spot = Rules.cardRect(rects, viewW, viewH)
 	pcall(function() -- a red Concept T plate or old rule strip left behind the Boss card: gone before the card shows
 		require(script.Parent.BossPresenceFX).hide()

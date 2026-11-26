@@ -55889,4 +55889,50 @@ table.insert(tests, { name = "Counter Haggle hit area: its centre and whole rect
 end })
 
 
+table.insert(tests, { name = "BossRoom: crimson room change, calm mode has no fade, banned rule line, Key note, Night line clear of Play Hand", fn = function()
+	local BR = require(script.Parent.Parent.Engine.BossRoom)
+	local B = require(script.Parent.Parent.Engine.BossCard)
+	local L = require(script.Parent.Parent.Engine.Gameplay2Layout)
+	local t, c = BR.tint(false), BR.tint(true)
+	assert(t.fadeIn > 0 and t.fadeOut > 0 and t.transparency > 0.5 and t.transparency < 0.9, "the wash is visible but leaves the table readable")
+	assert(c.fadeIn == 0 and c.fadeOut == 0, "Calm mode places the wash at once with no tween")
+	assert(t.color[1] > t.color[2] and t.color[1] > t.color[3], "the wash is red")
+	assert(BR.banFade(true) == 0 and BR.banFade(false) > 0, "the ban fade is skipped in Calm mode")
+	local banned = { night = 3, bannedBossNight = 3 }
+	assert(BR.bannedNow(banned) and BR.ruleLine(banned, { description = "Hearts score nothing." }) == BR.BANNED_LINE, "a banned rule says it is banned")
+	assert(not BR.bannedNow({ night = 4, bannedBossNight = 3 }), "last Night's ban does not carry over")
+	assert(BR.ruleLine({ night = 1 }, { description = "Hearts score nothing." }) == "Hearts score nothing.", "an unbanned rule shows as is")
+	assert(not BR.BANNED_LINE:find("--", 1, true) and not BR.BANNED_LINE:lower():find("balatro"), "banned line text rules")
+	assert(BR.keyNote({ night = 8, nightCap = 8, round = 3, config = { roundsPerNight = 3 } }):find("Key"), "the final round names the Key")
+	assert(BR.keyNote({ night = 2, nightCap = 8, round = 3 }) == nil and BR.keyNote({ night = 8, nightCap = 8, round = 1 }) == nil, "no Key line on other rounds")
+	assert(BR.outMarksOn({ phase = "playing", bossModifier = {} }) and not BR.outMarksOn({ phase = "shop", bossModifier = {} }), "No score marks end with the round")
+	for _, sz in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 1024, 576 }, { 800, 450 } }) do
+		local r = L.rects(sz[1], sz[2])
+		local plate = B.plateRect(r)
+		local night = plate and B.nightRect(r, plate)
+		if night then
+			for _, key in ipairs({ "play", "discard", "stage", "hand" }) do
+				local o = r[key]
+				local hit = night.x < o.x + o.w and o.x < night.x + night.w and night.y < o.y + o.h and o.y < night.y + night.h
+				assert(not hit, "the Night line covers " .. key .. " at " .. sz[1] .. "x" .. sz[2])
+			end
+		end
+	end
+	local f = io and io.open and io.open("src/Client/CardOutMark.lua", "r")
+	if f then
+		local src = f:read("*a"); f:close()
+		assert(src:find('state.phase ~= "playing"', 1, true), "No score marks are dropped once the round is not being played")
+	end
+	local g = io and io.open and io.open("src/Client/BossCardFX.lua", "r")
+	if g then
+		local src = g:read("*a"); g:close()
+		assert(src:find("BossRoomFX", 1, true), "the boss card turns the room crimson")
+	end
+	local h = io and io.open and io.open("src/Client/BossRoomFX.lua", "r")
+	if h then
+		local src = h:read("*a"); h:close()
+		assert(src:find("spec.fadeIn > 0", 1, true) and src:find("spec.fadeOut > 0", 1, true), "tweens run only when the fade is above zero (Calm mode)")
+	end
+end })
+
 return tests

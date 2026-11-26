@@ -39,6 +39,9 @@ local function bossOf(state)
 end
 
 function CardOutMark.isOut(card, state)
+	-- the marks live only while a round is being played under the rule: they are gone the moment it ends (shop, Round Select, run over)
+	if state and state.phase ~= nil and state.phase ~= "playing" then return false end
+	if state and state.roundOver then return false end
 	return BossRules.switchesOff(card, bossOf(state))
 end
 

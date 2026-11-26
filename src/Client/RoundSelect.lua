@@ -891,6 +891,10 @@ return function(deps)
 		subtitleLabel.Text = state.round == 1
 			and "Night begins. Play this round, or skip it for a Tag."
 			or "Play this round, or skip it for a Tag."
+		pcall(function() -- say when a Key is on offer (winning the run), so it is no surprise (Engine/BossRoom.keyNote)
+			local note = require(game:GetService("ReplicatedStorage").Shared.Engine.BossRoom).keyNote(state)
+			if note then subtitleLabel.Text = note end
+		end)
 		welcomeLabel.Visible = state.welcomeEase == true
 		-- Endless Mode has its own header style (shared with the Journey map).
 		titleLabel.TextColor3 = inEndless and ENDLESS_ACCENT or Color3.fromRGB(250, 240, 220)
@@ -975,6 +979,21 @@ return function(deps)
 				entry.bossNameLabel.TextStrokeTransparency = 1
 				entry.bossLabel.TextTransparency = 0
 				entry.bossLabel.TextStrokeTransparency = 1
+				pcall(function() -- a banned rule leaves the Blind at once: the line says so, with a short fade (none in Calm mode)
+					local BR = require(game:GetService("ReplicatedStorage").Shared.Engine.BossRoom)
+					local banned = BR.bannedNow(state)
+					if banned then
+						entry.bossLabel.Text = BR.BANNED_LINE
+						if not entry.wasBanned then
+							local secs = BR.banFade(require(script.Parent.ClientSettings).get("reduceShake") == true)
+							if secs > 0 then
+								entry.bossLabel.TextTransparency = 1
+								game:GetService("TweenService"):Create(entry.bossLabel, TweenInfo.new(secs), { TextTransparency = 0 }):Play()
+							end
+						end
+					end
+					entry.wasBanned = banned
+				end)
 				do -- a long rule grows upward: lift the boss name and room labels so nothing is covered or cut
 					local fit = require(game:GetService("ReplicatedStorage").Shared.Engine.BossRuleFit)
 					local okT, bounds = pcall(function()

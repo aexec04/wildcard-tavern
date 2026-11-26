@@ -184,7 +184,15 @@ function M.nightRect(r, plate)
 	local y = plate.y + plate.h + 2
 	local h = math.min(18, (seatTop < math.huge and seatTop - M.PLATE_AIR or y + 18) - y)
 	if h < 13 then return nil end
-	return { x = plate.x, y = y, w = plate.w, h = h }
+	local night = { x = plate.x, y = y, w = plate.w, h = h }
+	-- the line never sits on the table's working parts: Play Hand, Discard, the played-card stage or the hand
+	for _, key in ipairs({ "play", "discard", "stage", "hand" }) do
+		local o = r[key]
+		if type(o) == "table" and o.x and night.x < o.x + o.w and o.x < night.x + night.w and night.y < o.y + o.h and o.y < night.y + night.h then
+			return nil
+		end
+	end
+	return night
 end
 
 function M.topParts(r)
