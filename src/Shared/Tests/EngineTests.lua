@@ -55641,6 +55641,28 @@ table.insert(tests, { name = "Endless best line: shows the saved best Night, nev
 	expectTrue(EndlessScreen.lines({ night = 5, config = { nightCap = 8 } }, saved, 1) == nil, "a normal Night shows no Endless line")
 end })
 
+table.insert(tests, { name = "Painted rooms: a wide short room (1480x560) shows the whole picture centred instead of dropping to the drawn room", fn = function()
+	local Engine = script.Parent.Parent.Engine
+	for _, name in ipairs({ "BadgeRoomLayout", "CollectionRoomLayout" }) do
+		local L = require(Engine[name])
+		for _, size in ipairs({ { 1480, 560 }, { 1480, 500 }, { 1300, 480 } }) do
+			local w, h = size[1], size[2]
+			local R = L.paintedRects(w, h)
+			local where = " (" .. name .. " " .. w .. "x" .. h .. ")"
+			expectTrue(R.ok, "the painted room stays on" .. where)
+			expectTrue(math.abs(R.image.w / R.image.h - L.PAINTED.aspect) < 0.01, "never stretched" .. where)
+			expectTrue(R.image.x >= -1 and R.image.y >= -1 and R.image.x + R.image.w <= w + 1 and R.image.y + R.image.h <= h + 1 or not R.contained, "a contained picture sits wholly inside the room" .. where)
+			for _, id in ipairs(R.order) do
+				local s = R.spots[id]
+				expectTrue(L.inside(s.hit, w, h) and L.inside(s.plate, w, h), id .. " hotspot and plate inside" .. where)
+				expectTrue(s.hit.w >= 44 and s.hit.h >= 44, id .. " is at least 44 px" .. where)
+			end
+		end
+	end
+	expectFalse(require(Engine.BadgeRoomLayout).paintedRects(220, 600).ok, "a very narrow room still keeps the drawn room")
+end })
+
 return tests
+
 
 

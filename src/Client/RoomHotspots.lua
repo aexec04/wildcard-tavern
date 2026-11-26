@@ -251,7 +251,14 @@ function RoomHotspots.new(opts)
 		end
 		floor.Visible = R == nil
 		gradient.Enabled = R == nil
-		frame.BackgroundTransparency = R and 1 or 0
+		-- a contain-fit picture leaves bars at the sides: the room's wall colour fills them (a cover-fit one fills the whole room)
+		if R and R.contained then
+			frame.BackgroundColor3 = wall.bottom
+			frame.BackgroundTransparency = 0
+		else
+			frame.BackgroundColor3 = Color3.new(1, 1, 1)
+			frame.BackgroundTransparency = R and 1 or 0
+		end
 		R = R or Layout.rects(w, h)
 		for _, id in ipairs(R.order) do
 			local r, spot = R.spots[id], self.spots[id]

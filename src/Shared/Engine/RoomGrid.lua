@@ -65,9 +65,10 @@ end
 M.PAINTED_VISIBLE = 0.8
 M.PAINTED_MIN_HIT = 44
 
-function M.painted(spec, w, h)
+local function paintedFit(spec, w, h, contain)
 	local iw, ih
-	if w / h > spec.aspect then iw, ih = w, w / spec.aspect else iw, ih = h * spec.aspect, h end
+	local wide = w / h > spec.aspect
+	if wide ~= (contain == true) then iw, ih = w, w / spec.aspect else iw, ih = h * spec.aspect, h end
 	local ix, iy = (w - iw) / 2, (h - ih) / 2
 	local spots, ok = {}, true
 	for _, id in ipairs(spec.order) do
@@ -88,7 +89,18 @@ function M.painted(spec, w, h)
 		py = math.max(0, math.min(h - M.PLATE_H, py))
 		spots[id] = { object = obj, plate = { x = px, y = py, w = plateW, h = M.PLATE_H }, hit = obj }
 	end
-	return { image = { x = ix, y = iy, w = iw, h = ih }, spots = spots, order = spec.order, ok = ok }
+	return { image = { x = ix, y = iy, w = iw, h = ih }, spots = spots, order = spec.order, ok = ok, contained = contain == true }
+end
+
+-- Cover-fit first (the picture fills the room, cropped). A wide, short room would cut the top and bottom objects, so then the whole
+-- picture is shown instead (contain-fit: centred, nothing cropped, the room's wall colour fills the bars at the sides) and the painted
+-- room stays. Only when even that is too small for the 44 px hotspots is ok false and the drawn room kept.
+function M.painted(spec, w, h)
+	local cover = paintedFit(spec, w, h, false)
+	if cover.ok then return cover end
+	local contain = paintedFit(spec, w, h, true)
+	if contain.ok then return contain end
+	return cover
 end
 
 function M.inside(r, w, h)
