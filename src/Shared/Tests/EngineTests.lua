@@ -53890,7 +53890,9 @@ table.insert(tests, { name = "AdminJumpPanel: Studio only, every listed key pars
 	local f = assert(io.open("src/Client/AdminJumpPanel.lua", "r")); local src = f:read("a"); f:close()
 	expectTrue(src:find("Keys.shouldBuild(RunService:IsStudio())", 1, true) ~= nil, "panel checks the Studio guard before building")
 	expectTrue(src:find("Keys.ROW_HEIGHT", 1, true) ~= nil and src:find("Keys.list(ids)", 1, true) ~= nil, "buttons come from the one key table")
-	expectTrue(src:find("entry.heading", 1, true) ~= nil and src:find('Instance.new("TextLabel")', 1, true) ~= nil, "headings are labels, not buttons")
+	expectTrue(src:find("Keys.grouped(ids)", 1, true) ~= nil and src:find("Keys.search(", 1, true) ~= nil and src:find("Keys.pushRecent(", 1, true) ~= nil, "panel uses the grouped, search and recent helpers of the key table")
+	expectTrue(src:find('Instance.new("TextBox")', 1, true) ~= nil and src:find("Keys.SIZE_PRESETS", 1, true) ~= nil and src:find("Keys.headerLines(", 1, true) ~= nil, "panel has a search box, the window size row and the where am I header")
+	expectTrue(src:find("Instance.new(\"RemoteEvent\")", 1, true) == nil and src:find("Instance.new(\"RemoteFunction\")", 1, true) == nil and src:find("FireServer", 1, true) == nil, "the panel creates and fires no remotes")
 	expectTrue(not src:find("\u{2014}", 1, true) and not src:lower():find("balatro", 1, true))
 	local g = assert(io.open("src/Client/DebugGoto.lua", "r")); local dg = g:read("a"); g:close()
 	local guard, build = dg:find("if not RunService:IsStudio() then return end", 1, true), dg:find("AdminJumpPanel", 1, true)
@@ -56238,5 +56240,112 @@ tests[#tests + 1] = ({ name = "Card Sets room showcase: every layout part the ro
 	for _, w in ipairs(warned) do expectTrue(not w:find("no rect", 1, true), "the room warned: " .. w) end
 end })
 
+
+table.insert(tests, { name = "AdminJumpPanel cockpit: every key sits under exactly one group, search filters as you type, recent holds 8 unique keys, favorites toggle, size presets and header, 4.5:1 contrast, never built outside Studio", fn = function()
+	local Keys = require(script.Parent.Parent.Engine.AdminJumpKeys)
+	local Rules = require(script.Parent.Parent.Engine.DebugGotoRules)
+	local Engine = script.Parent.Parent.Engine
+	local ids = { bosses = {}, recipes = {}, tags = {}, sets = {} }
+	for _, b in ipairs(require(Engine.BossRounds).Definitions) do ids.bosses[#ids.bosses + 1] = { id = b.id, name = b.name } end
+	for _, r in ipairs(require(Engine.Recipes).HouseRecipes) do ids.recipes[#ids.recipes + 1] = r.id end
+	for _, t in ipairs(require(Engine.Tags).Definitions) do ids.tags[#ids.tags + 1] = t.id end
+	for _, d in ipairs(require(Engine.CosmeticSets).Definitions) do ids.sets[#ids.sets + 1] = { id = d.id, name = d.name } end
+	-- groups: the eight asked for, in order, every listed key under exactly one of them
+	expectEqual(table.concat(Keys.GROUPS, "|"), "Screens|Rounds and Nights|Bosses|Shop|Cards and Sets|Scale and Window sizes|Cheats|Debug", "group names")
+	local groups, listed, count = Keys.grouped(ids), {}, {}
+	expectEqual(#groups, #Keys.GROUPS, "one entry per group")
+	for _, g in ipairs(groups) do
+		expectTrue(#g.entries > 0, "group is not empty: " .. g.name)
+		for _, e in ipairs(g.entries) do count[e.value] = (count[e.value] or 0) + 1 end
+	end
+	local total = 0
+	for _, e in ipairs(Keys.list(ids)) do
+		if not e.heading then
+			total = total + 1
+			listed[e.value] = true
+			expectEqual(count[e.value], 1, "key under exactly one group: " .. e.value)
+		end
+	end
+	local inGroups = 0
+	for _ in pairs(count) do inGroups = inGroups + 1 end
+	expectEqual(inGroups, total, "groups hold no key that is not listed")
+	-- spot checks of the grouping and the new keys
+	expectEqual(Keys.groupOf("scale:1920x1080"), "Scale and Window sizes")
+	expectEqual(Keys.groupOf("tips:50"), "Cheats")
+	expectEqual(Keys.groupOf("patrons:5"), "Cheats")
+	expectEqual(Keys.groupOf("boss3:x"), "Bosses")
+	expectEqual(Keys.groupOf("shop:20"), "Shop")
+	expectEqual(Keys.groupOf("night:3"), "Rounds and Nights")
+	expectEqual(Keys.groupOf("sweep"), "Debug")
+	expectEqual(Keys.groupOf("menu"), "Screens")
+	for _, sz in ipairs({ { 800, 360 }, { 1280, 720 }, { 1920, 1080 }, { 2560, 1440 }, { 3840, 2160 } }) do
+		local key = "scale:" .. sz[1] .. "x" .. sz[2]
+		expectTrue(listed[key] and Rules.parse(key) ~= nil, "size preset key parses and is listed: " .. key)
+		expectTrue(Keys.NO_RUN[key] == true, "size preset needs no run: " .. key)
+	end
+	expectEqual(#Keys.SIZE_PRESETS, 5, "five size presets")
+	for _, key in ipairs({ "tips:50", "tips:200", "tips:1000" }) do expectTrue(listed[key] and Rules.parse(key) ~= nil, "Tips cheat parses and is listed: " .. key) end
+	-- search: matches label or key, every word, case blind; empty returns everything; nonsense returns nothing
+	local all = {}
+	for _, e in ipairs(Keys.list(ids)) do if not e.heading then all[#all + 1] = e end end
+	local night = Keys.search(all, "NIGHT")
+	expectTrue(#night >= 12 and #night < #all, "night matches the Night keys only (" .. #night .. ")")
+	for _, e in ipairs(night) do expectTrue((e.label .. " " .. e.value):lower():find("night", 1, true) ~= nil, "match contains the word: " .. e.value) end
+	local two = Keys.search(all, "give tips")
+	expectTrue(#two >= 3, "two words must both match")
+	for _, e in ipairs(two) do expectTrue(e.value:find("^tips:") ~= nil, "give tips only finds Tips cheats: " .. e.value) end
+	expectEqual(#Keys.search(all, ""), #all, "empty search shows all")
+	expectEqual(#Keys.search(all, "   "), #all, "blank search shows all")
+	expectEqual(#Keys.search(all, "zzqqxx"), 0, "no match, no rows")
+	local one = Keys.search(all, "scale:3840")
+	expectTrue(#one == 1 and one[1].value == "scale:3840x2160", "search by key text")
+	-- recent: newest first, unique, at most 8
+	local recent = {}
+	for i = 1, 12 do Keys.pushRecent(recent, "night:" .. i) end
+	expectEqual(#recent, 8, "recent holds at most 8")
+	expectEqual(recent[1], "night:12", "newest first")
+	Keys.pushRecent(recent, "night:9")
+	Keys.pushRecent(recent, "night:9")
+	expectEqual(#recent, 8, "a repeat does not grow the list")
+	expectEqual(recent[1], "night:9", "a repeat moves to the front")
+	local seen = {}
+	for _, k in ipairs(recent) do expectTrue(not seen[k], "recent key is unique: " .. k); seen[k] = true end
+	expectEqual(Keys.MAX_RECENT, 8)
+	-- favorites
+	local favs = {}
+	expectTrue(Keys.toggleFavorite(favs, "menu") == true and #favs == 1, "pin")
+	Keys.toggleFavorite(favs, "boon")
+	expectEqual(table.concat(favs, " "), "menu boon", "pin order")
+	expectTrue(Keys.toggleFavorite(favs, "menu") == false and #favs == 1 and favs[1] == "boon", "unpin")
+	-- where am I header
+	local a, b = Keys.headerLines({ phase = "playing", night = 3, round = 2, tips = 14, seed = 4242 })
+	expectEqual(a, "PLAYING   Night 3   Round 2")
+	expectEqual(b, "Tips 14   Seed 4242")
+	local c = Keys.headerLines(nil)
+	expectEqual(c, "No run yet")
+	local _, d = Keys.headerLines({ phase = "shop", night = 1 })
+	expectEqual(d, "Tips -   Seed -", "missing fields show a dash")
+	-- readable: 14 px text, rows at least 32 px, main buttons 44 px, every text on plate pair at least 4.5:1
+	expectTrue(Keys.TEXT_SIZE >= 14 and Keys.SMALL_ROW >= 32 and Keys.ROW_HEIGHT >= 44, "sizes")
+	for _, pair in ipairs(Keys.PAIRS) do
+		local ratio = Keys.contrast(Keys.PALETTE[pair[1]], Keys.PALETTE[pair[2]])
+		expectTrue(ratio >= 4.5, pair[1] .. " on " .. pair[2] .. " contrast " .. string.format("%.2f", ratio))
+	end
+	-- never built outside Studio
+	for _, v in ipairs({ false, nil, 0, "true", {} }) do expectTrue(Keys.shouldBuild(v) == false, "not built for " .. tostring(v)) end
+	expectTrue(Keys.shouldBuild(true) == true)
+	if io then
+		local f = assert(io.open("src/Client/AdminJumpPanel.lua", "r")); local src = f:read("a"); f:close()
+		local guard, build = src:find("if not Keys.shouldBuild(RunService:IsStudio()) then return nil end", 1, true), src:find("Instance.new(\"Frame\")", 1, true)
+		expectTrue(guard and build and guard < build, "the Studio guard comes before any instance is built")
+		expectTrue(src:find("AdminJumpPanel.session", 1, true) ~= nil and src:find("tab.Visible = not S.open", 1, true) ~= nil, "open state is kept in the session and the collapsed tab is the default")
+		expectTrue(src:find("Position = UDim2.new(0, 0, 0.5, 0)", 1, true) ~= nil or src:find("tab.Position = UDim2.new(0, 0, 0.5, 0)", 1, true) ~= nil, "the tab docks at the left edge")
+		local g = assert(io.open("src/Client/DebugGoto.lua", "r")); local dg = g:read("a"); g:close()
+		local _, hooks = dg:gsub("AdminJumpPanel", "")
+		expectTrue(hooks <= 3, "DebugGoto keeps a one line hook")
+		local m = assert(io.open("src/Client/init.client.lua", "r")); local main = m:read("a"); m:close()
+		expectTrue(not main:find("AdminJumpPanel", 1, true), "the main client file does not mention the panel")
+	end
+end })
 
 return tests

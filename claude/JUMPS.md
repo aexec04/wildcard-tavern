@@ -66,6 +66,15 @@ There is no `bossN:<id>` key. Use `boss1:<bossId>` for any Boss Round, whatever 
 ## Admin jump keys (Studio only)
 
 Every key below has a button in the Go panel (Client/AdminJumpPanel, keys in Engine/AdminJumpKeys). A test checks it.
+
+The Go panel (Studio only) is a developer cockpit docked at the LEFT edge. It starts collapsed to a small "Go" tab (clear of Play Hand and Discard); click the tab to open it, the "<" button to collapse, drag the title bar to move it. It remembers open or closed, position, Recent, Favorites and the tab for the whole Studio session. Top to bottom:
+- Where am I: phase, Night, Round, Tips and seed of the live run.
+- Search: type to filter every key (label or key text, all words must match).
+- Window row: one click runs `scale:800x360`, `scale:1280x720`, `scale:1920x1080`, `scale:2560x1440`, `scale:3840x2160`, or Full (`scale:off`).
+- Recent: the last 8 keys you ran. Favorites: click Pin on any row to keep it here (Unpin removes it).
+- Group tabs: Screens, Rounds and Nights, Bosses, Shop, Cards and Sets, Scale and Window sizes, Cheats (Tips and Patrons), Debug. Each key sits in exactly one tab (AdminJumpKeys.groupOf).
+- One click on a row runs the jump (a run is started first when none is live).
+To add a key: add it to AdminJumpKeys.list and, if its name needs a new rule, groupOf; tests check parsing, one group each and a button.
 Per-id keys are built from the registries: one `boss3:<id>` button per Boss Round, one `tag:<id>` per Tag, three `recipes:<id>` buttons, one `menu:<id>` per Card Set.
 
 - `round1` start a run
@@ -74,6 +83,8 @@ Per-id keys are built from the registries: one `boss3:<id>` button per Boss Roun
 - `menu` `store` `map` `boss1`
 - `shop:20` `endrun` `endrun:win`
 - `patrons:1` `patrons:5`
+- `tips:50` `tips:200` `tips:1000` (Cheats: set Tips on the live run)
+- `scale:800x360` `scale:1280x720` `scale:1920x1080` `scale:2560x1440` `scale:3840x2160` (window size row)
 
 Menu screens: `news` `collection` `tome:cardsets` `loading` `map:night=1` `map:night=4` `map:night=8` `rarity` `settings` `share`
 

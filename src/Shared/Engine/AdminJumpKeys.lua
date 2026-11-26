@@ -11,6 +11,112 @@ AdminJumpKeys.ROW_HEIGHT = 44 -- touch size
 AdminJumpKeys.REPEAT_GAP = 0.3 -- seconds between clearing the attribute and setting it again, so the same key can run twice
 AdminJumpKeys.RUN_WAIT = 12 -- seconds to wait for a started run before the key is sent anyway
 
+-- window size presets of the panel's size row: each one is the existing scale:<w>x<h> key
+AdminJumpKeys.SIZE_PRESETS = { { w = 800, h = 360 }, { w = 1280, h = 720 }, { w = 1920, h = 1080 }, { w = 2560, h = 1440 }, { w = 3840, h = 2160 } }
+AdminJumpKeys.MAX_RECENT = 8
+AdminJumpKeys.SMALL_ROW = 32 -- chips and tabs (the main buttons keep ROW_HEIGHT)
+AdminJumpKeys.TEXT_SIZE = 14
+
+-- dark plate palette, 0 to 255 RGB. PAIRS lists every text on plate pairing the panel draws; a test checks each is at least 4.5:1.
+AdminJumpKeys.PALETTE = {
+	plate = { 22, 25, 31 }, row = { 44, 50, 62 }, rowOn = { 70, 84, 112 }, text = { 236, 239, 246 },
+	dim = { 170, 178, 192 }, accent = { 245, 205, 115 }, accentOn = { 30, 24, 10 }, accentFill = { 245, 205, 115 },
+}
+AdminJumpKeys.PAIRS = { { "text", "plate" }, { "text", "row" }, { "text", "rowOn" }, { "dim", "plate" }, { "dim", "row" },
+	{ "accent", "plate" }, { "accent", "row" }, { "accentOn", "accentFill" } }
+function AdminJumpKeys.contrast(a, b)
+	local function lum(c)
+		local t = {}
+		for i = 1, 3 do
+			local v = c[i] / 255
+			t[i] = v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4
+		end
+		return 0.2126 * t[1] + 0.7152 * t[2] + 0.0722 * t[3]
+	end
+	local la, lb = lum(a), lum(b)
+	if la < lb then la, lb = lb, la end
+	return (la + 0.05) / (lb + 0.05)
+end
+
+-- the panel's groups, in tab order. Every key belongs to exactly one (groupOf).
+AdminJumpKeys.GROUPS = { "Screens", "Rounds and Nights", "Bosses", "Shop", "Cards and Sets", "Scale and Window sizes", "Cheats", "Debug" }
+
+function AdminJumpKeys.groupOf(value)
+	local v = tostring(value)
+	local function has(...) for _, p in ipairs({ ... }) do if v == p or v:sub(1, #p) == p then return true end end return false end
+	if has("scale:") then return "Scale and Window sizes" end
+	if has("tips:", "patrons:", "sellpatron", "endrun", "freshsave") then return "Cheats" end
+	if has("sweep", "audit:", "selfcheck", "tablecheck", "decorcheck", "screencheck", "perf", "sfx:", "beatslow:", "loading", "spectate", "seed") then return "Debug" end
+	if v:match("^boss%d*:") or v == "boss1" then return "Bosses" end
+	if has("shop", "store", "haggle", "packroom", "reward", "rarity") then return "Shop" end
+	if has("menu:", "tome:cardsets", "collection", "recipes:", "tag:", "wildcard", "legendary", "drawer:") then return "Cards and Sets" end
+	if has("round", "night:", "boon", "victory", "gameover", "road", "playhand", "runover") then return "Rounds and Nights" end
+	return "Screens" -- menu, news, map, settings, share, daily, weekly, season, tome pages, Tavern Map nights
+end
+
+-- { { name, entries = { row ... } } ... } for every group (button rows only, in list order)
+function AdminJumpKeys.grouped(ids)
+	local byName, out = {}, {}
+	for _, g in ipairs(AdminJumpKeys.GROUPS) do
+		byName[g] = { name = g, entries = {} }
+		out[#out + 1] = byName[g]
+	end
+	for _, e in ipairs(AdminJumpKeys.list(ids)) do
+		if not e.heading then
+			local g = byName[AdminJumpKeys.groupOf(e.value)]
+			g.entries[#g.entries + 1] = e
+		end
+	end
+	return out
+end
+
+-- rows whose label or key contains every word of query (case blind). An empty query returns all rows.
+function AdminJumpKeys.search(entries, query)
+	local words = {}
+	for w in tostring(query or ""):lower():gmatch("%S+") do words[#words + 1] = w end
+	if #words == 0 then return entries end
+	local out = {}
+	for _, e in ipairs(entries) do
+		if not e.heading then
+			local hay = (tostring(e.label) .. " " .. tostring(e.value)):lower()
+			local ok = true
+			for _, w in ipairs(words) do
+				if not hay:find(w, 1, true) then ok = false break end
+			end
+			if ok then out[#out + 1] = e end
+		end
+	end
+	return out
+end
+
+-- newest first, unique, at most MAX_RECENT. Returns the same table.
+function AdminJumpKeys.pushRecent(recent, key)
+	for i = #recent, 1, -1 do
+		if recent[i] == key then table.remove(recent, i) end
+	end
+	table.insert(recent, 1, key)
+	while #recent > AdminJumpKeys.MAX_RECENT do table.remove(recent) end
+	return recent
+end
+
+-- pin or unpin a key in the favorites list (kept in pin order). Returns true when it is now pinned.
+function AdminJumpKeys.toggleFavorite(favs, key)
+	for i, k in ipairs(favs) do
+		if k == key then table.remove(favs, i) return false end
+	end
+	favs[#favs + 1] = key
+	return true
+end
+
+-- the "where am I" header: { line1, line2 } from the live client state (any field may be missing)
+function AdminJumpKeys.headerLines(state)
+	if type(state) ~= "table" or state.night == nil then return "No run yet", "Press a key to start one" end
+	local function show(v) if v == nil then return "-" end return tostring(v) end
+	local l1 = string.upper(show(state.phase)) .. "   Night " .. show(state.night) .. "   Round " .. show(state.round)
+	local l2 = "Tips " .. show(state.tips) .. "   Seed " .. show(state.seed or state.runSeed)
+	return l1, l2
+end
+
 -- true only in Studio (the caller passes RunService:IsStudio())
 function AdminJumpKeys.shouldBuild(isStudio)
 	return isStudio == true
@@ -20,7 +126,8 @@ end
 AdminJumpKeys.NO_RUN = { menu = true, round1 = true, store = true, map = true, news = true, season = true, collection = true,
 	["tome:cardsets"] = true, ["tome:badges"] = true, ["tome:legend"] = true, ["tome:flair"] = true, ["tome:stats"] = true,
 	loading = true, perf = true, ["map:night=1"] = true, ["map:night=4"] = true, ["map:night=8"] = true,
-	["scale:800x450"] = true, ["scale:1024x768"] = true, ["scale:off"] = true, ["sfx:ladder"] = true }
+	["scale:800x450"] = true, ["scale:1024x768"] = true, ["scale:off"] = true, ["sfx:ladder"] = true,
+	["scale:800x360"] = true, ["scale:1280x720"] = true, ["scale:1920x1080"] = true, ["scale:2560x1440"] = true, ["scale:3840x2160"] = true }
 
 -- Rows for the panel, most used first. ids (real registry ids, passed by the panel):
 --   bosses = { { id, name } ... } (BossRounds.Definitions), recipes = { id ... }, tags = { id ... }
@@ -112,6 +219,12 @@ function AdminJumpKeys.list(ids)
 	add("Table check", "tablecheck")
 	add("Decor check", "decorcheck")
 	add("Screen check", "screencheck")
+	heading("Window sizes")
+	for _, sz in ipairs(AdminJumpKeys.SIZE_PRESETS) do add(sz.w .. "x" .. sz.h, "scale:" .. sz.w .. "x" .. sz.h) end
+	heading("Cheats")
+	add("Give 50 Tips", "tips:50")
+	add("Give 200 Tips", "tips:200")
+	add("Give 1000 Tips", "tips:1000")
 	heading("Run screens")
 	add("Haggle", "haggle")
 	add("Haggle, good", "haggle:good")
