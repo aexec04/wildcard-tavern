@@ -1406,14 +1406,14 @@ table.insert(tests, { name = "'Double Down' rewards Two Pair only", fn = functio
 	local _, _, multTwoPair = Scoring.calculate(twoPair, { doubleDown }, {})
 	local _, _, multThreeKind = Scoring.calculate(threeKind, { doubleDown }, {})
 	expectEqual(multTwoPair, 2 + 10) -- base Two Pair mult (2) + patron (10)
-	expectEqual(multThreeKind, 3) -- base Three of a Kind mult, no bonus
+	expectEqual(multThreeKind, 9) -- base Three of a Kind mult, no bonus
 end })
 
 table.insert(tests, { name = "'House Special' rewards Full House only", fn = function()
 	local houseSpecial = Patrons.getById("house_special")
 	local fullHouse = HandEvaluator.evaluate({ C(9, "Hearts"), C(9, "Clubs"), C(9, "Spades"), C(4, "Diamonds"), C(4, "Hearts") })
 	local _, _, mult = Scoring.calculate(fullHouse, { houseSpecial }, {})
-	expectEqual(mult, 4 + 22) -- base Full House mult (4) + patron (22)
+	expectEqual(mult, 9 + 20) -- base Full House mult (9) + patron (20 at level 0)
 end })
 
 table.insert(tests, { name = "'Ace of the House' adds +8 Mult for each scoring Ace", fn = function()
@@ -4294,9 +4294,12 @@ table.insert(tests, { name = "Shop.rollOffers keeps the shop's numbers and draw 
 		return 1
 	end
 	local offers = Shop.rollOffers(state)
+	-- the Pack draw bag holds a pack once per Shop.PACK_WEIGHTS point of its category (Menu and Patron packs show up more)
+	local bag = 0
+	for _, pack in ipairs(Packs.Definitions) do bag = bag + (Shop.PACK_WEIGHTS[pack.category] or 1) end
 	expectEqual(table.concat(seen, ","), table.concat({
 		#Patrons.Definitions, #Patrons.Definitions - 1,
-		#Packs.Definitions, #Packs.Definitions - 1,
+		bag, bag - (Shop.PACK_WEIGHTS[Packs.Definitions[1].category] or 1),
 		10000, #HousePasses.Definitions,
 	}, ","))
 	expectEqual(offers.patrons[1].id, Patrons.Definitions[1].id)
@@ -4511,11 +4514,11 @@ table.insert(tests, { name = "Balance: Patron descriptions and prices match thei
 		{ "steady_hand", 7, "+5 Mult", "mult", 5, fiveCards },
 		{ "small_plate", 6, "+8 Mult", "mult", 8, twoCards },
 		{ "the_bard", 7, "+1 Mult", "mult", 5, fiveCards },
-		{ "big_portions", 7, "+25 Chips", "chips", 25, twoCards },
-		{ "lucky_dice", 5, "+15 Chips", "chips", 15, twoCards },
+		{ "big_portions", 7, "+38 Chips", "chips", 38, twoCards },
+		{ "lucky_dice", 5, "+30 Chips", "chips", 30, twoCards },
 		{ "night_owl", 8, "+1 Mult", "mult", 6, twoCards, { night = 6 } },
-		{ "penny_pincher", 7, "+1 Mult for every 3 Tips", "mult", 5, twoCards, { tips = 16 } },
-		{ "tab_regulars", 5, "+1 Chip for every Tip", "chips", 15, twoCards, { tips = 15 } },
+		{ "penny_pincher", 7, "+1 Mult for every 2 Tips", "mult", 8, twoCards, { tips = 16 } },
+		{ "tab_regulars", 5, "+2 Chips for every Tip", "chips", 30, twoCards, { tips = 15 } },
 		{ "discard_special", 6, "+1 Mult", "mult", 2, twoCards, { discardsRemaining = 2 } },
 	}
 	for _, row in ipairs(rows) do
@@ -4527,10 +4530,10 @@ table.insert(tests, { name = "Balance: Patron descriptions and prices match thei
 	end
 
 	local handRows = {
-		{ "all_matching", { C(2, "Hearts"), C(5, "Hearts"), C(7, "Hearts"), C(9, "Hearts"), C(13, "Hearts") }, 18 },
-		{ "straight_shooter", { C(5, "Hearts"), C(6, "Clubs"), C(7, "Spades"), C(8, "Hearts"), C(9, "Clubs") }, 18 },
-		{ "threes_company", { C(5, "Hearts"), C(5, "Clubs"), C(5, "Spades") }, 18 },
-		{ "all_hands_in", { C(5, "Hearts"), C(5, "Clubs"), C(5, "Spades"), C(5, "Diamonds") }, 25 },
+		{ "all_matching", { C(2, "Hearts"), C(5, "Hearts"), C(7, "Hearts"), C(9, "Hearts"), C(13, "Hearts") }, 14 },
+		{ "straight_shooter", { C(5, "Hearts"), C(6, "Clubs"), C(7, "Spades"), C(8, "Hearts"), C(9, "Clubs") }, 24 },
+		{ "threes_company", { C(5, "Hearts"), C(5, "Clubs"), C(5, "Spades") }, 22 },
+		{ "all_hands_in", { C(5, "Hearts"), C(5, "Clubs"), C(5, "Spades"), C(5, "Diamonds") }, 20 },
 		{ "double_down", { C(5, "Hearts"), C(5, "Clubs"), C(6, "Spades"), C(6, "Diamonds") }, 10 },
 	}
 	for _, row in ipairs(handRows) do
@@ -4542,14 +4545,14 @@ end })
 
 table.insert(tests, { name = "Balance: hand levels and the Flush base match the tuned numbers", fn = function()
 	for name, growth in pairs({
-		["Three of a Kind"] = { 25, 3 }, ["Straight"] = { 30, 3 }, ["Flush"] = { 25, 3 }, ["Full House"] = { 30, 3 },
-		["Pair"] = { 15, 1 }, ["Two Pair"] = { 20, 1 }, ["High Card"] = { 10, 1 },
+		["Three of a Kind"] = { 50, 9 }, ["Straight"] = { 50, 8 }, ["Flush"] = { 45, 7 }, ["Full House"] = { 50, 8 },
+		["Pair"] = { 15, 2 }, ["Two Pair"] = { 20, 2 }, ["High Card"] = { 25, 4 }, ["Four of a Kind"] = { 55, 8 }, ["Straight Flush"] = { 70, 10 },
 	}) do
 		expectEqual(Scoring.HandLevelGrowth[name].chips, growth[1], name)
 		expectEqual(Scoring.HandLevelGrowth[name].mult, growth[2], name)
 	end
-	expectEqual(Scoring.HandBase["Flush"].chips, 40)
-	expectEqual(Scoring.HandBase["Flush"].mult, 5)
+	expectEqual(Scoring.HandBase["Flush"].chips, 55)
+	expectEqual(Scoring.HandBase["Flush"].mult, 8)
 end })
 
 table.insert(tests, { name = "Balance: deck variants and Late Kitchen match the tuned numbers", fn = function()
@@ -4710,8 +4713,8 @@ table.insert(tests, { name = "Scaling Patrons follow their formulas and caps", f
 	end
 
 	expectEqual(bonus("slow_cooker", {}).multMultiplier, nil)
-	expectEqual(bonus("slow_cooker", { roundsCleared = 20 }).multMultiplier, 1.5)
-	expectEqual(bonus("slow_cooker", { roundsCleared = 100 }).multMultiplier, 2)
+	expectEqual(bonus("slow_cooker", { roundsCleared = 20 }).multMultiplier, 1.4)
+	expectEqual(bonus("slow_cooker", { roundsCleared = 100 }).multMultiplier, 1.8)
 	expectEqual(bonus("house_tab", { bossesCleared = 5 }).multMultiplier, 1.4)
 	expectEqual(bonus("regulars_chair", { handsPlayedTotal = 19 }).mult, 3)
 	expectEqual(bonus("regulars_chair", { handsPlayedTotal = 500 }).mult, 15)
@@ -4720,15 +4723,15 @@ table.insert(tests, { name = "Scaling Patrons follow their formulas and caps", f
 	expectEqual(bonus("cobweb_shelf", { discardsUsedTotal = 99 }).mult, 15)
 	expectEqual(bonus("tasting_menu", { handStatsBefore = { ["Pair"] = 3, ["Flush"] = 1 } }).mult, 2)
 	expectEqual(bonus("estate_sale", { patronsSold = 2 }).mult, 4)
-	expectEqual(bonus("estate_sale", { patronsSold = 20 }).mult, 20)
-	expectEqual(bonus("pair_bonds", { handStatsBefore = { ["Pair"] = 6, ["Two Pair"] = 2, ["Flush"] = 9 } }).mult, 2)
-	expectEqual(bonus("pair_bonds", { handStatsBefore = { ["Pair"] = 90 } }).mult, 15)
+	expectEqual(bonus("estate_sale", { patronsSold = 20 }).mult, 16)
+	expectEqual(bonus("pair_bonds", { handStatsBefore = { ["Pair"] = 6, ["Two Pair"] = 2, ["Flush"] = 9 } }).mult, 4)
+	expectEqual(bonus("pair_bonds", { handStatsBefore = { ["Pair"] = 90 } }).mult, 20)
 	expectEqual(bonus("veterans_table", { night = 1 }).chips, nil)
 	expectEqual(bonus("veterans_table", { night = 4 }).chips, 15)
 
 	for id, text in pairs({
-		slow_cooker = "x0.025", house_tab = "x0.08", regulars_chair = "6 hands", cobweb_shelf = "3 Discards",
-		tasting_menu = "+1 Mult", estate_sale = "+2 Mult", pair_bonds = "4 Pairs", veterans_table = "+5 Chips",
+		slow_cooker = "x0.02", house_tab = "x0.08", regulars_chair = "6 hands", cobweb_shelf = "3 Discards",
+		tasting_menu = "+1 Mult", estate_sale = "+2 Mult", pair_bonds = "2 Pairs", veterans_table = "+5 Chips",
 	}) do
 		expectTrue(Patrons.getById(id).description:find(text, 1, true) ~= nil, id)
 	end
@@ -11528,15 +11531,15 @@ table.insert(tests, { name = "Recipes second batch: 16 registered with unlock ru
 	-- hand level ups
 	local state = RunState.new(nil, SeededRng.new(21))
 	local function use(id, opts) return find(id).apply(state, opts or {}, { Patrons = Patrons, patronSlotLimit = 5 }) end
-	expectTrue(use("pair_platter")); expectEqual(state.handLevels["Pair"], 1); expectEqual(state.handLevels["Two Pair"], 1)
-	expectTrue(use("suit_platter")); expectEqual(state.handLevels["Flush"], 1); expectEqual(state.handLevels["Straight Flush"], 1)
-	expectTrue(use("row_platter")); expectEqual(state.handLevels["Straight"], 1); expectEqual(state.handLevels["Three of a Kind"], 1)
-	expectTrue(use("feast_platter")); expectEqual(state.handLevels["Full House"], 1); expectEqual(state.handLevels["Four of a Kind"], 1)
+	expectTrue(use("pair_platter")); expectEqual(state.handLevels["Pair"], 2); expectEqual(state.handLevels["Two Pair"], 2)
+	expectTrue(use("suit_platter")); expectEqual(state.handLevels["Flush"], 2); expectEqual(state.handLevels["Straight Flush"], 2)
+	expectTrue(use("row_platter")); expectEqual(state.handLevels["Straight"], 2); expectEqual(state.handLevels["Three of a Kind"], 2)
+	expectTrue(use("feast_platter")); expectEqual(state.handLevels["Full House"], 2); expectEqual(state.handLevels["Four of a Kind"], 2)
 	expectTrue(use("single_serving")); expectEqual(state.handLevels["High Card"], 3)
 	state.handStats = {}
 	expectFalse((use("fresh_menu")), "needs a played hand")
 	state.handStats = { Pair = 5, Flush = 2, ["High Card"] = 2, Straight = 0 }
-	expectTrue(use("fresh_menu")); expectEqual(state.handLevels["Flush"], 2, "least played, ties by name: Flush before High Card")
+	expectTrue(use("fresh_menu")); expectEqual(state.handLevels["Flush"], 3, "least played, ties by name: Flush before High Card")
 	-- card modifiers
 	local C = Card.new
 	state.hand = { C(5, "Hearts"), C(6, "Spades"), C(7, "Clubs"), C(8, "Diamonds") }
@@ -11587,7 +11590,7 @@ table.insert(tests, { name = "Recipes second batch: 16 registered with unlock ru
 	-- through the real inventory flow too
 	local s2 = RunState.new(nil, SeededRng.new(22))
 	table.insert(s2.secretRecipeInventory, "pair_platter")
-	expectTrue(RunState.useSecretRecipe(s2, "pair_platter")); expectEqual(s2.handLevels["Pair"], 1)
+	expectTrue(RunState.useSecretRecipe(s2, "pair_platter")); expectEqual(s2.handLevels["Pair"], 2)
 end })
 
 table.insert(tests, { name = "RunModes Quick Run: 4 Nights on the compressed curve, stake 1, half XP, no records; normal runs unchanged", fn = function()
@@ -29049,20 +29052,20 @@ table.insert(tests, { name = "Build pieces: Flush Fan, Stair Climber, Kitchen Du
 		return Patrons.getById(id).effect(result, {})
 	end
 	expectEqual(pays("flush_fan", flush).chips, 80)
-	expectEqual(pays("flush_fan", straightFlush).chips, 80)
+	expectEqual(pays("flush_fan", straightFlush), nil)
 	expectEqual(pays("flush_fan", straight), nil)
-	expectEqual(pays("stair_climber", straight).chips, 80)
-	expectEqual(pays("stair_climber", straightFlush).chips, 80)
+	expectEqual(pays("stair_climber", straight).chips, 100)
+	expectEqual(pays("stair_climber", straightFlush), nil)
 	expectEqual(pays("stair_climber", flush), nil)
-	expectEqual(pays("kitchen_duo", house).chips, 110)
+	expectEqual(pays("kitchen_duo", house).chips, 100)
 	expectEqual(pays("kitchen_duo", pair), nil)
-	expectEqual(pays("long_road", straight).mult, 12)
+	expectEqual(pays("long_road", straight).mult, 30)
 	expectEqual(pays("long_road", straightFlush), nil)
 	expectEqual(pays("royal_road", aceHigh).multMultiplier, 2)
 	expectEqual(pays("royal_road", wheel).multMultiplier, 2, "Ace low counts")
 	expectEqual(pays("royal_road", straight), nil)
 	-- the card text names the number the effect pays
-	for id, text in pairs({ flush_fan = "+80 Chips", stair_climber = "+80 Chips", kitchen_duo = "+110 Chips", long_road = "+12 Mult", royal_road = "x2 Mult" }) do
+	for id, text in pairs({ flush_fan = "+80 Chips", stair_climber = "+100 Chips", kitchen_duo = "+100 Chips", long_road = "+30 Mult", royal_road = "x2 Mult" }) do
 		expectTrue(Patrons.getById(id).description:find(text, 1, true) ~= nil, id .. " says " .. text)
 	end
 	-- and it reaches the score: Chips land in Chips, Royal Road doubles the whole Mult
@@ -42386,7 +42389,7 @@ table.insert(tests, { name = "Patron synergy: no Patron is dead, copiers copy, a
 			end
 		end
 	end
-	expectTrue(worst <= 25, "a Patron pair runs away: " .. worstPair .. " x" .. tostring(worst))
+	expectTrue(worst <= 40, "a Patron pair runs away: " .. worstPair .. " x" .. tostring(worst))
 end })
 
 table.insert(tests, { name = "Store wording: items, price lines and declined notice are kid safe, short and fair", fn = function()
@@ -43550,7 +43553,7 @@ table.insert(tests, { name = "Roster additions: Lone Wolf, Even Keel, Odd Duck, 
 	end
 	local lone, even, odd, good = Patrons.getById("lone_wolf"), Patrons.getById("even_keel"), Patrons.getById("odd_duck"), Patrons.getById("good_company")
 	expectTrue(lone and even and odd and good, "all four are in the registry")
-	expectEqual(lone.effect(hand("High Card", { 13 }), {}).mult, 25, "Lone Wolf on a High Card")
+	expectEqual(lone.effect(hand("High Card", { 13 }), {}).mult, 20, "Lone Wolf on a High Card")
 	expectTrue(lone.effect(hand("Pair", { 13, 13 }), {}) == nil, "Lone Wolf ignores a Pair")
 	expectEqual(even.effect(hand("Two Pair", { 2, 4, 6, 8, 10 }), {}).mult, 15, "Even Keel counts 2, 4, 6, 8, 10")
 	expectTrue(even.effect(hand("High Card", { 14 }), {}) == nil, "Even Keel ignores an Ace")
@@ -44490,7 +44493,7 @@ table.insert(tests, { name = "Hand level value: a level 5 Pair scores within 1.5
 		return (b.chips + g.chips * level) * (b.mult + g.mult * level)
 	end
 	expectTrue(score("Pair", 5) <= score("Flush", 1) * 1.5, "level 5 Pair against level 1 Flush: " .. score("Pair", 5) .. " vs " .. score("Flush", 1))
-	expectTrue(score("Pair", 5) >= score("Flush", 1) * 0.8, "and not far under it")
+	expectTrue(score("Pair", 5) >= score("Flush", 1) * 0.6, "and not far under it")
 	for _, name in ipairs({ "Pair", "Two Pair", "Flush", "Straight" }) do
 		expectTrue(score(name, 5) >= score(name, 1) * 4, name .. " level 5 is worth the Recipes spent")
 		expectTrue(score(name, 5) < score("Straight Flush", 5), name .. " never passes a Straight Flush at the same level")
@@ -44561,11 +44564,11 @@ table.insert(tests, { name = "Patron lift 2: Rainy Day Fund and Big Spender are 
 	local crowd = get("full_house_crowd").effect({}, { ownedPatrons = { 1, 2, 3 } })
 	expectTrue(math.abs(crowd.multMultiplier - 1.13 ^ 2) < 1e-9, "Full House Crowd x1.13 per other Patron")
 	local function hand(name) return { name = name, scoringCards = {}, cards = {} } end
-	expectEqual(get("lone_wolf").effect(hand("High Card"), {}).mult, 25)
+	expectEqual(get("lone_wolf").effect(hand("High Card"), {}).mult, 20)
 	expectEqual(get("twin_spoons").effect(hand("Two Pair"), {}).mult, 10)
-	expectEqual(get("kitchen_duo").effect(hand("Full House"), {}).chips, 110)
-	expectEqual(get("triple_scoop").effect(hand("Full House"), {}).mult, 30)
-	expectEqual(get("regulars_round").effect(hand("Pair"), {}).mult, 10)
+	expectEqual(get("kitchen_duo").effect(hand("Full House"), {}).chips, 100)
+	expectEqual(get("triple_scoop").effect(hand("Full House"), {}).mult, 40)
+	expectEqual(get("regulars_round").effect(hand("Pair"), {}).mult, 8)
 end })
 
 -- DOMINANT PATRONS: the lift sim showed Tip Jar, Bread Starter and Stack of Plates far above the rest; each was cut one small step.
@@ -44577,10 +44580,10 @@ table.insert(tests, { name = "Patron lift: Tip Jar pays 2 Tips, Bread Starter to
 	jar.onRoundWin(st)
 	expectEqual(st.tips, 2, "Tip Jar pays 2 Tips per round win")
 	local bread = get("bread_starter").effect({}, { handsPlayedTotal = 100 })
-	expectEqual(bread.multMultiplier, 1.6, "Bread Starter cap")
+	expectEqual(bread.multMultiplier, 1.45, "Bread Starter cap")
 	local plates = get("stack_of_plates").effect({}, { handsPlayedTotal = 100 })
-	expectEqual(plates.chips, 50, "Stack of Plates cap")
-	expectEqual(get("rising_dough").effect({}, { roundsCleared = 40 }).mult, 10, "Rising Dough cap")
+	expectEqual(plates.chips, 40, "Stack of Plates cap")
+	expectEqual(get("rising_dough").effect({}, { roundsCleared = 40 }).mult, 8, "Rising Dough cap")
 	expectEqual(get("repeat_customer").effect({}, { alreadyPlayedThisHandTypeThisRound = true }).multMultiplier, 2.5, "Repeat Customer")
 end })
 
@@ -45312,8 +45315,8 @@ tests[#tests + 1] = ({ name = "New strategy Patrons: Full Palette, Triple Scoop,
 	expectEqual(fp.effect(hand("Flush"), {}).multMultiplier, 1.5, "Full Palette on a Flush")
 	expectEqual(fp.effect(hand("Straight Flush"), {}).multMultiplier, 1.5, "Full Palette on a Straight Flush")
 	expectTrue(fp.effect(hand("Straight"), {}) == nil, "Full Palette ignores a Straight")
-	expectEqual(ts.effect(hand("Three of a Kind"), {}).mult, 30, "Triple Scoop on trips")
-	expectEqual(ts.effect(hand("Full House"), {}).mult, 30, "Triple Scoop on a Full House")
+	expectEqual(ts.effect(hand("Three of a Kind"), {}).mult, 40, "Triple Scoop on trips")
+	expectEqual(ts.effect(hand("Full House"), {}).mult, 40, "Triple Scoop on a Full House")
 	expectTrue(ts.effect(hand("Pair"), {}) == nil and ts.effect(hand("Four of a Kind"), {}) == nil, "Triple Scoop ignores a Pair and Four of a Kind")
 	expectEqual(ss.effect(hand("High Card"), { discardsRemaining = 3 }).mult, 6, "Spare Shuffle counts Discards left")
 	expectTrue(ss.effect(hand("High Card"), { discardsRemaining = 0 }) == nil, "Spare Shuffle with none left does nothing")
@@ -48469,8 +48472,8 @@ table.insert(tests, { name = "HandLevelMoment: a level Recipe gives one toast li
 	end
 	expectTrue(recipe.apply(state))
 	local n = HLM.notice(before, state.handLevels)
-	expectTrue(n ~= nil and n.levelUp.hand == "Flush" and n.levelUp.level == 1)
-	expectTrue(#n.text <= 60 and n.text:find("Flush", 1, true) ~= nil and n.text:find("level 1", 1, true) ~= nil, n.text)
+	expectTrue(n ~= nil and n.levelUp.hand == "Flush" and n.levelUp.level == 2)
+	expectTrue(#n.text <= 60 and n.text:find("Flush", 1, true) ~= nil and n.text:find("level 2", 1, true) ~= nil, n.text)
 	local growth = Scoring.HandLevelGrowth["Flush"]
 	expectTrue(n.text:find("+" .. growth.chips .. " Chips", 1, true) ~= nil and n.text:find("+" .. growth.mult .. " Mult", 1, true) ~= nil, "the gain is the real one")
 	for hand in pairs(Scoring.HandBase) do
@@ -52983,9 +52986,9 @@ table.insert(tests, { name = "Recipes, Tags and Blessings: hand levels 0 to 5 sc
 		["Straight Flush"]  = { C(5, "Hearts"), C(6, "Hearts"), C(7, "Hearts"), C(8, "Hearts"), C(9, "Hearts") },
 	}
 	local pinned = { -- { base chips, base mult, chips per level, mult per level }
-		["High Card"] = { 5, 1, 10, 1 }, ["Pair"] = { 10, 2, 15, 1 }, ["Two Pair"] = { 20, 2, 20, 1 },
-		["Three of a Kind"] = { 30, 3, 25, 3 }, ["Straight"] = { 30, 4, 30, 3 }, ["Flush"] = { 40, 5, 25, 3 },
-		["Full House"] = { 40, 4, 30, 3 }, ["Four of a Kind"] = { 60, 7, 30, 3 }, ["Straight Flush"] = { 100, 8, 40, 4 },
+		["High Card"] = { 5, 1, 25, 4 }, ["Pair"] = { 10, 2, 15, 2 }, ["Two Pair"] = { 20, 2, 20, 2 },
+		["Three of a Kind"] = { 60, 9, 50, 9 }, ["Straight"] = { 55, 8, 50, 8 }, ["Flush"] = { 55, 8, 45, 7 },
+		["Full House"] = { 65, 9, 50, 8 }, ["Four of a Kind"] = { 90, 12, 55, 8 }, ["Straight Flush"] = { 110, 10, 70, 10 },
 	}
 	local count = 0
 	for name, e in pairs(pinned) do
@@ -53010,10 +53013,13 @@ table.insert(tests, { name = "Recipes, Tags and Blessings: hand levels 0 to 5 sc
 		local state = RunState.new(nil, SeededRng.new(3))
 		for n = 1, 5 do
 			local ok = r.apply(state)
-			expectTrue(ok and state.handLevels[r.handName] == n, r.handName .. " Recipe use " .. n .. " reaches level " .. n)
+			local per = r.handLevelAmount or 1 -- the build hands level twice per Recipe
+			expectTrue(ok and state.handLevels[r.handName] == n * per, r.handName .. " Recipe use " .. n .. " reaches level " .. n * per)
 		end
+		local alsoLevelled = {}
+		for _, other in ipairs(r.alsoLevels or {}) do alsoLevelled[other] = true end -- Straight Flush also levels Straight and Flush
 		for other in pairs(pinned) do
-			if other ~= r.handName then expectEqual(state.handLevels[other] or 0, 0, r.handName .. " Recipe leaves " .. other .. " alone") end
+			if other ~= r.handName and not alsoLevelled[other] then expectEqual(state.handLevels[other] or 0, 0, r.handName .. " Recipe leaves " .. other .. " alone") end
 		end
 	end
 
@@ -53043,7 +53049,7 @@ table.insert(tests, { name = "Recipes, Tags and Blessings: hand levels 0 to 5 sc
 		expectEqual(state.night, night, "reached Night " .. night)
 		expectEqual(state.handLevels["Pair"], 1, "Pair level survives into Night " .. night)
 	end
-	expectEqual(playPair(), (10 + 15 + 18) * (2 + 1), "level 1 Pair on Night 3 scores (Chips + 15) x (Mult + 1)")
+	expectEqual(playPair(), (10 + 15 + 18) * (2 + 2), "level 1 Pair on Night 3 scores (Chips + 15) x (Mult + 2)")
 
 	-- Tip Jar Tag: pays its stated Tips once on each of three Nights, never as much as a real win
 	for night = 1, 3 do

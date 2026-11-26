@@ -29,6 +29,7 @@ Shop.PACK_OFFER_COUNT = 2
 Shop.VOUCHER_CHANCE = 0.35
 Shop.REROLL_BASE_COST = 5
 Shop.REROLL_COST_STEP = 2
+Shop.PACK_WEIGHTS = { menu = 3, patron = 2 } -- offer weight per pack category (others 1): Menu Recipes level a build hand
 
 -- A reroll never shows an item the last roll already showed: `avoid` is a set of ids to leave out. It is only applied while
 -- enough other items remain, so a small pool still fills the shelf. No `avoid` leaves every draw exactly as it was.
@@ -110,10 +111,24 @@ local function rollPackOffers(state, avoid)
 		table.insert(pool, pack)
 	end
 	pool = withoutAvoided(pool, avoid, Shop.PACK_OFFER_COUNT)
+	-- Build supply: Menu Recipe packs (which level the hand a build is built on) and Patron packs show up more often. A pack with
+	-- weight w sits w times in the draw bag; a drawn pack leaves the bag whole, so the two offers are never the same pack.
 	local offers = {}
 	for _ = 1, math.min(Shop.PACK_OFFER_COUNT, #pool) do
-		local i = rng(#pool)
-		table.insert(offers, table.remove(pool, i))
+		local bag = {}
+		for _, pack in ipairs(pool) do
+			for _ = 1, Shop.PACK_WEIGHTS[pack.category] or 1 do
+				bag[#bag + 1] = pack
+			end
+		end
+		local pick = bag[rng(#bag)]
+		for i, pack in ipairs(pool) do
+			if pack == pick then
+				table.remove(pool, i)
+				break
+			end
+		end
+		table.insert(offers, pick)
 	end
 	return offers
 end
