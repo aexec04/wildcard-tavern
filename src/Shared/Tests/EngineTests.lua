@@ -57238,4 +57238,41 @@ table.insert(tests, { name = "SetFaceTheme live fill: all 14 sets draw an opaque
 	end
 end })
 
+-- ===== Play Hand and Discard words, frost room grades, flame and peak motifs =====
+table.insert(tests, { name = "Set plates: Play Hand and Discard words read 4.5:1 on every set's plate, the cream Snowy Hearth and Winter Welcome Table Play Hand plates wear a colour, snow and ice room grades, flame and peak motifs keep their own colours", fn = function()
+	local TS = require(script.Parent.Parent.Engine.TavernStyle)
+	local CS = require(script.Parent.Parent.Engine.CosmeticSets)
+	local sets = { "classic_tavern", "winter_evening", "winter_table", "snowy_hearth", "festival_night", "closing_time", "golden_gala", "meadow_picnic",
+		"riverside_evening", "summit_camp", "dune_market", "marsh_lanterns", "harbor_lights", "tavern_feast", "harvest_table" }
+	for _, id in ipairs(sets) do
+		for _, slot in ipairs({ "play", "discard" }) do
+			local look = TS.labelLook(slot, id) -- the call Client/Gameplay2.buttonLabel makes for the live word
+			expectTrue(look.contrast >= 4.5, id .. " " .. slot .. " word " .. string.format("%.1f", look.contrast) .. ":1 on its plate")
+		end
+	end
+	for _, id in ipairs({ "snowy_hearth", "winter_table" }) do
+		local look = TS.labelLook("play", id)
+		expectTrue(look.tint ~= nil, id .. " Play Hand plate is tinted, not the painted cream")
+		expectTrue(math.max(look.fill[1], look.fill[2], look.fill[3]) < 200, id .. " Play Hand fill is a real colour, not cream (" .. table.concat(look.fill, ",") .. ")")
+		expectTrue(not look.dark and look.contrast >= 4.5, id .. " keeps the cream word on its coloured plate")
+	end
+	expectTrue(TS.pieceTint("wh_btn_green") == nil, "classic plates are untouched")
+	local wt, sh = CS.roomGradeOf("winter_table"), CS.roomGradeOf("snowy_hearth")
+	expectTrue(wt ~= nil and wt.washTransparency <= 0.45 and wt.wash[3] > wt.wash[1] + 80 and wt.hideVignette == true, "Winter Welcome Table: a crisp icy wash and no vignette rectangle")
+	expectTrue(sh ~= nil and sh.snow ~= nil and #sh.snow.bands >= 3 and sh.washTransparency >= 0.9, "Snowy Hearth keeps its warm room and adds snow bands")
+	for _, b in ipairs(sh.snow.bands) do expectTrue(b[1] > 0.4 and b[1] < 1 and b[2] > 0.5 and b[2] < 1, "a snow band is a soft mist over the lower table") end
+	if not (io and io.open) then return end
+	local f = io.open("src/Client/SetFaceLayers.lua", "r")
+	if f then
+		local src = f:read("*a"); f:close()
+		local r, g, b = src:match("SLATE, SLATE_LIGHT = Color3.fromRGB%((%d+), (%d+), (%d+%))")
+		expectTrue(src:find("peak = function", 1, true) ~= nil and src:find("local function triangle", 1, true) ~= nil, "the peak is two triangles, not diamonds")
+		local sr, sg, sb = src:match("SLATE, SLATE_LIGHT = Color3.fromRGB%((%d+), (%d+), (%d+)%)")
+		expectTrue(sr and tonumber(sb) > tonumber(sr) + 40, "the peak is slate blue, never the red of the Diamonds suit")
+		local fr, fg, fb = src:match("FLAME, EMBER = Color3.fromRGB%((%d+), (%d+), (%d+)%)")
+		expectTrue(fr and tonumber(fr) > 200 and tonumber(fb) < 60, "the flame is warm orange red")
+		expectTrue(not src:find("TweenService", 1, true), "no tween (Calm mode)")
+	end
+end })
+
 return tests

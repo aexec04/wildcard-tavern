@@ -244,6 +244,10 @@ CosmeticSets.Definitions = {
 		icon = "🔥",
 		description = "A Map reward for finishing the Frosty Hills road for the first time.",
 		cardBackId = "back_snowy_hearth",
+		-- the warm hearth room stays as painted; snow drifts over the table in code: a faint cold wash and white mist stacked up from the bottom
+		-- (stepped Frames, no transparency gradient), so the felt and rail read frosted (Client/Gameplay2 SetRoomSnow)
+		roomGrade = { wash = { 200, 225, 255 }, washTransparency = 0.9, felt = { 235, 242, 252 }, wood = { 235, 242, 252 },
+			snow = { color = { 244, 249, 255 }, bands = { { 0.5, 0.93 }, { 0.62, 0.88 }, { 0.74, 0.8 }, { 0.86, 0.68 } } } },
 		backdropImage = SetBackdropArt.snowy_hearth or "rbxassetid://0",
 		backdropStyle = {
 			tint = { 215, 230, 250 },
@@ -314,7 +318,7 @@ CosmeticSets.Definitions = {
 		accent = { 120, 165, 220 },
 		-- its painted room is the plain olive tavern, so the set grades it icy in code (no art): a pale frost wash over the room picture,
 		-- an ice felt and a frosted rail lip on the table front (CosmeticSets.roomGradeOf; Client/Gameplay2 and Client/PlayScenePaint)
-		roomGrade = { wash = { 196, 228, 252 }, washTransparency = 0.42, felt = { 150, 200, 236 }, wood = { 204, 226, 246 } },
+		roomGrade = { wash = { 120, 196, 255 }, washTransparency = 0.4, felt = { 150, 200, 236 }, wood = { 204, 226, 246 }, hideVignette = true },
 		backdropImage = SetBackdropArt.winter_table or "rbxassetid://0",
 		backdropStyle = {
 			tint = { 205, 220, 250 },

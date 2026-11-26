@@ -352,11 +352,23 @@ function M.install(deps)
 
 	-- the label is its own TextLabel above the button's plate: the button's own Text is blanked so the word is drawn once, on top
 	local function buttonLabel(b, text)
-		local cream = Style.rgb("cream")
+		-- the word is cream or dark ink, whichever reads at 4.5:1 on the equipped set's plate (Engine/TavernStyle.labelLook, the same call the test pins)
+		local okL, look = pcall(function() return Style.labelLook(b == deps.playButton and "play" or "discard", Kit.plateSetId()) end)
+		local cream = okL and look and look.text or Style.rgb("cream")
 		local l = require(script.Parent.ButtonLabelTop).own(b, text, math.max(Style.TEXT.button, math.min(24, math.floor(b.AbsoluteSize.Y * 0.4))), Z_BTN + 1, Color3.fromRGB(cream[1], cream[2], cream[3]))
 		l.Font = Enum.Font[Style.FONTS.ui]
-		l.TextStrokeColor3 = Color3.fromRGB(Style.rgb("outline")[1], Style.rgb("outline")[2], Style.rgb("outline")[3])
+		l.TextColor3 = Color3.fromRGB(cream[1], cream[2], cream[3])
+		local o = okL and look and look.dark and { 250, 240, 220 } or Style.rgb("outline")
+		l.TextStrokeColor3 = Color3.fromRGB(o[1], o[2], o[3])
+		l.TextStrokeTransparency = okL and look and look.dark and 0.75 or l.TextStrokeTransparency
 	end
+	pcall(function() -- a set change recolours the words at once (the plates repaint through TavernKit.restyleButtons)
+		require(script.Parent.HudTheme).onSkin(function()
+			for b, text in pairs({ [deps.playButton] = "Play Hand", [deps.discardButton] = "Discard" }) do
+				if b.Parent and b:FindFirstChild("KitLabel") then pcall(buttonLabel, b, text) end
+			end
+		end)
+	end)
 
 	local function restoreOld()
 		for _, b in ipairs({ deps.playButton, deps.discardButton }) do
@@ -1002,28 +1014,7 @@ function M.install(deps)
 			scene:SetAttribute("SetRoomId", own and okS and sk and sk.id or nil)
 			if own then img = setImg; bossRef = nil end
 		end
-		do -- a set whose painted room is not in its colours (Winter Welcome Table: an olive tavern) is graded in code: a frost wash over the picture
-			local okG, grade = pcall(function()
-				local skin = require(script.Parent.HudTheme).skin()
-				return require(Engine:WaitForChild("CosmeticSets")).roomGradeOf(skin and skin.id)
-			end)
-			local wash = scene:FindFirstChild("SetRoomGrade")
-			if okG and grade then
-				if not wash then
-					wash = Instance.new("Frame")
-					wash.Name = "SetRoomGrade"
-					wash.Size = UDim2.fromScale(1, 1)
-					wash.BorderSizePixel = 0
-					wash.Active = false
-					wash.ZIndex = 1
-					wash.Parent = scene
-				end
-				wash.BackgroundColor3 = Color3.fromRGB(grade.wash[1], grade.wash[2], grade.wash[3])
-				wash.BackgroundTransparency = grade.washTransparency
-			elseif wash then
-				wash:Destroy()
-			end
-		end
+		pcall(function() require(script.Parent.RoomGrade).apply(scene, layer) end) -- a set whose painted room is not in its colours: code grade (Client/RoomGrade)
 		if scene.Image ~= img then
 			scene.Image = img
 			if game:GetService("RunService"):IsStudio() then print(string.format("[PlayTableBg] bg=%s %s", key == "table_play" and "table_play_ref" or (bossRef and "table_boss_ref" or key), img)) end

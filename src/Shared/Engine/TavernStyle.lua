@@ -291,4 +291,56 @@ function M.plateSize(w, h)
 	return math.max(math.floor(w), 2 * M.RADIUS.panel + 8), math.max(math.floor(h), 2 * M.RADIUS.panel + 8)
 end
 
+-- ===== Play Hand and Discard label colour (one function: the live button and the test both call it) =====
+-- PLATE_FILL: the average colour of the painted plate behind the word (measured from art-wip/painted_kit/pk_*_btn_*.png, centre of the plate).
+-- PLATE_TINT: a multiplier laid over a plate that was painted too pale to carry a word (the cream Snowy Hearth and Winter Welcome Table
+-- Play Hand plates), so the plate is a real colour: a deep ember red and an ice teal. Colour only, no art, no tween.
+M.PLATE_FILL = {
+	wh_btn_green = { 16, 75, 23 }, wh_btn_dark = { 64, 40, 19 },
+	gala_wh_btn_green = { 4, 81, 33 }, gala_wh_btn_dark = { 72, 3, 5 },
+	frost_wh_btn_green = { 1, 211, 242 }, frost_wh_btn_dark = { 57, 95, 130 },
+	fest_wh_btn_green = { 251, 109, 1 }, fest_wh_btn_dark = { 11, 71, 68 },
+	close_wh_btn_green = { 220, 122, 2 }, close_wh_btn_dark = { 21, 32, 52 },
+	dune_wh_btn_green = { 215, 157, 48 }, dune_wh_btn_dark = { 196, 73, 29 },
+	marsh_wh_btn_green = { 253, 187, 8 }, marsh_wh_btn_dark = { 48, 64, 24 },
+	hearth_wh_btn_green = { 253, 224, 170 }, hearth_wh_btn_dark = { 142, 16, 16 },
+	harbor_wh_btn_green = { 242, 174, 30 }, harbor_wh_btn_dark = { 15, 29, 49 },
+	feast_wh_btn_green = { 235, 162, 13 }, feast_wh_btn_dark = { 137, 3, 4 },
+	harvest_wh_btn_green = { 225, 146, 10 }, harvest_wh_btn_dark = { 196, 82, 1 },
+	wtable_wh_btn_green = { 253, 238, 202 }, wtable_wh_btn_dark = { 46, 91, 126 },
+	meadow_wh_btn_green = { 252, 205, 29 }, meadow_wh_btn_dark = { 36, 64, 27 },
+	river_wh_btn_green = { 2, 204, 190 }, river_wh_btn_dark = { 22, 11, 41 },
+	summit_wh_btn_green = { 252, 109, 1 }, summit_wh_btn_dark = { 60, 58, 58 },
+}
+M.PLATE_TINT = {
+	hearth_wh_btn_green = { 170, 70, 52 }, -- ember red
+	wtable_wh_btn_green = { 20, 126, 140 }, -- ice teal
+	harvest_wh_btn_dark = { 170, 170, 170 }, dune_wh_btn_dark = { 170, 170, 170 }, -- the burnt orange Discard plate darkened until the cream word holds 4.5:1
+}
+M.LABEL_CREAM = { 250, 240, 220 }
+M.LABEL_INK = { 28, 18, 10 }
+
+local function lin(c) c = c / 255; if c <= 0.03928 then return c / 12.92 end return ((c + 0.055) / 1.055) ^ 2.4 end
+local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
+function M.contrastOf(a, b)
+	local x, y = lum(a), lum(b)
+	if x < y then x, y = y, x end
+	return (x + 0.05) / (y + 0.05)
+end
+
+-- The plate colour multiplier of a piece (nil = the picture as painted)
+function M.pieceTint(piece) return M.PLATE_TINT[piece] end
+
+-- slot "play" or "discard" on a set -> { piece, fill = the colour behind the word, tint, text = cream or ink, whichever reads better, contrast }
+function M.labelLook(slot, setId)
+	local piece = M.setPiece(slot == "play" and "wh_btn_green" or "wh_btn_dark", setId)
+	local fill = M.PLATE_FILL[piece] or M.PLATE_FILL[slot == "play" and "wh_btn_green" or "wh_btn_dark"]
+	local tint = M.PLATE_TINT[piece]
+	if tint then fill = { fill[1] * tint[1] // 255, fill[2] * tint[2] // 255, fill[3] * tint[3] // 255 } end
+	local cc, ci = M.contrastOf(M.LABEL_CREAM, fill), M.contrastOf(M.LABEL_INK, fill)
+	local text, ratio = M.LABEL_CREAM, cc
+	if ci > cc then text, ratio = M.LABEL_INK, ci end
+	return { piece = piece, fill = fill, tint = tint, text = text, contrast = ratio, dark = text == M.LABEL_INK }
+end
+
 return M
