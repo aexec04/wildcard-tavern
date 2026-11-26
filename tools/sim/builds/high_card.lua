@@ -26,7 +26,7 @@ local DEAD = { -- pay only for other hands
 	pair_bonds = true, tasting_menu = true, estate_sale = true, sand_merchant = true, penny_pincher = true,
 }
 
-return {
+local PROFILE = {
 	id = "high_card",
 	label = "High Card build",
 	hands = { ["High Card"] = 1.0 },
@@ -49,3 +49,13 @@ return {
 	end,
 	reroll = true,
 }
+
+-- Commitment: a build Patron (bonus 1.4 or more) is worth three times what the neutral probe says, like a player who chases the build.
+local innerBonus = PROFILE.patronBonus
+PROFILE.patronBonus = function(def, owned)
+	local b = innerBonus(def, owned)
+	if b < 0 then return b * 0.25 end -- a Patron for another hand is a small loss, not a ban: the build still plays other hands half the time
+	if b >= 1.4 then return b * 3 end
+	return b
+end
+return PROFILE

@@ -52,7 +52,7 @@ local DEAD = {
 	lone_wolf = -0.9,
 }
 
-return {
+local PROFILE = {
 	id = "three_kind",
 	label = "Three of a Kind build",
 	hands = {
@@ -116,3 +116,13 @@ return {
 
 	reroll = true,
 }
+
+-- Commitment: a build Patron (bonus 0.8 or more) is worth three times what the neutral probe says, like a player who chases the build.
+local innerBonus = PROFILE.patronBonus
+PROFILE.patronBonus = function(def, owned)
+	local b = innerBonus(def, owned)
+	if b < 0 then return b * 0.25 end -- a Patron for another hand is a small loss, not a ban: the build still plays other hands half the time
+	if b >= 0.8 then return b * 3 end
+	return b
+end
+return PROFILE

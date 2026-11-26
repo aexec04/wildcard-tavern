@@ -600,6 +600,7 @@ do
 
 	-- Build hands land rarely, so their Menu Recipe levels them twice (a committed build needs the supply to keep up).
 	local MENU_LEVELS = {
+		["High Card"] = 2,
 		["Three of a Kind"] = 2, ["Straight"] = 2, ["Flush"] = 2, ["Full House"] = 2, ["Four of a Kind"] = 2,
 	}
 	-- A Straight Flush is also a Straight and a Flush, so its Recipe levels those two as well (one level each).
@@ -1018,7 +1019,7 @@ do
 	levelRecipe({ id = "feast_platter", name = "Feast Platter", icon = "🍖", price = 5,
 		description = "Levels up Full House and Four of a Kind by 2.", flavorText = "The big table finally gets its feast." }, { "Full House", "Four of a Kind" }, 2)
 	levelRecipe({ id = "single_serving", name = "Single Serving", icon = "🥣", price = 4,
-		description = "Levels up High Card by 3.", flavorText = "One small bowl, made very well." }, { "High Card" }, 3)
+		description = "Levels up High Card by 5.", flavorText = "One small bowl, made very well." }, { "High Card" }, 5)
 	table.insert(Recipes.SecretRecipes, {
 		id = "fresh_menu", name = "Fresh Menu", icon = "🌱", price = 4,
 		description = "Levels up the hand you have played the fewest times.",

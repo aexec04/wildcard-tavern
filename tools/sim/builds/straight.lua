@@ -43,11 +43,11 @@ local DEAD = {
 	house_special = -0.9, full_house_crowd = -0.8, pair_bonds = -0.8, ferry_captain = -0.8, the_regular = -0.5,
 }
 
-return {
+local PROFILE = {
 	id = "straight",
 	label = "Straight build",
 	hands = { ["Straight"] = 1.0, ["Straight Flush"] = 1.1 },
-	playBias = 0.4, -- a straight is the plan: play it unless something else scores 40% better
+	playBias = 0.15, -- a straight is the plan: play it unless something else scores 40% better
 	recipeHand = "Straight",
 
 	patronBonus = function(def, owned)
@@ -122,3 +122,13 @@ return {
 
 	reroll = true,
 }
+
+-- Commitment: a build Patron (bonus 0.8 or more) is worth three times what the neutral probe says, like a player who chases the build.
+local innerBonus = PROFILE.patronBonus
+PROFILE.patronBonus = function(def, owned)
+	local b = innerBonus(def, owned)
+	if b < 0 then return b * 0.25 end -- a Patron for another hand is a small loss, not a ban: the build still plays other hands half the time
+	if b >= 0.8 then return b * 3 end
+	return b
+end
+return PROFILE

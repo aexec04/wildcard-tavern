@@ -29,7 +29,9 @@ Shop.PACK_OFFER_COUNT = 2
 Shop.VOUCHER_CHANCE = 0.35
 Shop.REROLL_BASE_COST = 5
 Shop.REROLL_COST_STEP = 2
-Shop.PACK_WEIGHTS = { menu = 3, patron = 2 } -- offer weight per pack category (others 1): Menu Recipes level a build hand
+Shop.PACK_WEIGHTS = {}
+Shop.BUILD_PATRONS = {} -- id = bag weight: Patrons that should show up more often (empty: every Patron weighs 1)
+Shop.TAG_WEIGHT_MAX = 0 -- most extra bag entries a Patron gets for sharing tags with seated Patrons -- offer weight per pack category (others 1): Menu Recipes level a build hand
 
 -- A reroll never shows an item the last roll already showed: `avoid` is a set of ids to leave out. It is only applied while
 -- enough other items remain, so a small pool still fills the shelf. No `avoid` leaves every draw exactly as it was.
@@ -76,9 +78,27 @@ local function rollPatronOffers(state, avoid)
 	end
 
 	available = withoutAvoided(available, avoid, Shop.OFFER_COUNT)
+	-- Build supply: a Patron that shares a synergy tag with a Patron you already seat sits in the draw bag more often (once more
+	-- per shared tag Patron, up to Shop.TAG_WEIGHT_MAX extra), so a table that commits to a build keeps being offered its partners.
+	local ownedTags = {}
+	for _, owned in ipairs(state.ownedPatrons) do
+		for _, tag in ipairs(owned.tags or {}) do
+			if tag ~= "flat" then ownedTags[tag] = (ownedTags[tag] or 0) + 1 end
+		end
+	end
 	local offers = {}
 	for _ = 1, math.min(Shop.OFFER_COUNT, #available) do
-		local i = rng(#available)
+		local bag = {}
+		for index, patron in ipairs(available) do
+			local weight = Shop.BUILD_PATRONS[patron.id] or 1
+			for _, tag in ipairs(patron.tags or {}) do
+				if tag ~= "flat" and ownedTags[tag] then weight = weight + ownedTags[tag] end
+			end
+			for _ = 1, math.min(weight, math.max(Shop.BUILD_PATRONS[patron.id] or 1, 1 + Shop.TAG_WEIGHT_MAX)) do
+				bag[#bag + 1] = index
+			end
+		end
+		local i = bag[rng(#bag)]
 		table.insert(offers, table.remove(available, i))
 	end
 	-- Never a dead pick: if nothing offered fits the Tips on hand but some other Patron does, the last offer becomes one
