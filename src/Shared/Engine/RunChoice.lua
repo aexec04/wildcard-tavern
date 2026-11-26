@@ -178,6 +178,22 @@ function RunChoice.rollEvent(state, allowed)
 	return eventChoice(list[rng(#list)])
 end
 
+-- HOW MANY CHOICE SCREENS OPEN A NIGHT. A tester saw "three bonuses after the first Night": the Night boon, the Patron reward and a rolled event
+-- came one after the other. Now the Night that follows the first (Night 2) opens with ONE screen, the Patron reward (a free Patron, the
+-- clearest gift): the server skips the boon draft (RunChoice.early) and afterBoon never rolls an event before RunChoice.STACK_FROM_NIGHT (Night 3), where a player who
+-- knows the screens meets the whole row (boon, reward, event).
+RunChoice.STACK_FROM_NIGHT = 3
+local function early(state)
+	return type(state) == "table" and (tonumber(state.night) or 0) < RunChoice.STACK_FROM_NIGHT
+end
+RunChoice.early = early -- the server skips the boon draft while this is true
+
+-- The screen that follows an answered Patron reward: the rolled event, but not on Night 2.
+function RunChoice.afterReward(state, allowed)
+	if early(state) then return nil end
+	return RunChoice.rollEvent(state, allowed)
+end
+
 -- The Night boon pick that opens a new Night (Nights 2 to 12). The Patron reward or event that used to open the Night follows it.
 function RunChoice.boonDraft(state, allowed)
 	return NightBoons.draft(state, allowed)
@@ -185,7 +201,7 @@ end
 
 -- What comes after a Night boon pick (or after a reward): the Patron reward first, then a rolled event.
 function RunChoice.afterBoon(state, allowed)
-	return RunChoice.rewardDraft(state, allowed) or RunChoice.rollEvent(state, allowed)
+	return RunChoice.rewardDraft(state, allowed) or RunChoice.afterReward(state, allowed)
 end
 
 -- Dev preview: builds the card for one event id whatever the roll or Night (Studio only, the server gates it). nil if unknown.

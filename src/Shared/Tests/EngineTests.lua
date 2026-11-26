@@ -56725,6 +56725,35 @@ table.insert(tests, { name = "Performance pass: coarse glows stay smooth, deferr
 	end
 end })
 
+table.insert(tests, { name = "First Night bonuses: Night 2 opens with ONE choice screen (the Patron reward), the Night boon and the event wait until Night 3, where the full row stays", fn = function()
+	local RunChoice = require(script.Parent.Parent.Engine.RunChoice)
+	local function runAt(night)
+		local state = RunState.new(nil, function() return 1 end) -- rng 1: the event roll always lands, so a missing event is the rule's doing
+		state.night, state.round = night, 1
+		RunState.startRound(state)
+		return state
+	end
+	expectEqual(RunChoice.STACK_FROM_NIGHT, 3, "the whole row from Night 3")
+	local s2 = runAt(2)
+	expectTrue(RunChoice.early(s2), "Night 2 is early")
+	local opening = RunChoice.afterBoon(s2, true)
+	expectTrue(opening ~= nil and opening.kind == "reward", "Night 2 opens with the Patron reward")
+	expectEqual(RunChoice.afterReward(s2, true), nil, "no event after the Night 2 reward")
+	expectTrue(s2.nightBoon == nil, "no boon is picked on Night 2")
+	local s3 = runAt(3)
+	expectFalse(RunChoice.early(s3), "Night 3 is not early")
+	expectTrue(RunChoice.boonDraft(s3, true) ~= nil, "Night 3 still opens with the Night boon")
+	local event = RunChoice.afterReward(s3, true)
+	expectTrue(event ~= nil and event.kind == "event", "Night 3 still rolls its event after the reward")
+	expectEqual(RunChoice.afterReward(s3, false), nil, "fixed boards never get one")
+	if not (io and io.open) then return end
+	local f = io.open("src/Server/init.server.lua", "r")
+	if not f then return end
+	local src = f:read("*a"); f:close()
+	expectTrue(src:find("not RunChoice.early(session.state) and RunChoice.boonDraft", 1, true) ~= nil, "the server skips the boon draft on Night 2")
+	expectTrue(src:find("RunChoice.afterReward(session.state, true)", 1, true) ~= nil, "the server asks afterReward for the event")
+end })
+
 return tests
 
 

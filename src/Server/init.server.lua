@@ -3233,7 +3233,7 @@ Rem.AdvanceRound.OnServerEvent:Connect(function(player)
 	if session.state.round == 1 and session.state.night >= 2 then
 		-- a Patron reward for the Night just cleared comes first (Skip allowed); an event, if rolled, follows it
 		-- a Night boon (Nights 2 to 12) opens the Night, then the reward and event follow it (RunChoice.pick, kind "boon")
-		session.choice = RunChoice.boonDraft(session.state, not fixedRun) or RunChoice.afterBoon(session.state, not fixedRun)
+		session.choice = (not RunChoice.early(session.state) and RunChoice.boonDraft(session.state, not fixedRun)) or RunChoice.afterBoon(session.state, not fixedRun) -- one screen on Night 2 (the Patron reward), the full row from Night 3 (RunChoice.STACK_FROM_NIGHT)
 		if session.choice and session.choice.kind == "boon" and profiles[player] then -- the Collection Boons page lists what was offered
 			local offered = {}
 			for _, option in ipairs(session.choice.options or {}) do offered[#offered + 1] = option.id end
@@ -3569,7 +3569,7 @@ Rem.Choice.OnServerEvent:Connect(function(player, optionId)
 		LaunchLog.earned(player, "events", (session.state.tips or 0) - tipsBefore, session.state.tips or 0)
 	end
 	if ok and wasReward and not (session.isDaily or session.isWeekly or session.isSeeded or session.isTutorial) then
-		nextChoice = RunChoice.rollEvent(session.state, true) -- the between-Nights event the reward put off
+		nextChoice = RunChoice.afterReward(session.state, true) -- the between-Nights event the reward put off (none on Night 2)
 	end
 	if ok and wasBoon then
 		PlayerProfile.recordBoonPicked(profiles[player])
