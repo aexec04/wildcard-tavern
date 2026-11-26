@@ -2091,10 +2091,11 @@ local function rebuildHand(handData, phase)
 			isHiddenWildcard,
 			card -- Garnish / Special / Stamp: the universal pattern is drawn from it (Engine/SpecialPatterns)
 		)
-		if isHiddenWildcard then -- the face down Mystery card explains itself on hover (touch uses the long press, Engine/TouchGestures)
+		if isHiddenWildcard or card.garnish or card.special or card.stamp or card.mark then -- the Mystery card and every finished card explain themselves on hover (touch uses the long press, Engine/TouchGestures)
 			pcall(function()
 				local TG = require(ReplicatedStorage.Shared.Engine.TouchGestures)
-				addTooltip(button, function() return TG.isMystery(card) and TG.MYSTERY_TIP or "" end)
+				local CW = require(ReplicatedStorage.Shared.Engine.CardWords)
+				addTooltip(button, function() return TG.isMystery(card) and TG.MYSTERY_TIP or CW.tooltip(card) end)
 			end)
 		end
 

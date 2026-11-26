@@ -55758,4 +55758,36 @@ table.insert(tests, { name = "Painted rooms stay painted: Badges and Collection 
 	end
 end })
 
+table.insert(tests, { name = "CardWords: every finish has one plain line with its exact numbers, the legend names the corners, House Token text is honest", fn = function()
+	local CW = require(script.Parent.Parent.Engine.CardWords)
+	local Card = require(script.Parent.Parent.Engine.Card)
+	for _, kind in ipairs(CW.KIND_ORDER) do
+		local k = CW.KINDS[kind]
+		local count = 0
+		for _ in pairs(Card[k.table]) do count = count + 1 end
+		assert(#k.order == count, "CardWords lists every " .. kind)
+		for _, id in ipairs(k.order) do
+			local line = CW.line(kind, id)
+			assert(line and line:find(Card[k.table][id].description, 1, true), kind .. " " .. id .. " line carries its engine description")
+			assert(not line:find("--", 1, true) and not line:lower():find("balatro"), kind .. " " .. id .. " line text rules")
+		end
+	end
+	assert(CW.line("mark", "lively"):find("x1.2 Mult", 1, true), "Lively says x1.2 Mult")
+	assert(CW.line("mark", "gilded"):find("+30 Chips", 1, true), "Gilded says +30 Chips")
+	assert(CW.line("mark", "lucky"):find("+4 Mult", 1, true), "Lucky Mark says +4 Mult")
+	local legend = CW.legend()
+	assert(legend:find("top right") and legend:find("bottom left") and legend:find("bottom right"), "legend names the three corners")
+	assert(CW.tooltip({ rank = 12, suit = "Clubs" }) == "", "a plain card has no tooltip")
+	local tip = CW.tooltip({ rank = 12, suit = "Clubs", garnish = "houseToken", stamp = "gold" })
+	assert(tip:find("House Token") and tip:find("Gold Stamp") and tip:find("bottom right"), "tooltip lists each finish and the legend")
+	local tok = Card.Garnishes.houseToken.description
+	assert(tok:find("+50 Chips", 1, true) and not tok:find("no rank or suit", 1, true), "House Token text says what it does")
+	assert(CW.rulebook():find("Lively", 1, true) and CW.rulebook():find("Encore Stamp", 1, true), "the Rulebook page lists marks and stamps")
+	local SP = require(script.Parent.Parent.Engine.SpecialPatterns)
+	for id, p in pairs(SP.Stamp) do assert(p.corner == "br", "stamp " .. id .. " sits in one corner") end
+	for id, p in pairs(SP.Garnish) do assert(p.corner == "tr", "garnish " .. id .. " sits in one corner") end
+	for id, p in pairs(SP.Special) do assert(p.corner == "bl", "special " .. id .. " sits in one corner") end
+	assert(SP.Garnish.houseBlend.art and SP.Garnish.houseBlend.art[2] == "house_blend_order", "House Blend names its painted icon")
+end })
+
 return tests

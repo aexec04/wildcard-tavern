@@ -66,7 +66,7 @@ Card.Garnishes = {
 	},
 	houseToken = {
 		name = "House Token", icon = "🪙",
-		description = "+50 Chips. A wooden token, not a real card, no rank or suit, fits any hand.",
+		description = "Adds +50 Chips when this card scores. It still counts as its own rank and suit.",
 		chips = 50,
 		blank = true,
 	},

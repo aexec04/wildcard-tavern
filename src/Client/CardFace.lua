@@ -277,6 +277,23 @@ local function addSpecialLayers(face, card, zIndex)
 		g.Text = p.glyph
 		g.ZIndex = zIndex + 4
 		g.Parent = seal
+		local artId = p.art and select(2, pcall(function() -- a painted icon when one is recorded (House Blend); the letter stays as the fallback
+			return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ContentArt")).getImageId(p.art[1], p.art[2])
+		end))
+		if type(artId) == "string" then
+			g.Text = ""
+			local pic = Instance.new("ImageLabel")
+			pic.Name = "SealArt"
+			pic.Size = UDim2.fromScale(0.86, 0.86)
+			pic.AnchorPoint = Vector2.new(0.5, 0.5)
+			pic.Position = UDim2.fromScale(0.5, 0.5)
+			pic.BackgroundTransparency = 1
+			pic.Image = artId
+			pic.ScaleType = Enum.ScaleType.Fit
+			pic.Active = false
+			pic.ZIndex = zIndex + 5
+			pic.Parent = seal
+		end
 		local pad = Instance.new("UIPadding")
 		pad.PaddingTop = UDim.new(0.18, 0)
 		pad.PaddingBottom = UDim.new(0.18, 0)

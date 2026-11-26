@@ -316,7 +316,45 @@ return function(deps)
 			end
 		end
 
-		-- ===== Page 3: Keys (lines come from Engine/TableKeyMap so the hint and the key map never drift) =====
+		-- ===== Page 3: Card Words (every Garnish, Special, Stamp and Mark in one line, from Engine/CardWords) =====
+		local wordsPage = makePage("CardWordsPage")
+		do
+			local tile = Instance.new("Frame")
+			tile.Size = UDim2.fromScale(1, 1)
+			tile.BackgroundColor3 = TILE_BG
+			tile.ZIndex = Z
+			tile.Parent = wordsPage
+			polishPanel(tile, 10)
+			local scroll = Instance.new("ScrollingFrame")
+			scroll.Name = "CardWordsScroll"
+			scroll.Size = UDim2.new(1, -24, 1, -24)
+			scroll.Position = UDim2.fromOffset(12, 12)
+			scroll.BackgroundTransparency = 1
+			scroll.BorderSizePixel = 0
+			scroll.ScrollBarThickness = 8
+			scroll.CanvasSize = UDim2.new()
+			scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+			scroll.ZIndex = Z
+			scroll.Parent = tile
+			local words = Instance.new("TextLabel")
+			words.Name = "CardWordsText"
+			words.Size = UDim2.new(1, -16, 0, 0)
+			words.AutomaticSize = Enum.AutomaticSize.Y
+			words.BackgroundTransparency = 1
+			words.Font = Enum.Font.Gotham
+			words.TextSize = 16
+			words.TextColor3 = Color3.fromRGB(235, 225, 210)
+			words.TextTransparency = 0
+			words.TextStrokeTransparency = 1
+			words.TextWrapped = true
+			words.TextXAlignment = Enum.TextXAlignment.Left
+			words.TextYAlignment = Enum.TextYAlignment.Top
+			words.Text = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("CardWords")).rulebook()
+			words.ZIndex = Z
+			words.Parent = scroll
+		end
+
+		-- ===== Page 4: Keys (lines come from Engine/TableKeyMap so the hint and the key map never drift) =====
 		local keysPage = makePage("KeysPage")
 		do
 			local tile = Instance.new("Frame")
@@ -347,6 +385,7 @@ return function(deps)
 		local pages = {
 			{ frame = basicsPage, title = "The Basics" },
 			{ frame = rankingsPage, title = "Hand Rankings" },
+			{ frame = wordsPage, title = "Card Words" },
 			{ frame = keysPage, title = "Keyboard and Gamepad" },
 		}
 		local currentPage = 1

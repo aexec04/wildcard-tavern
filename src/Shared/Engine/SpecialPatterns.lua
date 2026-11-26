@@ -21,7 +21,7 @@ local SpecialPatterns = {}
 SpecialPatterns.Garnish = {
 	sweet = { label = "Sweet", glyph = "S", color = { 240, 150, 190 }, edge = "border", corner = "tr" },
 	zesty = { label = "Zesty", glyph = "Z", color = { 240, 200, 70 }, edge = "border", corner = "tr" },
-	houseBlend = { label = "House Blend", glyph = "H", color = { 170, 120, 80 }, edge = "border", corner = "tr" },
+	houseBlend = { label = "House Blend", glyph = "H", color = { 170, 120, 80 }, edge = "border", corner = "tr", art = { "recipes", "house_blend_order" } },
 	brittle = { label = "Brittle", glyph = "B", color = { 160, 220, 235 }, edge = "border", corner = "tr" },
 	iron = { label = "Iron", glyph = "I", color = { 150, 160, 175 }, edge = "steel", rivets = true, corner = "tr" },
 	houseToken = { label = "House Token", glyph = "T", color = { 205, 170, 95 }, edge = "border", corner = "tr" },
