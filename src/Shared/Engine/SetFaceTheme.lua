@@ -1,11 +1,14 @@
 --[[
 	Shared/Engine/SetFaceTheme.lua
-	Per Card Set card FACE theme, pure and tested. Every set draws the same readable painted ivory face (ConceptTCardFaces:
-	large rank and suit, calm centre) and expresses its theme with code only:
-	  tint     colour multiplied over the painted face (a light tint of the paper, never a pattern)
+	Per Card Set card FACE theme, pure and tested. Every themed set draws a code-built readable face (strong pastel paper,
+	large dark rank and pips, the painted court figure on top, calm centre) and expresses its theme with code only:
+	  paper    the face paper, a strong pastel of the set (code-drawn face, ink and pips are drawn in code too)
+	  rim      the colour the paper fades to over the outer 18 percent of the card (a soft frosted or glowing edge, one Color gradient)
+	  ink      index and pip ink { black, red }, at least 4.5:1 on the paper and on the paper halfway to the rim
 	  edge     colour of the themed border drawn just inside the painted border
 	  accent   colour of the two corner ornaments (top-right and bottom-left, the corners the index leaves free)
-	  shape    ornament shape: diamond, ring, dot, bar, square (suit shapes stay in the picture, colour is never the only cue)
+	  shape    motif drawn from at most 3 plain Frames: snow crystal flame flag moon star leaf wave peak sun lantern buoy goblet wheat
+	  select   the rim colour of a selected hand card
 	  double   a second thin border inside the first
 	  thick    border thickness in pixels
 	Court cards and Aces draw their ornaments larger (the small themed motif).
@@ -13,39 +16,37 @@
 
 	M.of(setId)             -> theme table or nil (nil for the default, an unknown id or nil)
 	M.ids()                 -> list of themed set ids
-	M.tintColor(theme)      -> { r, g, b } tint
-	M.contrast(theme)       -> { red = ratio, black = ratio } of the measured painted ink on the tinted painted paper
+	M.contrast(theme)       -> { red, black, redMid, blackMid } ink ratios on the paper and on the paper halfway to the rim
 	M.passes(theme)         -> true when both ratios reach M.MIN_CONTRAST
-	M.paperOf(setId)        -> { r, g, b } the tinted ivory (flat previews), the plain ivory when unthemed
+	M.paperOf(setId)        -> { r, g, b } the paper as drawn on the ivory card picture (previews), the plain ivory when unthemed
 	M.heroLook(look, setId) -> the CardSetsRoom ivory card look with this theme's paper, edge and accent
-	M.ornamentScale(rank)   -> 1 for number cards, 1.4 for A, K, Q and J
+	M.ornamentScale(rank)   -> 1 for number cards, 1.2 for A, K, Q and J
 ]]
 
 local M = {}
 
 M.MIN_CONTRAST = 4.5
--- measured from art-wip/concept_t_faces (paper median, red pip mean, black index mean)
-M.PAPER = { 232, 200, 145 }
-M.RED = { 162, 30, 11 }
-M.BLACK = { 23, 16, 7 }
+M.ART = { 250, 245, 235 } -- the ivory card picture the paper colour multiplies
 M.IVORY = { 246, 236, 214 }
 
 M.THEMES = {
-	winter_evening = { tint = { 165, 208, 255 }, edge = { 62, 120, 190 }, accent = { 150, 200, 240 }, shape = "ring", double = true, thick = 2 },
-	festival_night = { tint = { 255, 246, 232 }, edge = { 205, 90, 30 }, accent = { 200, 40, 70 }, shape = "diamond", double = false, thick = 3 },
-	closing_time = { tint = { 253, 246, 238 }, edge = { 96, 60, 34 }, accent = { 160, 112, 62 }, shape = "bar", double = false, thick = 3 },
-	golden_gala = { tint = { 255, 246, 214 }, edge = { 170, 120, 14 }, accent = { 224, 176, 40 }, shape = "diamond", double = true, thick = 2 },
-	meadow_picnic = { tint = { 196, 241, 175 }, edge = { 58, 128, 52 }, accent = { 226, 104, 130 }, shape = "dot", double = false, thick = 3 },
-	riverside_evening = { tint = { 168, 234, 234 }, edge = { 24, 112, 124 }, accent = { 120, 84, 170 }, shape = "ring", double = false, thick = 3 },
-	summit_camp = { tint = { 231, 235, 243 }, edge = { 84, 96, 120 }, accent = { 190, 64, 44 }, shape = "square", double = true, thick = 2 },
-	dune_market = { tint = { 255, 246, 238 }, edge = { 184, 92, 36 }, accent = { 110, 54, 28 }, shape = "bar", double = true, thick = 2 },
-	marsh_lanterns = { tint = { 216, 238, 154 }, edge = { 88, 120, 24 }, accent = { 236, 190, 36 }, shape = "dot", double = true, thick = 2 },
-	snowy_hearth = { tint = { 225, 235, 255 }, edge = { 188, 44, 48 }, accent = { 56, 104, 168 }, shape = "ring", double = false, thick = 3 },
-	harbor_lights = { tint = { 210, 226, 248 }, edge = { 26, 64, 136 }, accent = { 236, 172, 48 }, shape = "square", double = false, thick = 3 },
-	tavern_feast = { tint = { 255, 246, 244 }, edge = { 146, 36, 38 }, accent = { 204, 144, 48 }, shape = "diamond", double = false, thick = 3 },
-	harvest_table = { tint = { 255, 246, 222 }, edge = { 146, 90, 18 }, accent = { 118, 148, 36 }, shape = "dot", double = true, thick = 2 },
-	winter_table = { tint = { 246, 242, 254 }, edge = { 96, 76, 166 }, accent = { 150, 184, 238 }, shape = "diamond", double = true, thick = 2 },
+	winter_evening = { paper = { 226, 241, 255 }, rim = { 150, 196, 240 }, ink = { black = { 14, 38, 84 }, red = { 122, 14, 24 } }, edge = { 62, 120, 190 }, accent = { 150, 200, 240 }, shape = "snow", double = true, thick = 2, select = { 120, 180, 240 } },
+	festival_night = { paper = { 255, 214, 168 }, rim = { 240, 140, 72 }, ink = { black = { 70, 24, 10 }, red = { 122, 14, 24 } }, edge = { 205, 90, 30 }, accent = { 200, 40, 70 }, shape = "flag", double = false, thick = 3, select = { 240, 140, 72 } },
+	closing_time = { paper = { 238, 218, 186 }, rim = { 180, 140, 100 }, ink = { black = { 44, 26, 14 }, red = { 122, 14, 24 } }, edge = { 96, 60, 34 }, accent = { 160, 112, 62 }, shape = "moon", double = false, thick = 3, select = { 190, 140, 80 } },
+	golden_gala = { paper = { 255, 232, 150 }, rim = { 226, 176, 60 }, ink = { black = { 58, 36, 6 }, red = { 122, 14, 24 } }, edge = { 170, 120, 14 }, accent = { 224, 176, 40 }, shape = "star", double = true, thick = 2, select = { 236, 184, 40 } },
+	meadow_picnic = { paper = { 212, 240, 184 }, rim = { 120, 190, 96 }, ink = { black = { 20, 56, 24 }, red = { 122, 14, 24 } }, edge = { 58, 128, 52 }, accent = { 226, 104, 130 }, shape = "leaf", double = false, thick = 3, select = { 90, 170, 70 } },
+	riverside_evening = { paper = { 190, 232, 232 }, rim = { 90, 180, 190 }, ink = { black = { 10, 52, 64 }, red = { 122, 14, 24 } }, edge = { 24, 112, 124 }, accent = { 120, 84, 170 }, shape = "wave", double = false, thick = 3, select = { 60, 170, 180 } },
+	summit_camp = { paper = { 214, 220, 232 }, rim = { 138, 152, 178 }, ink = { black = { 24, 32, 52 }, red = { 122, 14, 24 } }, edge = { 84, 96, 120 }, accent = { 190, 64, 44 }, shape = "peak", double = true, thick = 2, select = { 120, 140, 176 } },
+	dune_market = { paper = { 250, 214, 150 }, rim = { 210, 140, 70 }, ink = { black = { 74, 36, 12 }, red = { 122, 14, 24 } }, edge = { 184, 92, 36 }, accent = { 110, 54, 28 }, shape = "sun", double = true, thick = 2, select = { 224, 140, 60 } },
+	marsh_lanterns = { paper = { 214, 236, 150 }, rim = { 150, 176, 60 }, ink = { black = { 36, 52, 10 }, red = { 122, 14, 24 } }, edge = { 88, 120, 24 }, accent = { 236, 190, 36 }, shape = "lantern", double = true, thick = 2, select = { 170, 196, 60 } },
+	snowy_hearth = { paper = { 244, 248, 255 }, rim = { 196, 214, 240 }, ink = { black = { 20, 32, 70 }, red = { 122, 14, 24 } }, edge = { 188, 44, 48 }, accent = { 56, 104, 168 }, shape = "flame", double = false, thick = 3, select = { 196, 60, 60 } },
+	harbor_lights = { paper = { 198, 222, 248 }, rim = { 116, 158, 216 }, ink = { black = { 8, 28, 76 }, red = { 122, 14, 24 } }, edge = { 26, 64, 136 }, accent = { 236, 172, 48 }, shape = "buoy", double = false, thick = 3, select = { 60, 110, 200 } },
+	tavern_feast = { paper = { 250, 200, 184 }, rim = { 206, 110, 96 }, ink = { black = { 66, 16, 16 }, red = { 122, 14, 24 } }, edge = { 146, 36, 38 }, accent = { 204, 144, 48 }, shape = "goblet", double = false, thick = 3, select = { 200, 80, 70 } },
+	harvest_table = { paper = { 248, 216, 120 }, rim = { 214, 158, 50 }, ink = { black = { 60, 36, 6 }, red = { 122, 14, 24 } }, edge = { 146, 90, 18 }, accent = { 118, 148, 36 }, shape = "wheat", double = true, thick = 2, select = { 214, 150, 40 } },
+	winter_table = { paper = { 222, 214, 250 }, rim = { 156, 140, 214 }, ink = { black = { 30, 20, 80 }, red = { 122, 14, 24 } }, edge = { 96, 76, 166 }, accent = { 150, 184, 238 }, shape = "crystal", double = true, thick = 2, select = { 150, 130, 220 } },
 }
+
+M.SHAPES = { "snow", "crystal", "flame", "flag", "moon", "star", "leaf", "wave", "peak", "sun", "lantern", "buoy", "goblet", "wheat" }
 
 M.ORDER = {
 	"winter_evening", "festival_night", "closing_time", "golden_gala", "meadow_picnic", "riverside_evening", "summit_camp",
@@ -65,12 +66,8 @@ function M.ids()
 	return out
 end
 
-function M.tintColor(theme)
-	return theme and theme.tint or { 255, 255, 255 }
-end
-
 function M.ornamentScale(rank)
-	return FIGURE[tostring(rank)] and 1.4 or 1
+	return FIGURE[tostring(rank)] and 1.2 or 1
 end
 
 local function lin(c)
@@ -91,21 +88,27 @@ local function times(c, t)
 	return { math.floor(c[1] * t[1] / 255), math.floor(c[2] * t[2] / 255), math.floor(c[3] * t[3] / 255) }
 end
 
+function M.drawnPaper(theme) return times(theme.paper, M.ART) end
+
 function M.contrast(theme)
-	local t = M.tintColor(theme)
-	local paper = times(M.PAPER, t)
-	return { red = M.ratio(times(M.RED, t), paper), black = M.ratio(times(M.BLACK, t), paper) }
+	local paper, rim = times(theme.paper, M.ART), times(theme.rim, M.ART)
+	local mid = { (paper[1] + rim[1]) // 2, (paper[2] + rim[2]) // 2, (paper[3] + rim[3]) // 2 }
+	return {
+		red = M.ratio(theme.ink.red, paper), black = M.ratio(theme.ink.black, paper),
+		redMid = M.ratio(theme.ink.red, mid), blackMid = M.ratio(theme.ink.black, mid),
+	}
 end
 
 function M.passes(theme)
 	local c = M.contrast(theme)
-	return c.red >= M.MIN_CONTRAST and c.black >= M.MIN_CONTRAST
+	local lo = M.MIN_CONTRAST
+	return c.red >= lo and c.black >= lo and c.redMid >= lo and c.blackMid >= lo
 end
 
 function M.paperOf(setId)
 	local theme = M.of(setId)
 	if not theme then return { M.IVORY[1], M.IVORY[2], M.IVORY[3] } end
-	return times(M.IVORY, theme.tint)
+	return times(theme.paper, M.ART)
 end
 
 -- The hero fan ivory card look with this set's paper, edge and accent (a copy; no theme returns the look unchanged)
@@ -115,6 +118,7 @@ function M.heroLook(look, setId)
 	local out = {}
 	for k, v in pairs(look) do out[k] = v end
 	out.paper = M.paperOf(setId)
+	out.ink = { red = theme.ink.red, black = theme.ink.black }
 	out.edge = theme.edge
 	out.accent = theme.accent
 	out.shape = theme.shape

@@ -17,8 +17,14 @@ M.MIN_RANK_1280 = 18
 M.RANK_BOX = { w = 0.36, h = 0.18 } -- Client/CardFace default index box, as fractions of the card
 M.RANK_FLOOR = 15 -- the UITextSizeConstraint minimum in Client/CardFace
 
+-- A Card Set's selection rim colour (SetFaceTheme.select), set by Client/SetSkin.set; nil keeps the gold. Colour only, no new tween.
+M.setEdgeRgb = nil
+function M.setSetEdge(rgb)
+	M.setEdgeRgb = type(rgb) == "table" and #rgb >= 3 and { rgb[1], rgb[2], rgb[3] } or nil
+end
+
 function M.edge(selected, hovering)
-	local rgb = M.EDGE_RGB
+	local rgb = M.setEdgeRgb or M.EDGE_RGB
 	if selected and hovering then return { thickness = 3, transparency = 0, rgb = rgb } end
 	if selected then return { thickness = 3, transparency = 0, rgb = rgb } end
 	if hovering then return { thickness = 1.5, transparency = 0.5, rgb = rgb } end

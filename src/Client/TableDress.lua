@@ -65,8 +65,38 @@ local function paintDeck(inst, setId)
 	end
 end
 
+-- An empty Patron seat takes the set's paper, edge colour and motif (frost crystal, leaf, star ...) over the one painted seat face:
+-- one translucent wash Frame with its edge, plus the motif's 2 or 3 Frames. Classic (no theme) removes it. Colour only, no tween.
+local function seatTheme(inst, setId)
+	local SFT = require(Engine:WaitForChild("SetFaceTheme"))
+	local th = SFT.of(setId)
+	local wash = inst:FindFirstChild("SetSeatTheme")
+	if not th then
+		if wash then wash:Destroy() end
+		return
+	end
+	if wash and wash:GetAttribute("SetId") == setId then return end
+	if wash then wash:Destroy() end
+	local function c3(t) return Color3.fromRGB(t[1], t[2], t[3]) end
+	local paper = c3(SFT.paperOf(setId))
+	wash = Instance.new("Frame")
+	wash.Name = "SetSeatTheme"
+	wash:SetAttribute("SetId", setId)
+	wash.Size = UDim2.fromScale(1, 1)
+	wash.BackgroundColor3 = paper
+	wash.BackgroundTransparency = 0.38
+	wash.BorderSizePixel = 0
+	wash.Active = false
+	wash.ZIndex = inst.ZIndex + 1
+	local corner = Instance.new("UICorner"); corner.CornerRadius = UDim.new(0, 8); corner.Parent = wash
+	local stroke = Instance.new("UIStroke"); stroke.Color = c3(th.edge); stroke.Thickness = 2; stroke.Parent = wash
+	wash.Parent = inst
+	pcall(function() require(script.Parent.SetFaceLayers).motif(wash, th.shape, 0.5, 0.5, 0.46, c3(th.accent), paper, inst.ZIndex + 2, "SeatMotif") end)
+end
+
 local function paint(inst, setId)
 	local part = Pure.partOf(inst.Name)
+	if part == "seat" and inst:IsA("ImageLabel") then pcall(seatTheme, inst, setId) end
 	if part == "deck" and inst:IsA("ImageLabel") then paintDeck(inst, setId) end
 	if part and inst:IsA("ImageLabel") then inst.ImageColor3 = expected(setId, part) end
 	if (inst.Name == "ScoreCaption" or inst.Name == "ScoreProgress") and inst:IsA("TextLabel") then -- Score plate words wear the set accent (7:1 on its plate), classic keeps cream

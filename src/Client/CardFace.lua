@@ -97,7 +97,7 @@ local function addSetLayers(face, zIndex, rankText)
 	pcall(require(script.Parent.SetSkin).cardLayers, face, zIndex, rankText) -- set art: paper tile, court ornament, frame
 	if not setFace or setFace.neutral then return end
 	local SS = require(script.Parent.SetSkin)
-	if SS.faceTint() and SS.ivoryAlone() then return end -- a themed set draws SetFaceLayers instead of the wash, pips and frost edge
+	if SS.faceTheme() and SS.ivoryAlone() then return end -- a themed set draws SetFaceLayers instead of the wash, pips and frost edge
 	local wash = Instance.new("Frame")
 	wash.Name = "SetPaper"
 	wash.Size = UDim2.fromScale(1, 1)
@@ -398,7 +398,17 @@ function CardFace.build(button, rankText, suitText, isRed, zIndex, hiddenWildcar
 	local okIv, ivory = pcall(function() return require(script.Parent.SetSkin).ivoryAlone() end)
 	local IV = okIv and ivory and require(game:GetService("ReplicatedStorage").Shared.Engine.CardFaceArt).IVORY_LAYOUT or nil
 	-- a fully painted face (rank, suit and pips are in the picture) stands in for the code-drawn one when its id is recorded
-	if IV and not colorblind then
+	local theme = IV and require(script.Parent.SetSkin).faceTheme() or nil -- a themed set builds its own paper and ink below
+	if theme then
+		info = nil
+		pipOutline = nil
+		if not colorblind then
+			local t = isRed and theme.ink.red or theme.ink.black
+			ink = Color3.fromRGB(t[1], t[2], t[3])
+			indexInk = ink
+		end
+	end
+	if IV and not colorblind and not theme then
 		local okP, paintedId = pcall(function()
 			local Engine = game:GetService("ReplicatedStorage").Shared.Engine
 			return require(Engine.CardFacePainted).resolve(require(Engine.ConceptTCardFaces), rankText, suitText)
@@ -409,8 +419,6 @@ function CardFace.build(button, rankText, suitText, isRed, zIndex, hiddenWildcar
 			painted.BackgroundTransparency = 1
 			painted.Image = paintedId
 			painted.ScaleType = Enum.ScaleType.Stretch
-			local tint = require(script.Parent.SetSkin).faceTint() -- the Card Set's paper tint, nil on the default set
-			if tint then painted.ImageColor3 = tint end
 			painted.Size = UDim2.fromScale(1, 1)
 			painted.ZIndex = zIndex + 1
 			painted.Active = false
@@ -425,17 +433,26 @@ function CardFace.build(button, rankText, suitText, isRed, zIndex, hiddenWildcar
 		local FaceArt = require(game:GetService("ReplicatedStorage").Shared.Engine.CardFaceArt)
 		local paper = button:FindFirstChild("CardArt")
 		if not (paper and paper:IsA("ImageLabel") and paper.Visible) then paper = button end
-		if not paper:FindFirstChild("ParchmentShade") then
-			local g = Instance.new("UIGradient")
+		local g = paper:FindFirstChild("ParchmentShade")
+		if not g then
+			g = Instance.new("UIGradient")
 			g.Name = "ParchmentShade"
 			g.Rotation = 90
-			local pts = {}
+			g.Parent = paper
+		end
+		local pts = {}
+		if theme then
+			-- the set's strong pastel paper fading to its rim colour (frost, glow) over the outer 18 percent: one Color-only gradient
+			local fade = FaceArt.PARCHMENT.fade
+			local P, R = theme.paper, theme.rim
+			local function col(t) return Color3.fromRGB(t[1], t[2], t[3]) end
+			pts = { ColorSequenceKeypoint.new(0, col(R)), ColorSequenceKeypoint.new(fade, col(P)), ColorSequenceKeypoint.new(1 - fade, col(P)), ColorSequenceKeypoint.new(1, col(R)) }
+		else
 			for _, k in ipairs(FaceArt.shadeStops()) do
 				pts[#pts + 1] = ColorSequenceKeypoint.new(k[1], Color3.fromRGB(k[2][1] * 255 // 240, k[2][2] * 255 // 240, k[2][3] * 255 // 240))
 			end
-			g.Color = ColorSequence.new(pts)
-			g.Parent = paper
 		end
+		g.Color = ColorSequence.new(pts)
 	end
 	local rank, suit, bottom
 	if L then

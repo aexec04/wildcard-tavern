@@ -322,6 +322,9 @@ end
 function SetSkin.set(skin)
 	if skin == current then return end
 	current = skin or { images = {}, colors = nil, neutral = true }
+	pcall(function() -- a selected hand card wears the set's rim colour (frost blue, glow) instead of the gold
+		require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("CardLook")).setSetEdge(SetSkin.selectColor(current))
+	end)
 	-- Play/Discard, Sort toggle, round icons, draw pile, left panel: applied once the set's kit images are loaded (old look until then)
 	local mine = current
 	pcall(function()
@@ -413,12 +416,19 @@ function SetSkin.indexInfo(isRed, skin)
 	return { ink = rgb(style.ink), stroke = rgb(style.plate), dark = style.dark == true, layout = SkinSlice.indexLayout(win) }
 end
 
--- Colour multiplied over the painted face for the equipped (or given) themed set, nil for the default set.
-function SetSkin.faceTint(skin)
+-- The SetFaceTheme of the equipped (or given) set, nil for the default set. A themed set draws a code-built face (strong paper,
+-- themed ink) instead of the painted one, so it can be any colour at 4.5:1.
+function SetSkin.faceTheme(skin)
 	skin = skin or current
 	if skin.neutral or not skin.id then return nil end
-	local ok, c = pcall(function() return require(script.Parent.SetFaceLayers).tint(skin.id) end)
-	return ok and c or nil
+	local ok, t = pcall(function() return require(script.Parent.SetFaceLayers).theme(skin.id) end)
+	return ok and t or nil
+end
+
+-- Rim colour of a selected hand card: the set's frost or glow colour, nil on the default set (the gold stays).
+function SetSkin.selectColor(skin)
+	local t = SetSkin.faceTheme(skin)
+	return t and t.select or nil
 end
 
 -- True when the equipped skin shows the painted ivory face alone (CardFace then uses CardFaceArt.IVORY_LAYOUT).
