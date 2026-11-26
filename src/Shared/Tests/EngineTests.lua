@@ -55728,4 +55728,34 @@ table.insert(tests, { name = "No Engine module defines a top level function fiel
 	assert(#bad == 0, "indented module function definition: " .. table.concat(bad, ", "))
 end })
 
+table.insert(tests, { name = "Painted rooms stay painted: Badges and Collection at every window down to 700x300, the square scene rooms down to 1280x720, all hotspots 44 px or more and inside the room", fn = function()
+	local E = script.Parent.Parent.Engine
+	for _, mod in ipairs({ "BadgeRoomLayout", "CollectionRoomLayout" }) do
+		local L = require(E[mod])
+		for _, sz in ipairs({ { 1920, 1080 }, { 1480, 560 }, { 1280, 480 }, { 1024, 600 }, { 800, 360 }, { 700, 300 } }) do
+			local r = L.paintedRects(sz[1], sz[2])
+			assert(r.ok, mod .. " falls back to the drawn room at " .. sz[1] .. "x" .. sz[2])
+			for id, sp in pairs(r.spots) do
+				assert(sp.hit.w >= 44 and sp.hit.h >= 44, mod .. " " .. id .. " hotspot under 44 px at " .. sz[1] .. "x" .. sz[2])
+				assert(sp.hit.x >= 0 and sp.hit.y >= 0 and sp.hit.x + sp.hit.w <= sz[1] and sp.hit.y + sp.hit.h <= sz[2], mod .. " " .. id .. " outside the room")
+			end
+		end
+	end
+	-- the square scene rooms are limited by height (the picture is never stretched); below their floor the plain panel is kept so text stays 14 px or more
+	local floors = { StatsSceneLayout = 690, CardSetsSceneLayout = 620, LegendSceneLayout = 710, FlairSceneLayout = 540, NewsSceneLayout = 660 }
+	for mod, floor in pairs(floors) do
+		local L = require(E[mod])
+		local function ok(w, h)
+			if mod == "FlairSceneLayout" then return L.place(w, h).ok end
+			if mod == "NewsSceneLayout" then local p = L.panel(w, h); return L.place(p.w) ~= nil end
+			if mod == "StatsSceneLayout" then local p = L.panel(w, h); return L.place(p.w, p.h).ok end
+			local pw, ph = L.panel(w, h); return L.place(pw, ph).ok
+		end
+		for _, sz in ipairs({ { 1920, 1080 }, { 1366, 768 }, { 1280, 720 }, { 1024, 768 } }) do
+			assert(ok(sz[1], sz[2]), mod .. " falls back to the plain panel at " .. sz[1] .. "x" .. sz[2])
+		end
+		assert(ok(1920, floor + 20), mod .. " painted just above its floor " .. floor)
+	end
+end })
+
 return tests
