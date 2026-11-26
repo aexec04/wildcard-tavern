@@ -1767,7 +1767,9 @@ MarketplaceService.ProcessReceipt = function(receiptInfo)
 	if Store.getByProductId(receiptInfo.ProductId) then
 		local buyer = Players:GetPlayerByUserId(receiptInfo.PlayerId)
 		local buyerProfile = buyer and profiles[buyer]
-		if not buyerProfile then
+		if not buyerProfile or saveBlocked[buyer] then
+			-- no profile, or one that cannot save (load failed or held by another server): grant nothing now, Roblox retries
+			-- the receipt when the real profile is back, so a paid item is never written to a copy that will be thrown away
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
 		local okGrant, status = pcall(Store.processReceipt, buyerProfile, receiptInfo.ProductId, receiptInfo.PurchaseId)
@@ -3524,6 +3526,12 @@ Rem.StorePurchase.OnServerEvent:Connect(function(player, itemId)
 	local profile = profiles[player]
 	local item = type(itemId) == "string" and Store.getById(itemId) or nil
 	if not profile or not item or item.listOnly then
+		return
+	end
+	if item.kind == "product" and saveBlocked[player] and not RunService:IsStudio() then
+		-- never take Robux for a product while this player's progress cannot be saved (the receipt would wait for a save that is blocked)
+		pushRewardNotice(player, { text = "Purchases are paused until your progress can be saved. Rejoin in a minute." })
+		pushState(player)
 		return
 	end
 	Analytics.single(player, "store_prompt", 1, { item = item.id }) -- tuning data: a purchase prompt was requested

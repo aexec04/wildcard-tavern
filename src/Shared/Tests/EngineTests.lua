@@ -57391,6 +57391,35 @@ table.insert(tests, { name = "Set plates: Play Hand and Discard words read 4.5:1
 	end
 end })
 
+-- LAUNCH AUDIT (Nov 26): the engine side of every remote that takes a free form argument must shrug off hostile values, never throw.
+table.insert(tests, { name = "Launch audit: road, key, compass, side stop and Season claims refuse hostile arguments without throwing", fn = function()
+	local W = require(script.Parent.Parent.Engine.WorldMap)
+	local K = require(script.Parent.Parent.Engine.Keys)
+	local BR = require(script.Parent.Parent.Engine.BiomeRewards)
+	local SS = require(script.Parent.Parent.Engine.SideStops)
+	local ST = require(script.Parent.Parent.Engine.SeasonTrack)
+	local nan = 0 / 0
+	local hostile = { "x", "", -1, 0, 1e308, nan, math.huge, -math.huge, 1.5, true, {}, { 1, 2, 3 }, { {} }, string.rep("a", 5000), "__index" }
+	local open = function() return true end
+	local function try(label, fn)
+		for _, a in ipairs(hostile) do
+			local ok, err = pcall(fn, a)
+			expectTrue(ok, label .. " threw on " .. tostring(a) .. ": " .. tostring(err))
+		end
+		local ok, err = pcall(fn, nil)
+		expectTrue(ok, label .. " threw on nil: " .. tostring(err))
+	end
+	for _, phase in ipairs({ "roundSelect", "playing", "shop" }) do
+		try("chooseRoad " .. phase, function(a) return W.chooseRoad(RunState.new(nil, function(n) return n end), a, phase, open) end)
+		try("Keys.unlock " .. phase, function(a) return K.unlock(PlayerProfile.new(), RunState.new(nil, function(n) return n end), a, phase) end)
+		try("useCompass " .. phase, function(a) return BR.useCompass(PlayerProfile.new(), RunState.new(nil, function(n) return n end), phase, a, open) end)
+		try("SideStops.buy " .. phase, function(a) return SS.buy(RunState.new(nil, function(n) return n end), "x", phase, a, a) end)
+		try("SideStops.rest " .. phase, function(a) return SS.rest(RunState.new(nil, function(n) return n end), "x", phase, a) end)
+	end
+	try("SeasonTrack.claim", function(a) return ST.claim(PlayerProfile.new(), a, 20000) end)
+	try("SeasonTrack.claimPremium", function(a) return ST.claimPremium(PlayerProfile.new(), a, 20000) end)
+end })
+
 return tests
 
 
