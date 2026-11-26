@@ -56557,5 +56557,41 @@ table.insert(tests, { name = "Table snow: soft, capped, ambient only, hidden und
 	expectTrue(bs:find("Instance.new", 1, true) ~= nil and bs:match("local function stepLayer.-\nend") ~= nil and not bs:match("local function stepLayer.-\nend"):find("Instance.new", 1, true), "no instance creation per frame")
 end })
 
+table.insert(tests, { name = "Counter hand-over: Marlo says Here you go, the bought card slides 0.35 s to the Patron seats or down to the player, Calm mode and Fast speed are instant", fn = function()
+	local H = require(script.Parent.Parent.Engine.ShopHandover)
+	local Lines = require(script.Parent.Parent.Engine.ShopkeeperLines)
+	expectEqual(H.DURATION, 0.35, "the slide takes 0.35 s")
+	expectEqual(H.EVENT, "handOver", "the line event")
+	expectTrue(Lines.ByEvent.handOver and #Lines.ByEvent.handOver >= 4, "four or more hand-over lines")
+	expectEqual(Lines.pick("handOver", 1) ~= nil, true, "a line is picked")
+	local found = false
+	for _, l in ipairs(Lines.ByEvent.handOver) do if l == "Here you go!" then found = true end end
+	expectTrue(found, "Here you go! is one of the lines")
+	local from = { x = 400, y = 300, w = 150, h = 200 }
+	local frame = { w = 1200, h = 700 }
+	expectEqual(H.plan("patron", true, false, from, frame), nil, "Calm mode: no motion")
+	expectEqual(H.plan("pack", false, true, from, frame), nil, "Fast speed: no motion")
+	local p = H.plan("patron", false, false, from, frame)
+	expectEqual(p.duration, 0.35, "plan duration")
+	expectTrue(p.to.x + p.to.w <= 0, "a Patron slides left off the Counter toward the Patron seats")
+	expectTrue(p.to.w < from.w, "the card shrinks on its way")
+	local k = H.plan("pack", false, false, from, frame)
+	expectTrue(k.to.y >= frame.h - k.to.h, "a pack slides down toward the player")
+	expectEqual(H.plan("pack", false, false, nil, frame), nil, "no slot, no plan")
+	local slots = { { x = 0, y = 0, w = 100, h = 100 }, { x = 120, y = 0, w = 100, h = 100 } }
+	expectEqual(H.pick(slots, 150, 50), slots[2], "the slot under the pointer")
+	expectEqual(H.pick(slots, 110, 50), nil, "between slots")
+	if not (io and io.open) then return end
+	local function read(path) local f = io.open(path, "r"); if not f then return nil end local s = f:read("*a"); f:close(); return s end
+	local scene, shop = read("src/Client/ShopScene.lua"), read("src/Client/Shop.lua")
+	if scene then
+		expectTrue(scene:find("function self.handOver", 1, true) ~= nil and scene:find("HandoverRules.plan(kind, false, false", 1, true) ~= nil, "ShopScene plans the hand-over from the rules")
+		expectTrue(scene:find("if calm() or ClientSettingsFast() then return end", 1, true) ~= nil, "Calm mode and Fast speed make no copy")
+	end
+	if shop then
+		expectTrue(shop:find('shopScene.handOver("patron"', 1, true) ~= nil and shop:find('shopScene.handOver("pack"', 1, true) ~= nil, "buying a Patron and a pack hands it over")
+	end
+end })
+
 return tests
 

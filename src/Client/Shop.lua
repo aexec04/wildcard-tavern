@@ -1569,7 +1569,7 @@ return function(deps)
 				return false
 			end
 			require(script.Parent.Cue).play("buy")
-			if shopScene then shopScene.onBuy("buy") end
+			if shopScene then shopScene.onBuy("buy"); shopScene.handOver("patron", { patronRow }) end
 			BuyHousePassRemote:FireServer(offer.id)
 			return true
 		end
@@ -1589,7 +1589,7 @@ return function(deps)
 				return false
 			end
 			require(script.Parent.Cue).play("buy")
-			if shopScene then shopScene.onBuy("buyPatron") end
+			if shopScene then shopScene.onBuy("buyPatron"); shopScene.handOver("patron", { patronRow }) end
 			BuyPatronRemote:FireServer(offer.id)
 			tutorialReport("buy_patron")
 			return true
@@ -1604,7 +1604,7 @@ return function(deps)
 				return false
 			end
 			require(script.Parent.Cue).play("buy")
-			if shopScene then shopScene.onBuy("buyPack") end
+			if shopScene then shopScene.onBuy("buyPack"); shopScene.handOver("pack", { packRow }) end
 			BuyPackRemote:FireServer(pack.id)
 			tutorialReport("buy_pack")
 			return true

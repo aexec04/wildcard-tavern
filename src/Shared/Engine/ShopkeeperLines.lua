@@ -24,6 +24,7 @@ ShopkeeperLines.ByEvent = {
 	lowTips = { "Light pockets? Browse anyway!", "Looking is free!", "Every tip counts!", "Small purse, big dreams!" },
 	richTips = { "My, what a heavy purse!", "Big spender today!", "Treat yourself!", "So many tips to spend!" },
 	rareOffer = { "Ooh, a rare one today!", "That shine is special!", "Do not miss this one!", "Rare finds, right here!" },
+	handOver = { "Here you go!", "Here you are, friend!", "Fresh off the shelf!", "All yours, enjoy!" },
 	soldOut = { "All gone, friend!", "You cleaned me out!", "Try a reroll!", "The shelf is bare!" },
 }
 

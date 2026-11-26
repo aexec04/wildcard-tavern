@@ -39,6 +39,7 @@ function ShopScene.new(deps)
 	local ClientSettings = require(script.Parent.ClientSettings)
 	local Cue = require(script.Parent.Cue)
 	local Lines = require(Engine:WaitForChild("ShopkeeperLines"))
+	local HandoverRules = require(Engine:WaitForChild("ShopHandover"))
 	local self = {}
 	local rng = Random.new()
 	local lineCount = 0
@@ -389,6 +390,53 @@ function ShopScene.new(deps)
 				tween(peddler, { Position = UDim2.new(1, -16, 1, -62) }, 0.15, Enum.EasingStyle.Back)
 			end)
 		end
+	end
+
+	-- Marlo hands over what you bought: the bought card (a copy of its shelf slot, found under the pointer) slides 0.35 s toward its owner
+	-- (Engine/ShopHandover) while he reaches out and says "Here you go". Calm mode and Fast speed: no copy, no motion, only the line.
+	-- rows = { patronRow, packRow } (the two card rows); kind = "patron" or "pack".
+	function self.handOver(kind, rows)
+		self.say(HandoverRules.EVENT)
+		if calm() or ClientSettingsFast() then return end
+		pcall(function()
+			local origin = shopFrame.AbsolutePosition
+			local mouse = UserInputService:GetMouseLocation()
+			local slots, byRect = {}, {}
+			for _, row in ipairs(rows or {}) do
+				if row and row.Parent then
+					for _, slot in ipairs(row:GetChildren()) do
+						if slot:IsA("Frame") and slot.Name ~= "SoldSpot" and slot.AbsoluteSize.X > 0 then
+							local rc = { x = slot.AbsolutePosition.X - origin.X, y = slot.AbsolutePosition.Y - origin.Y, w = slot.AbsoluteSize.X, h = slot.AbsoluteSize.Y }
+							slots[#slots + 1] = rc
+							byRect[rc] = slot
+						end
+					end
+				end
+			end
+			local from = HandoverRules.pick(slots, mouse.X - origin.X, mouse.Y - origin.Y)
+			local slot = from and byRect[from]
+			local plan = slot and HandoverRules.plan(kind, false, false, from, { w = shopFrame.AbsoluteSize.X, h = shopFrame.AbsoluteSize.Y })
+			if not plan then return end
+			local holder = Instance.new("Frame")
+			holder.Name = "HandOverCard"
+			holder.BackgroundTransparency = 1
+			holder.Size = UDim2.fromScale(1, 1)
+			holder.Active = false
+			holder.ZIndex = 12
+			holder.Parent = shopFrame
+			local copy = slot:Clone()
+			copy.AnchorPoint = Vector2.new(0.5, 0.5) -- the copy shrinks about its middle: a UIScale scales every part of the card
+			copy.Position = UDim2.fromOffset(plan.from.x + plan.from.w / 2, plan.from.y + plan.from.h / 2)
+			copy.Size = UDim2.fromOffset(plan.from.w, plan.from.h)
+			copy.Active = false
+			copy.Parent = holder
+			local shrink = Instance.new("UIScale")
+			shrink.Parent = copy
+			tween(copy, { Position = UDim2.fromOffset(plan.to.x + plan.to.w / 2, plan.to.y + plan.to.h / 2) }, plan.duration, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			tween(shrink, { Scale = plan.to.w / plan.from.w }, plan.duration, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			task.delay(plan.duration + 0.02, function() holder:Destroy() end)
+		end)
+		marloMove({ -2, 0 }, 0.12) -- Marlo's hand goes out and back
 	end
 
 	-- A small gold Patron token flies from the click toward the sidebar Patron slots on the left (look only; skipped on
