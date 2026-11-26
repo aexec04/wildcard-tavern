@@ -205,9 +205,16 @@ function CardSetsRoom.new(ctx)
 			ctx.roundCorner(pic, 6)
 		end
 		local function rel(r) return { x = r.x - scene.x, y = r.y - scene.y, w = r.w, h = r.h } end
-		local rail = solid(holder, rgb(wood), rel(sp.rail), z + 2, 8)
+		-- CosmeticSets.tableTintOf derives light colours (an accent lifted toward white), made to tint a painted table, not to fill a box:
+		-- as solid fills they drew a cream rounded rectangle over the room art. The room picture already holds the painted table, so the
+		-- rail is a thin wood outline and the felt a dark soft shade the cards read on; with no picture the felt falls back to a dark swatch.
+		local function dark(c, k) return Color3.fromRGB(math.floor(c[1] * k), math.floor(c[2] * k), math.floor(c[3] * k)) end
+		local rail = solid(holder, dark(wood, 0.55), rel(sp.rail), z + 2, 8)
 		rail.Name = "SetSwatch"
-		local inner = solid(holder, rgb(felt), rel(sp.felt), z + 3, 5)
+		rail.BackgroundTransparency = 1
+		stroke(rail, dark(wood, 0.55), 2)
+		local inner = solid(holder, dark(felt, 0.4), rel(sp.felt), z + 3, 5)
+		inner.BackgroundTransparency = id and 0.45 or 0
 		for k, tr in ipairs({ 0.78, 0.9 }) do -- vignette: dark soft bands just inside the felt edge
 			local v = solid(holder, Color3.fromRGB(0, 0, 0), { x = sp.felt.x - scene.x + 5 * k, y = sp.felt.y - scene.y + 5 * k, w = sp.felt.w - 10 * k, h = sp.felt.h - 10 * k }, z + 3, 5)
 			v.BackgroundTransparency = 1
@@ -537,7 +544,8 @@ function CardSetsRoom.new(ctx)
 		end
 		local parts = {}
 		for k, v in pairs(g.parts) do
-			if k == "fan" then parts.fan = {}; for i, r in ipairs(v) do parts.fan[i] = down(r, "fan" .. i) end else parts[k] = down(v, k) end
+			if k == "fan" then parts.fan = {}; for i, r in ipairs(v) do parts.fan[i] = down(r, "fan" .. i) end
+			elseif k ~= "fanInfo" then parts[k] = down(v, k) end -- fanInfo holds the fan's measurements, a table and not a rect: nothing to draw or shift
 		end
 		local cells = {}
 		for i, c in ipairs(g.cells) do cells[i] = { tile = down(c.tile), pic = down(c.pic), name = down(c.name), state = down(c.state), board = down(c.board) } end
