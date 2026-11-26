@@ -581,15 +581,7 @@ local function serializeState(session, player)
 	-- the current Night leading up to it. Same sanitized id/name/
 	-- description shape as bossModifier above, for the same reason: only
 	-- ship what the client actually needs to display.
-	local nightBossModifier = nil
-	if state.nightBossModifier then
-		nightBossModifier = {
-			id = state.nightBossModifier.id,
-			name = state.nightBossModifier.name,
-			description = state.nightBossModifier.description,
-		}
-	end
-
+	local nightBossModifier = require(Engine.BossRoom).publicRule(state, state.nightBossModifier)
 	-- ROUND SELECT FEATURE: the Tag you'd get for skipping the round
 	-- you're currently on, if any (nil on the Boss round -- see
 	-- RunState.startRound/Tags.lua). Same sanitized id/name/icon/
@@ -707,6 +699,7 @@ local function serializeState(session, player)
 		isBossRound = RunState.isBossRound(state),
 		-- JOURNEY FEATURE / ROUND SELECT FEATURE
 		nightBossModifier = nightBossModifier,
+		bannedBossNight = state.bannedBossNight, -- Engine/BossRoom.bannedNow reads it on the client
 		-- ROUND SELECT: the target every round of this Night will really have (RunState.targetForRound), so a panel
 		-- never shows a different number from the table.
 		roundTargets = (function()
@@ -942,9 +935,7 @@ local function serializeState(session, player)
 		challenges = profiles[player] and Challenges.view(profiles[player]) or nil,
 		-- BOSS SCOUT (Engine/BossCounters.lua): the Night's boss from its first round on, and the Rule Ban tokens
 		scout = (state.bossRoundsEnabled and not state.rush and state.nightBossModifier) and (function()
-			local card = require(Engine.BossCounters).scout(state.nightBossModifier)
-			card.banned = state.bannedBossNight == state.night
-			return card
+			return require(Engine.BossRoom).publicScout(state, require(Engine.BossCounters).scout(state.nightBossModifier))
 		end)() or nil,
 		ruleBans = state.ruleBansEnabled and (state.ruleBans or 0) or nil,
 		config = { roundsPerNight = state.config.roundsPerNight }, -- the Boss Scout banner needs to know which round is the boss round

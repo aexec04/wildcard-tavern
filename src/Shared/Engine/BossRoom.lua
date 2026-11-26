@@ -6,6 +6,8 @@
 	BossRoom.tint(calm)           -> { color, transparency, fadeIn, fadeOut, edge }   crimson wash over the table, edge vignette strength
 	BossRoom.bannedNow(state)     -> true when this Night's Boss was banned with a Rule Ban
 	BossRoom.ruleLine(state, boss)-> the rule text the Blind shows: the rule, or a plain "banned" line once it is gone
+	BossRoom.publicRule(state, mod) -> id/name/description for the client, blank and banned = true once banned
+	BossRoom.publicScout(state, card) -> the Scout card with name and line removed once banned
 	BossRoom.banFade(calm)        -> seconds the rule text fades in with, 0 in Calm mode (no tween at all)
 	BossRoom.keyNote(state)       -> the line Round Select shows when winning this Night earns a Key, or nil
 	BossRoom.outMarksOn(state)    -> true only while a round is being played under a Boss rule
@@ -38,6 +40,27 @@ end
 function M.ruleLine(state, boss)
 	if M.bannedNow(state) then return M.BANNED_LINE end
 	return type(boss) == "table" and tostring(boss.description or "") or ""
+end
+
+-- What the client may see of the Night's boss rule. A banned rule is gone from the data itself: no name, no text, only the
+-- id (for the portrait) and banned = true, so no screen (card, banner, Counter, Journey) can show it by accident.
+function M.publicRule(state, mod)
+	if type(mod) ~= "table" then return nil end
+	if M.bannedNow(state) then
+		return { id = mod.id, name = "", description = "", banned = true }
+	end
+	return { id = mod.id, name = mod.name, description = mod.description }
+end
+
+-- The Boss Scout card the client gets: the same, with the rule name and line removed once banned.
+function M.publicScout(state, card)
+	if type(card) ~= "table" then return nil end
+	local banned = M.bannedNow(state)
+	if banned then
+		return { id = card.id, name = "", rules = {}, line = "", icon = card.icon, banned = true }
+	end
+	card.banned = false
+	return card
 end
 
 function M.banFade(calm)

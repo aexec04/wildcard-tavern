@@ -799,6 +799,9 @@ return function(deps)
 
 		if entry.night == currentNight and latestState and latestState.nightBossModifier then
 			local modifier = latestState.nightBossModifier
+			if modifier.banned then
+				return string.format("👑 Boss Round, Night %d\nRule banned.\nTarget Score: %d", entry.night, target)
+			end
 			local category = BossRounds.getCategoryById(BossRounds.categoryOf(BossRounds.getById(modifier.id)) or "")
 			return string.format("👑 %s%s\n%s\nTarget Score: %d", modifier.name, category and (" (" .. category.name .. ")") or "", modifier.description, target)
 		end
@@ -851,10 +854,14 @@ return function(deps)
 		elseif latestState and latestState.nightBossModifier then
 			local modifier = latestState.nightBossModifier
 			local category = BossRounds.getCategoryById(BossRounds.categoryOf(BossRounds.getById(modifier.id)) or "")
+			if modifier.banned then
+				journeyBossInfoLabel.Text = string.format("👑 This Night's Boss (Round %d): rule banned", ROUNDS_PER_NIGHT)
+			else
 			journeyBossInfoLabel.Text = string.format(
 				"👑 This Night's Boss (Round %d): %s%s\n%s",
 				ROUNDS_PER_NIGHT, modifier.name, category and (", " .. category.name) or "", modifier.description
 			)
+			end
 		else
 			journeyBossInfoLabel.Text = "This Night's Boss hasn't been revealed yet."
 		end

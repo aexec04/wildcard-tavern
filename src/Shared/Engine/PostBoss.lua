@@ -26,6 +26,9 @@ function PostBoss.shopBanner(state, scout)
 		end
 		return string.format("Night %d begins next.", nextNight)
 	end
+	if scout and scout.banned then
+		return "  Next boss: rule banned."
+	end
 	if scout then
 		return "  Next boss: " .. tostring(scout.name) .. ". " .. tostring(scout.line or "")
 	end

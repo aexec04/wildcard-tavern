@@ -56496,5 +56496,47 @@ table.insert(tests, { name = "Counter shop at a small window (800x360, 700x300, 
 	end
 end })
 
+table.insert(tests, { name = "Rule Ban: a banned rule is not applied and never reaches the client, card, banner, Counter or Journey", fn = function()
+	local BR = require(script.Parent.Parent.Engine.BossRoom)
+	local PostBoss = require(script.Parent.Parent.Engine.PostBoss)
+	local BC = require(script.Parent.Parent.Engine.BossCounters)
+	local BossRounds = require(script.Parent.Parent.Engine.BossRounds)
+	local mod = BossRounds.getById("lights_out")
+	local s = RunState.new({ ruleBans = true, stakeId = 1 }, SeededRng.new(41))
+	s.night, s.round = 1, 3
+	s.nightBossModifier = mod
+	RunState.startRound(s)
+	-- before the ban the client sees the rule
+	local before = BR.publicRule(s, s.nightBossModifier)
+	expectEqual(before.name, mod.name); expectEqual(before.description, mod.description); expectEqual(before.banned, nil)
+	expectTrue(s.bossModifier ~= nil, "the rule is on before the ban")
+	expectTrue(RunState.useRuleBan(s, "roundSelect"))
+	-- server side: the rule is really off for this round (hands, effects) and stays off
+	expectEqual(s.bossModifier, nil, "banned rule is removed from the round's effects")
+	expectEqual(s.handsRemaining, s.config.handsPerRound, "no Lights Out hand cut")
+	-- client view: no rule name, no rule text, only the id for the portrait and the banned flag
+	local shown = BR.publicRule(s, s.nightBossModifier)
+	expectEqual(shown.id, mod.id); expectEqual(shown.name, ""); expectEqual(shown.description, ""); expectTrue(shown.banned == true)
+	expectTrue(not (shown.name .. shown.description):find(mod.name, 1, true), "the rule name is gone")
+	local scout = BR.publicScout(s, BC.scout(s.nightBossModifier))
+	expectTrue(scout.banned == true and scout.name == "" and scout.line == "" and #scout.rules == 0, "the Scout card carries no rule")
+	-- the Counter line (rejoin and reload build it from the same state) does not name the rule
+	local line = PostBoss.shopBanner({ phase = "roundSelect" }, scout)
+	expectTrue(line ~= nil and not line:find(mod.name, 1, true) and not line:find(mod.description, 1, true), "Next boss line hides the banned rule")
+	expectTrue(not line:find("--", 1, true) and not line:find("\226\128\148") and not line:lower():find("balatro"), "text rules")
+	expectEqual(PostBoss.shopBanner({ phase = "roundSelect" }, BR.publicScout({ night = 2 }, BC.scout(mod))):find(mod.name, 1, true) ~= nil, true, "an unbanned rule still shows")
+	-- the next Night's boss is not banned
+	s.night = 2
+	expectEqual(BR.publicRule(s, mod).name, mod.name)
+	-- wiring: the server builds the client state through these helpers and sends bannedBossNight, the card reads the banned flag
+	local function read(path) local f = io.open(path, "r"); if not f then return nil end local x = f:read("*a"); f:close(); return x end
+	local server, rs = read("src/Server/init.server.lua"), read("src/Client/RoundSelect.lua")
+	if server and rs then
+		expectTrue(server:find("BossRoom).publicRule(state, state.nightBossModifier)", 1, true) ~= nil, "server hides a banned rule")
+		expectTrue(server:find("publicScout(state", 1, true) ~= nil and server:find("bannedBossNight = state.bannedBossNight", 1, true) ~= nil, "server scout and ban flag")
+		expectTrue(rs:find("nightBossModifier.banned == true", 1, true) ~= nil and rs:find("Rule banned", 1, true) ~= nil, "Round Select card shows only the badge")
+	end
+end })
+
 return tests
 

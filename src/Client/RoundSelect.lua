@@ -997,6 +997,13 @@ return function(deps)
 					end
 					entry.wasBanned = banned
 				end)
+				local bannedCard = state.nightBossModifier ~= nil and state.nightBossModifier.banned == true
+				if bannedCard then
+					-- a banned rule is gone from the card: room name only, a small badge, no rule name and no rule text
+					entry.bossLabel.Visible = false
+					entry.bossLabel.Text = ""
+					entry.bossNameLabel.Text = bossPlateText(entry, '<font size="14" color="rgb(190,215,160)">Rule banned</font>')
+				end
 				do -- a long rule grows upward: lift the boss name and room labels so nothing is covered or cut
 					local fit = require(game:GetService("ReplicatedStorage").Shared.Engine.BossRuleFit)
 					local okT, bounds = pcall(function()
@@ -1005,6 +1012,9 @@ return function(deps)
 					local h = okT and (bounds.Y + fit.PAD) or fit.height(fit.lines(entry.bossLabel.Text, entry.bossLabel.TextSize, cardWNow - 36), entry.bossLabel.TextSize)
 					entry.shiftBase0 = entry.shiftBase0 or { entry.shiftBase[1], entry.shiftBase[2] }
 					local lift = cardWNow < CARD_W and math.max(0, h - 60) or fit.extra(h) -- the compact card reserves three 14 px lines
+					if bannedCard then -- no rule text: the room plate settles just above the Target plate, an even gap, off the portrait
+						lift = entry.shiftBase0[2] - (entry.shiftBase[5] - 36 - 8)
+					end
 					entry.shiftBase[1], entry.shiftBase[2] = entry.shiftBase0[1] - lift, entry.shiftBase0[2] - lift
 				end
 			else

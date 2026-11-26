@@ -186,7 +186,7 @@ return function(deps)
 		local ok, shield = pcall(function()
 			local st = getLatestState() or {}
 			local scout = st.scout
-			local boss = scout and require(Engine:WaitForChild("BossRounds")).getById(scout.id)
+			local boss = scout and not scout.banned and require(Engine:WaitForChild("BossRounds")).getById(scout.id)
 			return boss and def and require(Engine:WaitForChild("BossCounters")).shield(boss, def) or nil
 		end)
 		return ok and shield or nil
