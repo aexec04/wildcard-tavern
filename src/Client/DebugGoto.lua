@@ -32,6 +32,7 @@
 	  patrons:<0..8>                    after round1 is up: seats n different Patrons on the live run (Studio-only server remote), HUD rebuilds
 	  playhand:keep                     first sets the round target to 5000 (Studio-only server remote), then plays, so the round stays open and the beats can be watched
 	  playhand                          plays the first 5 hand cards through the real PlayHand remote, so the Patron beats run once
+	  hotspots:on|off                   magenta outline on every painted-room hotspot (click area 2 px, tight art rect 1 px) to check the fit
 	  beatslow:on|freeze|off            Patron scoring beats 2.0 s apart, each held 1.6 s; freeze keeps beat 2 (ring, hop, pill, dimmed others) until off
 	  sfx:<cue>, sfx:ladder           plays a sound cue once, or an 8 step pitch ladder
 	  sfx:roundwin                      fires the whole round win sound set (score ticks, stinger, coin run, greeting, wildcard stinger); the
@@ -230,6 +231,15 @@ function DebugGoto.init(deps)
 				print("[Perf] top classes: " .. table.concat(cp, ", "))
 			end)
 			if not okP then warn("[DebugGoto] perf failed: " .. tostring(errP)) end
+			return
+		end
+		if target.kind == "hotspots" then
+			-- magenta outline on every hotspot's click area and tight rect (menu, Collection, Badges rooms), to check the fit by eye
+			local okH, errH = pcall(function()
+				local n = require(script.Parent.HotspotDebug).set(Players.LocalPlayer:WaitForChild("PlayerGui"), target.on)
+				print("[DebugGoto] hotspots " .. (target.on and "on" or "off") .. " ok (" .. n .. " frames)")
+			end)
+			if not okH then warn("[DebugGoto] hotspots failed: " .. tostring(errH)) end
 			return
 		end
 		if target.kind == "beatslow" then

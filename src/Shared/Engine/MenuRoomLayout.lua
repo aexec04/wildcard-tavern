@@ -13,16 +13,26 @@ local MenuRoomLayout = {}
 -- (fractions l, t, r, b) mapped through the cover crop, so they stay on their props at any screen aspect.
 MenuRoomLayout.ASPECT = 1.5
 MenuRoomLayout.SCENE_KEY = "menu_scene_a" -- in the menu_scene art category (MenuSceneArt), filled by record-image
+-- Measured from art-wip/menu_scene/menu_scene_a.png (1536x1024, pixel bounds of each prop divided by the picture size). Each rect is the
+-- TIGHT bounds of the painted prop: the hover highlight is drawn on exactly this rect, the click area is grown to 44 px separately.
 MenuRoomLayout.pic = {
-	play        = { l = 0.254, t = 0.576, r = 0.755, b = 0.977 },  -- the card table and chairs; the deck is the primary button
-	tome        = { l = 0.007, t = 0.50,  r = 0.20,  b = 0.84 },   -- lectern and open book
-	questscroll = { l = 0.342, t = 0.205, r = 0.404, b = 0.37 },   -- hanging scroll (top trimmed from 0.19 so the hit area clears the wordmark)
-	maptable    = { l = 0.612, t = 0.24,  r = 0.723, b = 0.43 },   -- wall map
-	coinjar     = { l = 0.279, t = 0.36,  r = 0.352, b = 0.49 },   -- jar on the counter
-	rulebook    = { l = 0.55,  t = 0.478, r = 0.641, b = 0.523 },  -- small book on the counter (grown to a 44 px touch target)
-	jukebox     = { l = 0.80,  t = 0.40,  r = 0.983, b = 0.80 },   -- top trimmed from 0.37 so it clears the board by 8 percent or less; bottom from 0.82 so the Daily strip clears it
-	noticeboard = { l = 0.775, t = 0.137, r = 0.97,  b = 0.41 },   -- cork board on the right wall: opens the All actions list
+	play        = { l = 0.254, t = 0.576, r = 0.755, b = 0.977 },  -- the card table and chairs; the deck is the primary button (a whole-room zone, see zones)
+	tome        = { l = 0.0065, t = 0.502, r = 0.208, b = 0.874 }, -- lectern and open book (px 10..320 x 514..895)
+	questscroll = { l = 0.339, t = 0.228, r = 0.402, b = 0.371 },  -- hanging scroll, rolled top to bottom rod (px 521..617 x 233..380); the cord above stays out so it clears the wordmark
+	maptable    = { l = 0.613, t = 0.241, r = 0.723, b = 0.410 },  -- wall map with its side brackets (px 942..1110 x 247..420)
+	coinjar     = { l = 0.278, t = 0.362, r = 0.344, b = 0.488 },  -- jar on the counter, lid to base (px 427..528 x 371..500)
+	rulebook    = { l = 0.550, t = 0.474, r = 0.641, b = 0.529 },  -- small book on the counter (px 845..985 x 485..542)
+	jukebox     = { l = 0.800, t = 0.397, r = 0.976, b = 0.800 },  -- arch top to feet (px 1228..1499 x 406..819); bottom stays 0.80 so the Daily strip clears it
+	noticeboard = { l = 0.773, t = 0.134, r = 0.973, b = 0.396 },  -- cork board frame on the right wall (px 1187..1495 x 137..405): opens the All actions list
 }
+-- Corner radius of each highlight as a fraction of the PICTURE width, so the glow follows the silhouette (the jukebox has an arched top).
+MenuRoomLayout.radius = {
+	play = 0.02, tome = 0.009, questscroll = 0.012, maptable = 0.01, coinjar = 0.02, rulebook = 0.006, jukebox = 0.055, noticeboard = 0.008,
+}
+-- Whole-room zones: the card table with its four chairs is the primary button, not one small prop, so it may exceed MAX_PROP_AREA.
+MenuRoomLayout.zones = { play = true }
+MenuRoomLayout.MAX_PROP_AREA = 0.18 -- every other prop's picture rect is at most this share of the picture
+MenuRoomLayout.PLATE_H, MenuRoomLayout.PLATE_MIN_W, MenuRoomLayout.PLATE_MAX_W, MenuRoomLayout.PLATE_GAP = 30, 120, 220, 4
 -- The cork surface itself (inside the wooden frame of noticeboard): the Notice Board notes are laid out inside it.
 MenuRoomLayout.cork = { l = 0.79, t = 0.155, r = 0.955, b = 0.41 }
 MenuRoomLayout.NOTE_W, MenuRoomLayout.NOTE_GAP, MenuRoomLayout.NOTE_TOP, MenuRoomLayout.CORK_MARGIN, MenuRoomLayout.MAX_NOTES = 300, 12, 10, 10, 4
@@ -102,18 +112,31 @@ end
 function MenuRoomLayout.layout(W, H)
 	local out, stripIds = {}, {}
 	local T = MenuRoomLayout.minTouch
+	local pw = MenuRoomLayout.cover(W, H)
 	for _, id in ipairs(MenuRoomLayout.stripOrder) do
 		local l, t, r, b = MenuRoomLayout.toPixels(MenuRoomLayout.pic[id], W, H)
 		if fractionInside(l, t, r, b, W, H) < 0.6 and not (id == "play" and MenuRoomLayout.holdsSign(l, t, r, b, W, H)) then
 			stripIds[#stripIds + 1] = id
 		else
+			-- the VISIBLE rect: the prop's own bounds cut to the screen (what the highlight draws); the hit rect below may be larger
+			local vl, vt, vr, vb = math.max(l, 0), math.max(t, 0), math.min(r, W), math.min(b, H)
 			if r - l < T then local c = (l + r) / 2; l, r = c - T / 2, c + T / 2 end
 			if b - t < T then local c = (t + b) / 2; t, b = c - T / 2, c + T / 2 end
 			-- cut to the visible part of the screen (a rect past the edge is cropped, not slid back onto the props above it)
 			l, r, t, b = math.max(l, 0), math.min(r, W), math.max(t, 0), math.min(b, H)
 			if r - l < T then l = math.max(0, math.min(l, W - T)); r = l + T end
 			if b - t < T then t = math.max(0, math.min(t, H - T)); b = t + T end
-			out[id] = { l = l, t = t, r = r, b = b, strip = false }
+			local rad = math.min((MenuRoomLayout.radius[id] or 0.01) * pw, (vr - vl) / 2, (vb - vt) / 2)
+			-- the name plate rides on the prop: centred above its top edge (below it when the top is at the screen edge)
+			local plateW = math.min(W - 8, math.min(MenuRoomLayout.PLATE_MAX_W, math.max(MenuRoomLayout.PLATE_MIN_W, vr - vl)))
+			local pl = math.max(4, math.min(W - 4 - plateW, (vl + vr) / 2 - plateW / 2))
+			local pt = vt - MenuRoomLayout.PLATE_GAP - MenuRoomLayout.PLATE_H
+			if pt < 4 then
+				pt = vb + MenuRoomLayout.PLATE_GAP
+				if pt + MenuRoomLayout.PLATE_H > H - 4 then pt = vt + MenuRoomLayout.PLATE_GAP end
+			end
+			out[id] = { l = l, t = t, r = r, b = b, strip = false, vl = vl, vt = vt, vr = vr, vb = vb, rad = rad,
+				pl = pl, pt = pt, pr = pl + plateW, pb = pt + MenuRoomLayout.PLATE_H }
 		end
 	end
 	local n = #stripIds
@@ -125,6 +148,7 @@ function MenuRoomLayout.layout(W, H)
 		for i, id in ipairs(stripIds) do
 			local l = x0 + (i - 1) * (w + gap)
 			out[id] = { l = l, t = H - MenuRoomLayout.STRIP_H - 8, r = l + w, b = H - 8, strip = true }
+			out[id].vl, out[id].vt, out[id].vr, out[id].vb, out[id].rad = out[id].l, out[id].t, out[id].r, out[id].b, 8
 		end
 	end
 	return out
@@ -220,6 +244,9 @@ function MenuRoomLayout.apply(MenuLayout)
 	MenuLayout.picRect = function(hotspot, W, H)
 		local r = MenuRoomLayout.layout(W, H)[hotspot.id]
 		return r.l, r.t, r.r, r.b
+	end
+	MenuLayout.picInfo = function(id, W, H) -- the full layout entry (hit, visible, radius, plate) of one prop
+		return MenuRoomLayout.layout(W, H)[id]
 	end
 	MenuLayout.isStrip = function(id, W, H)
 		local r = MenuRoomLayout.layout(W, H)[id]

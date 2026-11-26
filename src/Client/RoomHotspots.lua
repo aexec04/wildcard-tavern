@@ -39,6 +39,9 @@ local DEFAULT_WALL = {
 	skirting = P.WOOD_DARK, rim = Color3.fromRGB(96, 66, 40),
 }
 
+local HUG_LINE = Color3.fromRGB(236, 190, 92) -- the 2 px warm gold outline of the hover highlight
+local HUG_FILL = 0.88 -- 12 percent opaque fill
+local HUG_FADE = 0.12 -- seconds to fade in (no tween in Calm mode)
 local REST_RING = 1 -- no outline at rest: the painted rooms already show their objects; the ring shows on hover only
 
 local function calm() return ClientSettings.get("reduceShake") == true end
@@ -144,8 +147,11 @@ function RoomHotspots.new(opts)
 		glow.Active = false
 		glow.ZIndex = z + 1
 		glow.Parent = hotspot
-		corner(glow, 10)
-		local glowRim = stroke(glow, P.GLOW, 2, REST_RING) -- faint always-on ring: says "click me" with no hover (phones)
+		local glowCorner = Instance.new("UICorner") -- radius set by layout() to follow the art
+		glowCorner.CornerRadius = UDim.new(0, 8)
+		glowCorner.Parent = glow
+		local glowRim = stroke(glow, HUG_LINE, 2, REST_RING) -- the gold outline, shown on hover only (it hugs the art, not a padded box)
+		glowRim.Name = "Line"
 
 		local object = Instance.new("Frame")
 		object.Name = "Object"
@@ -209,14 +215,18 @@ function RoomHotspots.new(opts)
 		surface.ZIndex = z + 11
 		surface.Parent = hotspot
 
-		local spot = { hotspot = hotspot, surface = surface, object = object, glow = glow, plate = plate, label = label, newTag = newTag, lit = false, complete = false }
+		local spot = { hotspot = hotspot, surface = surface, object = object, glow = glow, glowCorner = glowCorner, plate = plate, label = label, newTag = newTag, lit = false, complete = false }
 		spot.home = { x = 0, y = 0 }
 		self.spots[id] = spot
 
 		local function setLit(on)
 			spot.lit = on
-			glow.BackgroundTransparency = on and 0.84 or 1
-			glowRim.Transparency = on and 0.3 or REST_RING
+			glow.BackgroundTransparency = on and HUG_FILL or 1 -- the 12 percent fill is set at once; the gold outline fades in
+			if calm() then -- no tween in Calm mode
+				glowRim.Transparency = on and 0 or REST_RING
+			else
+				TweenService:Create(glowRim, TweenInfo.new(HUG_FADE), { Transparency = on and 0 or REST_RING }):Play()
+			end
 			plate.BackgroundColor3 = on and P.PLATE_LIT or P.PLATE
 			plateRim.Color = (on or spot.complete) and P.BRASS_BRIGHT or P.BRASS
 			plate.Visible = true
@@ -270,9 +280,10 @@ function RoomHotspots.new(opts)
 			spot.object.Size = UDim2.fromOffset(r.object.w, r.object.h)
 			spot.object.Visible = not self.isPainted -- drawn furniture is only the fallback
 			spot.plate.Visible = true
-			local pad = 6
-			spot.glow.Position = UDim2.fromOffset(spot.home.x - pad, spot.home.y - pad)
-			spot.glow.Size = UDim2.fromOffset(r.object.w + 2 * pad, r.object.h + 2 * pad)
+			-- the highlight is exactly the object's tight rect (no padding); the hotspot frame is the click area
+			spot.glow.Position = UDim2.fromOffset(spot.home.x, spot.home.y)
+			spot.glow.Size = UDim2.fromOffset(r.object.w, r.object.h)
+			spot.glowCorner.CornerRadius = UDim.new(0, r.rad or 8)
 			spot.plate.Position = UDim2.fromOffset(r.plate.x - hit.x, r.plate.y - hit.y)
 			spot.plate.Size = UDim2.fromOffset(r.plate.w, r.plate.h)
 			spot.label.TextSize = Layout.plateTextSize(r.plate.w)

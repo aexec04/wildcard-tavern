@@ -56593,5 +56593,99 @@ table.insert(tests, { name = "Counter hand-over: Marlo says Here you go, the bou
 	end
 end })
 
+table.insert(tests, { name = "Hotspot fit: every painted rect lies inside its picture and is at most 18 percent of it (the card table is a whole-room zone), the highlight is the tight rect, the click area is 44 px or more, the plate rides on the prop, at four window sizes", fn = function()
+	local Engine = script.Parent.Parent.Engine
+	local RL = require(Engine.MenuRoomLayout)
+	-- 1) Menu room picture rects
+	for id, r in pairs(RL.pic) do
+		expectTrue(r.l >= 0 and r.t >= 0 and r.r <= 1 and r.b <= 1 and r.r > r.l and r.b > r.t, id .. " rect lies inside the picture")
+		local area = (r.r - r.l) * (r.b - r.t)
+		if not RL.zones[id] then expectTrue(area <= RL.MAX_PROP_AREA, id .. " covers at most 18 percent of the picture, got " .. area) end
+		expectTrue(RL.radius[id] ~= nil and RL.radius[id] > 0, id .. " has a highlight corner radius")
+	end
+	expectTrue(RL.zones.play == true, "the card table is the whole-room zone")
+	-- 2) Collection and Badges picture rects
+	for name, L in pairs({ Collection = require(Engine.CollectionRoomLayout), Badges = require(Engine.BadgeRoomLayout) }) do
+		for _, id in ipairs(L.PAINTED.order) do
+			local f = L.PAINTED.rects[id]
+			expectTrue(f[1] >= 0 and f[2] >= 0 and f[3] <= 1 and f[4] <= 1 and f[3] > f[1] and f[4] > f[2], name .. " " .. id .. " rect lies inside the picture")
+			expectTrue((f[3] - f[1]) * (f[4] - f[2]) <= 0.18, name .. " " .. id .. " covers at most 18 percent of the picture")
+		end
+	end
+	-- 3) the live Menu layout: visible highlight rect == the prop's tight rect (picture rect through the crop, cut to the screen)
+	for _, size in ipairs({ { 800, 360 }, { 1280, 720 }, { 1920, 1080 }, { 2560, 1440 } }) do
+		local W, H = size[1], size[2]
+		local at = " at " .. W .. "x" .. H
+		local lay = RL.layout(W, H)
+		for _, id in ipairs(RL.stripOrder) do
+			local e = lay[id]
+			if not e.strip then
+				local l, t, r, b = RL.toPixels(RL.pic[id], W, H)
+				local wl, wt, wr, wb = math.max(l, 0), math.max(t, 0), math.min(r, W), math.min(b, H)
+				expectTrue(math.abs(e.vl - wl) < 1e-6 and math.abs(e.vt - wt) < 1e-6 and math.abs(e.vr - wr) < 1e-6 and math.abs(e.vb - wb) < 1e-6, id .. " highlight rect is the tight rect" .. at)
+				expectTrue(e.r - e.l >= RL.minTouch - 1e-6 and e.b - e.t >= RL.minTouch - 1e-6, id .. " click area is 44 px or more" .. at)
+				expectTrue(e.rad >= 0 and e.rad <= (e.vr - e.vl) / 2 + 1e-6 and e.rad <= (e.vb - e.vt) / 2 + 1e-6, id .. " corner radius fits the rect" .. at)
+				expectTrue(e.pl >= 0 and e.pt >= 0 and e.pr <= W and e.pb <= H, id .. " plate is on screen" .. at)
+				local gapV = math.min(math.abs(e.pb - e.vt), math.abs(e.pt - e.vb), 0)
+				local overlapsX = e.pl < e.vr and e.vl < e.pr
+				local near = math.abs(e.pb + RL.PLATE_GAP - e.vt) < 1e-6 or math.abs(e.pt - RL.PLATE_GAP - e.vb) < 1e-6 or (e.pt >= e.vt and e.pb <= e.vb)
+				expectTrue(overlapsX and near and gapV <= 0, id .. " plate is attached to its prop (above, below or on it), not floating" .. at)
+			end
+		end
+	end
+	-- 4) the live Collection and Badges rooms: Glow == the object's tight rect, the Hotspot frame is the click area
+	local function checkRoom(label, room, L, rw, rh, scene)
+		local R = L.paintedRects(rw, rh)
+		if not R.ok then R = L.rects(rw, rh) end
+		for _, id in ipairs(R.order) do
+			local hot, want = scene.hotspot(id), R.spots[id]
+			local glow = hot:FindFirstChild("Glow")
+			expectEqual(hot.Position.X.Offset + glow.Position.X.Offset, want.object.x, label .. " " .. id .. " highlight x")
+			expectEqual(hot.Position.Y.Offset + glow.Position.Y.Offset, want.object.y, label .. " " .. id .. " highlight y")
+			expectEqual(glow.Size.X.Offset, want.object.w, label .. " " .. id .. " highlight width")
+			expectEqual(glow.Size.Y.Offset, want.object.h, label .. " " .. id .. " highlight height")
+			expectTrue(hot.Size.X.Offset >= 44 and hot.Size.Y.Offset >= 44 or not R.ok, label .. " " .. id .. " click area 44 px or more")
+		end
+	end
+	local col = collectionBuild()
+	if col then
+		col.open()
+		for _, vp in ipairs({ { 800, 360 }, { 1280, 720 }, { 1920, 1080 }, { 2560, 1440 } }) do
+			col.resize(vp[1], vp[2])
+			local W, H = col.panel.AbsoluteSize.X, col.panel.AbsoluteSize.Y
+			local rw, rh = col.room.Size.X.Scale * W + col.room.Size.X.Offset, col.room.Size.Y.Scale * H + col.room.Size.Y.Offset
+			checkRoom("Collection " .. vp[1] .. "x" .. vp[2], col.room, require(Engine.CollectionRoomLayout), rw, rh, col)
+		end
+		local glow = col.hotspot("patrons"):FindFirstChild("Glow")
+		expectEqual(glow:FindFirstChild("Line").Thickness, 2, "the outline is 2 px")
+		expectEqual(glow:FindFirstChild("Line").Transparency, 1, "no outline at rest")
+		expectEqual(glow.BackgroundTransparency, 1, "no fill at rest")
+	end
+	if io and io.open and load and io.open("src/Client/Collection.lua", "r") then
+		local BS = require(script.Parent.BadgeScene)
+		local b = BS.build({ badgeIds = {} })
+		b.open()
+		for _, vp in ipairs({ { 800, 360 }, { 1280, 720 }, { 1920, 1080 }, { 2560, 1440 } }) do
+			b.resize(vp[1], vp[2])
+			b.open() -- the panel lays the room out again from its own size
+			local BRL = require(Engine.BadgeRoomLayout)
+			local area = BRL.panel(b.panel.AbsoluteSize.X, b.panel.AbsoluteSize.Y, "room").area
+			checkRoom("Badges " .. vp[1] .. "x" .. vp[2], b.room, BRL, area.w, area.h, b)
+		end
+	end
+	-- 5) source wiring: 12 percent fill, 2 px gold outline, 0.12 s fade, no tween in Calm mode, debug key
+	local function read(path) local f = io and io.open and io.open(path, "r"); if not f then return nil end local x = f:read("*a"); f:close(); return x end
+	local hot, room, dbg = read("src/Client/MenuHotspots.lua"), read("src/Client/RoomHotspots.lua"), read("src/Client/DebugGoto.lua")
+	if hot and room and dbg then
+		for name, src in pairs({ MenuHotspots = hot, RoomHotspots = room }) do
+			expectTrue(src:find("HUG_FILL = 0.88", 1, true) ~= nil and src:find("HUG_FADE = 0.12", 1, true) ~= nil, name .. ": 12 percent fill, 0.12 s outline fade")
+			expectTrue(src:find("calm()", 1, true) ~= nil, name .. ": reads Calm mode")
+		end
+		expectTrue(dbg:find('target.kind == "hotspots"', 1, true) ~= nil, "DebugGoto handles hotspots:on and hotspots:off")
+	end
+	local R = require(Engine.DebugGotoRules)
+	expectTrue(R.parse("hotspots:on").kind == "hotspots" and R.parse("hotspots:on").on == true and R.parse("hotspots:off").on == false, "hotspots:on and hotspots:off parse")
+end })
+
 return tests
 

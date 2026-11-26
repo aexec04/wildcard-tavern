@@ -64,6 +64,7 @@ end
 -- it shows) or one is smaller than M.PAINTED_MIN_HIT, and the caller then keeps the drawn room.
 M.PAINTED_VISIBLE = 0.8
 M.PAINTED_MIN_HIT = 44
+M.PAINTED_RADIUS = 0.008 -- highlight corner radius as a share of the picture width
 
 local function paintedFit(spec, w, h, contain)
 	local iw, ih
@@ -87,7 +88,9 @@ local function paintedFit(spec, w, h, contain)
 		local py = obj.y + obj.h + M.PLATE_GAP
 		if py + M.PLATE_H > h then py = obj.y - M.PLATE_H - M.PLATE_GAP end
 		py = math.max(0, math.min(h - M.PLATE_H, py))
-		spots[id] = { object = obj, plate = { x = px, y = py, w = plateW, h = M.PLATE_H }, hit = obj }
+		-- rad: corner radius of the hover highlight (the highlight is exactly `object`; `hit` is the same rect, never below 44 px here)
+		local rad = math.max(0, math.min(M.PAINTED_RADIUS * iw, obj.w / 2, obj.h / 2))
+		spots[id] = { object = obj, plate = { x = px, y = py, w = plateW, h = M.PLATE_H }, hit = obj, rad = rad }
 	end
 	return { image = { x = ix, y = iy, w = iw, h = ih }, spots = spots, order = spec.order, ok = ok, contained = contain == true }
 end

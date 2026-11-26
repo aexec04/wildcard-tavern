@@ -35,6 +35,9 @@ local INK = Color3.fromRGB(50, 34, 20)
 local INK_DIM = Color3.fromRGB(110, 88, 62)
 local GOLD = Color3.fromRGB(214, 160, 40)
 local WAX = Color3.fromRGB(150, 44, 36)
+local HUG_LINE = Color3.fromRGB(236, 190, 92) -- the 2 px warm gold outline of the painted-room hover highlight
+local HUG_FILL = 0.88 -- 12 percent opaque fill
+local HUG_FADE = 0.12 -- seconds to fade the fill and outline in (no tween in Calm mode)
 
 -- Z_FAN and Z_LIST stay above every Notice Board pin and hit area (Engine/PopupRules.MENU_AMBIENT_MAX_Z = 44).
 local Z_COUNTER, Z_SCENE, Z_FAN, Z_LIST = 11, 16, 50, 64
@@ -519,14 +522,22 @@ function Hotspots.build(opts)
 		local ui = hotspotUI[hotspot.id]
 		if not ui then return end
 		if Layout.roomPainted and not ui.strip then -- the painted room: a soft warm glow on the prop and its name plate above it, nothing at rest
-			local object = ui.frame:FindFirstChild("Object")
-			if object then
-				object.BackgroundColor3 = glowColor()
-				TweenService:Create(object, TweenInfo.new(calm() and 0 or 0.15), { BackgroundTransparency = on and 0.85 or 1 }):Play()
+			local hug = ui.hug
+			if hug then
+				-- the highlight hugs the prop's tight rect: a 12 percent fill and a 2 px warm gold outline that fades in over 0.12 s
+				-- (set at once in Calm mode: no tween is made)
+				hug.BackgroundColor3 = glowColor()
+				hug.BackgroundTransparency = on and HUG_FILL or 1
+				if calm() then
+					hug.Line.Transparency = on and 0 or 1
+				else
+					TweenService:Create(hug.Line, TweenInfo.new(HUG_FADE), { Transparency = on and 0 or 1 }):Play()
+				end
 			end
 			local plate = ui.frame:FindFirstChild("NamePlate")
 			if plate then plate.Visible = on end
-			if object and opts.onLift then opts.onLift(object, on) end -- 4 px lift and the hover sound (none in Calm mode)
+			-- the hover sound (none in Calm mode); the lift moves an invisible proxy so the highlight never slides off the art
+			if ui.liftProxy and opts.onLift then opts.onLift(ui.liftProxy, on) end
 			if opts.onHover then opts.onHover(on) end
 			return
 		end
@@ -729,6 +740,38 @@ function Hotspots.build(opts)
 		end
 		local ui = { frame = frame, lift = lift, rim = rim }
 		hotspotUI[hotspot.id] = ui
+		if Layout.roomPainted then
+			-- Hug: the visible hover highlight, placed by placeRoom on the prop's tight rect (the frame itself is the larger click area)
+			local hug = Instance.new("Frame")
+			hug.Name = "Hug"
+			hug.BackgroundColor3 = glowColor()
+			hug.BackgroundTransparency = 1
+			hug.BorderSizePixel = 0
+			hug.Active = false
+			hug.ZIndex = 14
+			hug.Size = UDim2.fromScale(1, 1)
+			hug.Parent = frame
+			local hugRound = Instance.new("UICorner")
+			hugRound.CornerRadius = UDim.new(0, 8)
+			hugRound.Parent = hug
+			local line = Instance.new("UIStroke")
+			line.Name = "Line"
+			line.Color = HUG_LINE
+			line.Thickness = 2
+			line.Transparency = 1
+			line.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+			line.Parent = hug
+			local proxy = Instance.new("Frame")
+			proxy.Name = "LiftProxy"
+			proxy.AnchorPoint = Vector2.new(0.5, 0.5)
+			proxy.Position = UDim2.fromScale(0.5, 0.5)
+			proxy.Size = UDim2.fromScale(1, 1)
+			proxy.BackgroundTransparency = 1
+			proxy.BorderSizePixel = 0
+			proxy.Active = false
+			proxy.Parent = frame
+			ui.hug, ui.liftProxy, ui.hugRound = hug, proxy, hugRound
+		end
 
 		if hotspot.id == "play" then
 			-- the real Play button is the click surface of the sign; New Run is a small plaque on it
@@ -902,6 +945,18 @@ function Hotspots.build(opts)
 				local object = f:FindFirstChild("Object")
 				local plate = f:FindFirstChild("NamePlate")
 				if Layout.roomPainted then
+					local info = Layout.picInfo and Layout.picInfo(hs.id, w, h)
+					if ui and ui.hug then
+						ui.hug.Visible = not strip
+						if info and not strip then
+							-- tight rect of the art (relative to the hit frame, which may be larger than the art)
+							local hx, hy = info.vl - l, info.vt - t
+							if hs.id == "play" then hx, hy = 0, 0 end
+							ui.hug.Position = UDim2.fromOffset(hx, hy)
+							ui.hug.Size = hs.id == "play" and UDim2.fromOffset(r - l, b - t) or UDim2.fromOffset(info.vr - info.vl, info.vb - info.vt)
+							ui.hugRound.CornerRadius = UDim.new(0, info.rad or 8)
+						end
+					end
 					if object then
 						object.BackgroundColor3 = strip and Color3.fromRGB(84, 56, 34) or glowColor()
 						object.BackgroundTransparency = strip and 0.12 or 1
@@ -911,9 +966,15 @@ function Hotspots.build(opts)
 					end
 					if ui then ui.rim.Transparency = 1 end
 					if plate then
-						plate.AnchorPoint = Vector2.new(0.5, 1)
-						plate.Position = UDim2.new(0.5, 0, 0, -4)
-						plate.Size = UDim2.fromOffset(math.max(120, r - l), 30)
+						plate.AnchorPoint = Vector2.new(0, 0)
+						if info and not strip then
+							-- the plate rides on the prop (layout: above its top edge, below it at the screen edge)
+							plate.Position = UDim2.fromOffset(info.pl - l, info.pt - t)
+							plate.Size = UDim2.fromOffset(info.pr - info.pl, info.pb - info.pt)
+						else
+							plate.Position = UDim2.new(0, 0, 0, -34)
+							plate.Size = UDim2.fromOffset(math.max(120, r - l), 30)
+						end
 						plate.Visible = strip
 						if strip then
 							plate.AnchorPoint = Vector2.new(0.5, 0)

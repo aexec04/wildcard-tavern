@@ -33,7 +33,7 @@ DebugGotoRules.OPENER_ARGS = { weekly = "weekly" }
 
 -- every admin jump key, for the header comment and the tests
 DebugGotoRules.ADMIN_KEYS = { "freshsave", "daily", "daily:done", "weekly", "seed", "store", "store:<tab>", "season", "collection", "collection:<tab>",
-	"cardset:<id>", "settings", "share", "tavernmap:night=<n>" }
+	"cardset:<id>", "settings", "share", "tavernmap:night=<n>", "hotspots:on", "hotspots:off" }
 
 -- A StringValue only fires Changed when the text changes, so jumping to the same key twice needs the value cleared first.
 -- Returns the values to assign in order: { "", value } when it is the same as the current one, else { value }.
@@ -287,6 +287,9 @@ function DebugGotoRules.parseCore(value)
 	end
 	if text == "drawer:closed" or text == "drawer:open" then
 		return { kind = "drawer", closed = text == "drawer:closed" }
+	end
+	if text == "hotspots:on" or text == "hotspots:off" then -- magenta outlines on every painted-room hotspot (Client/HotspotDebug)
+		return { kind = "hotspots", on = text == "hotspots:on" }
 	end
 	local bs = text:match("^beatslow:(%a+)$")
 	if bs == "on" or bs == "off" or bs == "freeze" then
