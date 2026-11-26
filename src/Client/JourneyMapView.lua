@@ -1597,8 +1597,14 @@ return function(deps)
 			local st = deps.getLatestState()
 			bossLine = MapSelectRules.bossLine(data.night, st and st.night or 1, st and st.bossModifier)
 		end
+		local keyNight = nil -- the final Night's node says when a Key is earned (MapSelectRules.keyLine)
+		if data.night and data.kind ~= "endless" then
+			local st = deps.getLatestState()
+			local cap = (st and tonumber(st.nightCap)) or JourneyMap.NightCap
+			if cap and cap < 999 and data.night == cap then keyNight = cap end
+		end
 		return MapSelectRules.describe({ name = node.name.Text, -- the chosen road's stop name when the road is picked
-			description = info.description, typeId = node.ntype, state = node.state, target = target, bossLine = bossLine }),
+			description = info.description, typeId = node.ntype, state = node.state, target = target, bossLine = bossLine, keyNight = keyNight }),
 			mapArt(info.art), info.icon
 	end
 	-- the panel steps down to a strip, then to a tab, when it would cover a node or label (MapSelectRules.pickMode)

@@ -57090,4 +57090,24 @@ table.insert(tests, { name = "ScoreSnapFX: Calm mode creates no tween, no spark 
 	expectTrue(labels <= 4, "float labels are reused, at most 4 (" .. labels .. ")")
 end })
 
+table.insert(tests, { name = "Tavern Map: the final Night's node says when a Key is earned, in the same words family as Round Select", fn = function()
+	local M = require(script.Parent.Parent.Engine.MapSelectRules)
+	expectEqual(M.keyLine(8), "Clear Night 8 to win and earn a Key.", "the line names the final Night")
+	local final = M.describe({ name = "The Last Stop", description = "A flavour line.", typeId = "boss", state = "current", target = 5000, bossLine = "x", keyNight = 8 })
+	expectEqual(final.keyLine, "Clear Night 8 to win and earn a Key.")
+	expectEqual(final.line, final.keyLine, "the line under the name carries it")
+	local other = M.describe({ name = "Night 3", description = "A flavour line.", typeId = "encounter", state = "current", target = 100 })
+	expectEqual(other.keyLine, nil, "no other node mentions a Key")
+	expectEqual(other.line, "A flavour line.", "other nodes keep their line")
+	expectFalse(M.keyLine(8):find("--", 1, true) or M.keyLine(8):find("\226\128\148", 1, true), "no dashes")
+	local Room = require(script.Parent.Parent.Engine.BossRoom)
+	local note = Room.keyNote({ nightCap = 8, night = 8, round = 3, config = { roundsPerNight = 3 } })
+	expectTrue(note ~= nil and note:find("earn a Key", 1, true) ~= nil and M.keyLine(8):find("earn a Key", 1, true) ~= nil, "Round Select and the Map both say earn a Key")
+	if not (io and io.open) then return end
+	local f = io.open("src/Client/JourneyMapView.lua", "r")
+	if not f then return end
+	local src = f:read("*a"); f:close()
+	expectTrue(src:find("keyNight = keyNight", 1, true) ~= nil, "the map passes the final Night to describe")
+end })
+
 return tests
