@@ -713,7 +713,19 @@ function M.install(deps)
 		local sw = root.AbsoluteSize.X
 		local sp = require(Engine:WaitForChild("Gameplay2ScorePlate")).live(r.stage, sw, math.max(20, PreviewRules.H), 22).plate
 		local pill = over and require(Engine:WaitForChild("Gameplay2Flair")).overkillPill(sp, sw) or nil
-		require(script.Parent.Gameplay2FlairFX).show(layer, r.stage, avoid, preview.name, over, nil, nil, row, pill)
+		local lv = PreviewRules.levelOf(self.handLevels, preview.name)
+		require(script.Parent.Gameplay2FlairFX).show(layer, r.stage, avoid, preview.name, over, nil, nil, row, pill, lv and (" Lv " .. lv) or nil)
+	end
+
+	-- ScorePopup (via Client/ScoreSnapFX): Chips x Mult in the Score plate caption while a hand scores, the two numbers in their own colour,
+	-- `hot` ("chips" or "mult") draws that one bright for a beat. Returns the caption (for the bump), nil when it is not on screen.
+	function self.scoringLive(chipsText, multText, hot)
+		self.scoringText = tostring(chipsText) .. " x " .. tostring(multText)
+		if not scoreCaption.Visible then return nil end
+		scoreCaption.RichText = true
+		scoreCaption.Text = ('<font color="%s">%s</font> x <font color="%s">%s</font>'):format(
+			hot == "chips" and "#FFF2C8" or "#78B4FF", tostring(chipsText), hot == "mult" and "#FFF2C8" or "#FF7878", tostring(multText))
+		return scoreCaption
 	end
 
 	function self.rects()
@@ -1110,6 +1122,7 @@ end
 -- the hub passes its live hand preview (Engine/HandPreview) whenever the selection changes, nil when nothing is selected
 function M.setPreview(preview, handLevels, bonusText)
 	if not current then return end
+	current.handLevels = handLevels -- the flair names the level (Lv 2) when a hand is played
 	local lv = preview and PreviewRules.levelOf(handLevels, preview.name)
 	local text = preview and PreviewRules.line(preview, lv) or nil
 	local bonus = preview and bonusText or nil
@@ -1131,6 +1144,13 @@ function M.setPlaying(on)
 	if not v then current.scoringText = nil end
 	if current.hideHand then pcall(current.hideHand, v) end -- never gated on isActive(): a boss round can score with the v2 table inactive
 	if current.isActive() then pcall(current.refresh) end
+end
+
+-- Client/ScoreSnapFX: the live Chips x Mult in the Score plate caption while a hand scores (nil when v2 is not up or the caption is hidden)
+function M.scoringLive(chipsText, multText, hot)
+	if not (current and current.playing and current.isActive()) then return nil end
+	local ok, cap = pcall(current.scoringLive, chipsText, multText, hot)
+	return ok and cap or nil
 end
 
 -- the scoring moment's reserved rects in root pixels (plate, hand name banner row, played band, stage), nil when the v2 table is not up

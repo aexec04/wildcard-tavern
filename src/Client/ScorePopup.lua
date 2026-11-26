@@ -121,6 +121,8 @@ return function(deps)
 	local payoutThudSound = deps.payoutThudSound
 	local deckWidgetButton = deps.deckWidgetButton
 	local hasFastForwardPass = deps.hasFastForwardPass
+	local Snap = require(script.Parent.ScoreSnapFX) -- the pop, float labels, count up, xmult punch (Engine/ScoreSnap has the numbers)
+	Snap.init({ root = root, screenShake = screenShake })
 
 	-- Blue = Chips, Red = Mult, Purple = XMult, Green = Tips -- Blue/Red/
 	-- Purple straight from Ahmed's original juice spec; Tips added this
@@ -199,10 +201,10 @@ return function(deps)
 	-- hold long enough to read on its own, not just relative to a longer
 	-- sequence. Bumped again to 1.3s.
 	local ENTRY_STAGGER = 0.9 -- seconds each scoring line stays up (Engine/ScorePopupRules.HOLD, tested)
-	local ANTICIPATION_PAUSE = 0.5
+	local ANTICIPATION_PAUSE = 0.3 -- a short breath before a big xmult lands
 	local FLY_DURATION = 0.4 -- < ENTRY_STAGGER, so a flying number always lands before the next entry starts
 	local GHOST_LIFT_DURATION = 0.35 -- played row "lift out of hand" tween
-	local DROPOFF_DURATION = 0.7 -- played row "drop into discard" tween at the end
+	local DROPOFF_DURATION = 0.4 -- played row "drop into discard" tween at the end
 	-- BUGFIX (report: "the sound effect... with the explosions doesn't
 	-- fit"): dropOffPlayedGhosts used to fire in the exact same instant as
 	-- the finale's payout thud + particle burst below, which made the loud
@@ -577,6 +579,9 @@ return function(deps)
 		return ST.tally(n)
 	end
 
+	Snap.bind({ chipsLabel = chipsLabel, multLabel = multLabel, chipsScale = chipsScale, multScale = multScale,
+		fmt = function(n) return ScoreTextTally(math.floor(n + 0.5)) end })
+
 	local function formatEntryText(entry)
 		if entry.kind == "xmult" then
 			local PE = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("PatronEvents"))
@@ -813,7 +818,11 @@ return function(deps)
 		for _, entry in ipairs(playedGhosts) do
 			if entry.ghost.Parent then
 				local overlay = ensureDimOverlay(entry)
-				tweenTo(overlay, { BackgroundTransparency = entry == activeEntry and 1 or 0.55 }, 0.12)
+				if Snap.calm() then -- Calm mode: set at once, no tween
+					overlay.BackgroundTransparency = entry == activeEntry and 1 or 0.55
+				else
+					tweenTo(overlay, { BackgroundTransparency = entry == activeEntry and 1 or 0.55 }, 0.12)
+				end
 				-- the scoring card rises 14 px while it ticks (Engine/HandFlow.tickLift), none in calm mode
 				if entry.baseX and entry.baseY then
 					local lift = HandFlow.tickLift(entry == activeEntry, ClientSettings.get("reduceShake") == true)
@@ -829,7 +838,7 @@ return function(deps)
 	local function clearPlayedRowFocus(playedGhosts)
 		for _, entry in ipairs(playedGhosts) do
 			if entry.dimOverlay then
-				tweenTo(entry.dimOverlay, { BackgroundTransparency = 1 }, 0.2)
+				if Snap.calm() then entry.dimOverlay.BackgroundTransparency = 1 else tweenTo(entry.dimOverlay, { BackgroundTransparency = 1 }, 0.2) end
 			end
 			if entry.baseX and (entry.liftedBy or 0) ~= 0 and entry.ghost.Parent then
 				entry.liftedBy = 0
@@ -871,15 +880,16 @@ return function(deps)
 		local ghost = entry.ghost
 		local overlay = ensureHighlightOverlay(entry)
 		ghost.Visible = true
-		-- v2 table: no size pop (it grew a card's bottom over the Hands pill); the white flash and the 14 px lift carry the beat
-		local okP, v2Pop = pcall(function() return require(script.Parent.Gameplay2).isActive() end)
-		tweenTo(entry.scale, { Scale = (okP and v2Pop) and 1 or 1.22 }, 0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-		tweenTo(overlay, { BackgroundTransparency = 0.45 }, 0.1)
-		task.delay(0.16, function()
-			if ghost.Parent then
-				tweenTo(entry.scale, { Scale = 1 }, 0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-				tweenTo(overlay, { BackgroundTransparency = 1 }, 0.25)
-			end
+		if Snap.calm() then -- Calm mode: a static light flash that clears at once, no tween
+			overlay.BackgroundTransparency = 0.6
+			task.delay(0.12, function() if overlay.Parent then overlay.BackgroundTransparency = 1 end end)
+			return
+		end
+		-- the pop (1.2 and a 4 degree wiggle, 0.18 s) starts on the same frame as the card's note (Engine/ScoreSnap)
+		pcall(Snap.pop, entry)
+		tweenTo(overlay, { BackgroundTransparency = 0.45 }, 0.08)
+		task.delay(0.1, function()
+			if ghost.Parent then tweenTo(overlay, { BackgroundTransparency = 1 }, 0.2) end
 		end)
 	end
 
@@ -1045,14 +1055,19 @@ return function(deps)
 			targetPos = centerOf(deckWidgetButton)
 		end
 		for i, entry in ipairs(playedGhosts) do
-			local startDelay = pace((i - 1) * 0.05)
-			local dropoffDuration = pace(DROPOFF_DURATION)
+			local startDelay = pace((i - 1) * 0.04)
+			local dropoffDuration = Snap.calm() and 0 or pace(DROPOFF_DURATION)
 			task.delay(startDelay, function()
 				local ghost = entry.ghost
 				if ghost.Parent then
 					local dest = targetPos or UDim2.fromOffset(ghost.Position.X.Offset, root.AbsoluteSize.Y + 120)
-					tweenTo(ghost, { Position = dest }, dropoffDuration, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-					tweenTo(entry.scale, { Scale = 0 }, dropoffDuration)
+					if Snap.calm() then -- Calm mode: the card is just gone, no flight
+						ghost.Visible = false
+						return
+					end
+					-- a quick whoosh to the discard: it speeds up as it goes and tilts a little (Engine/ScoreSnap.TABLE.discard)
+					tweenTo(ghost, { Position = dest, Rotation = ghost.Rotation + ((i % 2 == 0) and 9 or -9) }, dropoffDuration, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+					tweenTo(entry.scale, { Scale = 0 }, dropoffDuration, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 				end
 			end)
 			task.delay(startDelay + dropoffDuration, function()
@@ -1133,7 +1148,7 @@ return function(deps)
 			if beatSkipConn then beatSkipConn:Disconnect() end
 			beatSkipConn = game:GetService("UserInputService").InputBegan:Connect(function(input)
 				local t = input.UserInputType
-				if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then beatSkip = true end
+				if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch or t == Enum.UserInputType.Keyboard then beatSkip = true end -- a click, tap or key plays the rest 2x faster
 			end)
 		end
 
@@ -1371,6 +1386,11 @@ return function(deps)
 			local baseChips, baseMult, baseCount = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("PlayReport")).baseOf(breakdown)
 			local runningChips, runningMult, runningXMult = baseChips, baseMult, 1
 			local tallySounds = SoundFX.tallyPlan(breakdown, baseCount) -- one sound per entry: card ladder notes and fixed accents
+			local holdCount = 0 -- entries that hold the line a beat each (Patron beats keep their own gap); 5 cards finish in 1.25 s, never over 1.4 s (Engine/ScoreSnap.cadence)
+			for i = baseCount + 1, math.min(#breakdown, animatedCount) do
+				local e = breakdown[i]
+				if not (e.source and e.source.type == "patron") then holdCount = holdCount + 1 end
+			end
 
 			for i = baseCount + 1, #breakdown do
 				local entry = breakdown[i]
@@ -1378,6 +1398,7 @@ return function(deps)
 					return
 				end
 
+				local prevChips, prevMult = math.floor(runningChips + 0.5), math.floor(runningMult * runningXMult + 0.5)
 				if entry.kind == "chips" then
 					runningChips = runningChips + entry.amount
 				elseif entry.kind == "mult" then
@@ -1492,31 +1513,33 @@ return function(deps)
 					-- freeze-frame beat above (and the finale's below) --
 					-- every entry in between plays at the exact same
 					-- intensity/pace it always has, legendary or not.
-					local magnitude = entryMagnitude(entry)
-					if magnitude > 0.3 then
-						screenShake(root, math.min(6, 1.5 + magnitude), 0.16)
-						particleBurst(sourcePos or centerOf(scorePopup), color, math.min(10, 2 + math.floor(magnitude)))
-					end
+					-- an xmult gets the ring, sparks and a short 2 to 4 px shake; a card's own Chips, Mult or Stamp shows a label above it
+					-- (no shake and no particles per card: the juice is the pop and the number, Engine/ScoreSnap)
+					pcall(function()
+						if entry.kind == "xmult" then
+							Snap.punch(entry.amount, sourcePos or centerOf(scorePopup), color)
+						end
+						if sourcePos and not isPatronEntry and okAny and v2Any then -- (the old table flies its own text to the box)
+							Snap.float(sourcePos, Snap.rules.floatText(entry.kind, entry.amount), color)
+						end
+					end)
 
 					-- Running totals, floored before %d -- xmult chains can
 					-- easily be fractional mid-sequence (e.g. a x1.5
 					-- Special) even when the eventual final mult happens to
 					-- land on a whole number.
-					chipsLabel.Text = ScoreTextTally(math.floor(runningChips + 0.5))
-					multLabel.Text = ScoreTextTally(math.floor(runningMult * runningXMult + 0.5))
+					local newChips, newMult = math.floor(runningChips + 0.5), math.floor(runningMult * runningXMult + 0.5)
+					chipsLabel.Text = ScoreTextTally(newChips)
+					multLabel.Text = ScoreTextTally(newMult)
+					pcall(Snap.boxes, entry.kind, entry.amount, prevChips, prevMult, newChips, newMult, math.max(0.08, pace(Snap.rules.cadence(holdCount, false, beatSkip)) * 0.7)) -- counts up and bumps the box that gained
 					if isPatronEntry then
-						-- Patron beats come 0.28 s apart (0.12 in fast mode), the running numbers bump with each one
-						local bump = entry.kind == "chips" and chipsScale or (entry.kind ~= "tips" and multScale or nil)
-						if bump then
-							bump.Scale = 1.25
-							tweenTo(bump, { Scale = 1 }, 0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-						end
+						-- Patron beats come 0.24 s apart (0.2 in fast mode); the running numbers count up and bump with each one (Snap.boxes above)
 						local PE = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("PatronEvents"))
 						if not beatSkip and ClientSettings.get("reduceShake") ~= true then task.wait(PE.gap(currentPaceDivisor > 1, beatRepeats)) end
 						-- Studio beatslow:freeze: beat 2 stays up and the count up waits until beatslow:off
 						while patronBeatNo == PE.FREEZE_AT and PE.slowMode() == "freeze" and scorePopupToken == myToken do task.wait(0.1) end
 					else
-						task.wait(pace(ENTRY_STAGGER))
+						task.wait(pace(entry.source and entry.source.type ~= "hand" and Snap.rules.cadence(holdCount, false, beatSkip) or ENTRY_STAGGER))
 					end
 				end
 			end
@@ -1566,6 +1589,9 @@ return function(deps)
 			-- non-integral float.
 			chipsLabel.Text = ScoreTextTally(math.floor(preview.chips + 0.5))
 			multLabel.Text = ScoreTextTally(math.floor(preview.mult + 0.5))
+			pcall(Snap.final, ScoreTextTally(math.floor(preview.chips + 0.5)), ScoreTextTally(math.floor(preview.mult + 0.5))) -- a count up still running lands, then the real numbers
+			local okF, v2Finale = pcall(function() return require(script.Parent.Gameplay2).isActive() end)
+			v2Finale = okF and v2Finale -- the v2 table shakes with the total's slam (Gameplay2ScoreFX, 0.25 s later, scaled to the hand), not here
 			-- GAME FEEL: the finale pop grows with the hand's share of the Target, its hand name takes the tier's color,
 			-- a big hand (half the Target or more) gets an extra slam, and the combo counter ticks up (visual only).
 			local feelTier = ScoreFeel.tierFor(preview.score, preview.targetScore)
@@ -1578,7 +1604,7 @@ return function(deps)
 			scorePopupScale.Scale = ScoreFeel.popScale(feelTier)
 			do
 				local slam = ScoreFeel.slamFor(feelTier)
-				if slam > 0 and currentPaceDivisor == 1 then -- Reduce shake is honored inside screenShake; Fast skips it
+				if slam > 0 and currentPaceDivisor == 1 and not v2Finale then -- Reduce shake is honored inside screenShake; Fast skips it
 					screenShake(root, slam + 3, 0.22)
 				end
 				pcall(function()
@@ -1671,7 +1697,7 @@ return function(deps)
 			-- everything from here on (including this finale) plays
 			-- identically to a normal hand's reveal.
 			local finalMagnitude = math.min(10, preview.score / 40)
-			screenShake(root, math.min(10, 3 + finalMagnitude), 0.3)
+			if not v2Finale then screenShake(root, math.min(10, 3 + finalMagnitude), 0.3) end
 			particleBurst(centerOf(scorePopup), FINALE_COLOR, math.min(24, 8 + math.floor(finalMagnitude)), { spread = 110, duration = 0.6 })
 			pcall(function() require(script.Parent.FlairFX).finisher(particleBurst, centerOf(scorePopup), preview, ScoreJuice.clearsTarget(preview.roundScoreBefore, preview.score, preview.targetScore)) end) -- equipped Finisher: any clearing hand, stronger on big hands
 
@@ -1763,7 +1789,7 @@ return function(deps)
 			-- wins the max()), only big ones get the extra beat they
 			-- actually need.
 			local worstCaseDropoffTime = pace(DROPOFF_START_DELAY)
-				+ pace(math.max(0, #playedGhosts - 1) * 0.05)
+				+ pace(math.max(0, #playedGhosts - 1) * 0.04)
 				+ pace(DROPOFF_DURATION)
 			-- A hand that ended the round kept the next screen back (Client/RevealHold): it opens as this popup hides.
 			pcall(function() require(script.Parent.RevealHold).landed(math.max(pace(FINALE_LINGER), worstCaseDropoffTime + 0.05)) end)
@@ -1795,6 +1821,7 @@ return function(deps)
 	-- fire correctly once the coroutine's already bailed early.
 	local function cancelScorePopup()
 		scorePopupToken = scorePopupToken + 1
+		pcall(Snap.cancel)
 		-- nothing is left to wait for: the board shows the real total and a kept-back state is drawn (both do nothing
 		-- when no reveal was being waited for, which is every ordinary call of this function)
 		pcall(function() require(script.Parent.ScoreLand).land() end)

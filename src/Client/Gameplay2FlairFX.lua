@@ -51,7 +51,7 @@ local function stop()
 	live = nil
 end
 
-function M.show(layer, stage, avoidBottom, handName, over, chips, mult, row, pillRect)
+function M.show(layer, stage, avoidBottom, handName, over, chips, mult, row, pillRect, levelText)
 	stop()
 	if not layer or not layer.Parent or not handName or handName == "" then return end
 	local size = row and math.min(Flair.FONT, row.h - 4) or Flair.fontSize(stage, avoidBottom) -- a given row (below the Score plate) sets the size
@@ -64,7 +64,7 @@ function M.show(layer, stage, avoidBottom, handName, over, chips, mult, row, pil
 	root.Position = UDim2.fromOffset(rect.x, rect.y)
 	root.Size = UDim2.fromOffset(rect.w, rect.h)
 	local fades = {} -- { inst, kind } the banner and plates fade out with the name
-	local br = Flair.bannerRect(rect, stage, handName, size)
+	local br = Flair.bannerRect(rect, stage, handName .. (levelText or ""), size) -- the banner is as wide as the name and its level
 	if br then -- dark ornate banner behind the gold name: dark wood, thin gold edge, a Color-only lighter top
 		local b = frame(root, "NameBanner")
 		b.Position = UDim2.fromOffset(br.x - rect.x, br.y - rect.y)
@@ -92,7 +92,7 @@ function M.show(layer, stage, avoidBottom, handName, over, chips, mult, row, pil
 	label.TextStrokeTransparency = 0.1
 	label.TextWrapped = false
 	label.TextTruncate = Enum.TextTruncate.AtEnd
-	label.Text = handName
+	label.Text = handName .. (levelText or "") -- "Flush Lv 2"
 	label.ZIndex = Z + 1
 	label.Parent = root
 	local plate

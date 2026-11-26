@@ -1302,15 +1302,15 @@ local lastHandRenderSignature = nil
 local pendingNewCardCount = nil
 
 local BASE_SCALE = 1.0
-local HOVER_SCALE = 1.03
-local SELECTED_SCALE = 1.0 -- selected cards lift and get the gold outline, they do not grow into their neighbours (the 6 px gap stays)
-local SELECTED_HOVER_SCALE = 1.04
+local HOVER_SCALE = 1.05
+local SELECTED_SCALE = 1.08 -- a picked card lifts 24 px, grows a little and gets the gold outline (the fan leaves room for 1.08)
+local SELECTED_HOVER_SCALE = 1.1
 
 -- FEATURE 2: card hover "fan" -- hovering a card lifts it; its immediate
 -- neighbors lift a little too, falling off with distance, like fanning a
 -- hand of cards toward your thumb. Pure position/scale tweening, no color
 -- or transparency tricks, so this is safe against the addGloss-style bug.
-local HOVER_LIFT = 10 -- Gameplay v2 feel: hover 10 px, selected 24 px, neighbours spread 6 px, 0.08 s ease (Engine/FeelTuning)
+local HOVER_LIFT = 12 -- Gameplay v2 feel: hover 12 px (1.05, 0.15 s), selected 24 px (1.08, elastic 0.3 s), neighbours spread 6 px (Engine/FeelTuning, Engine/ScoreSnap)
 local SELECTED_LIFT = 24
 local HOVER_FALLOFF_DISTANCE = 2 -- neighbors within this many slots lift a bit too
 
@@ -1660,9 +1660,16 @@ local function refreshCardVisual(index, usePop)
 	do local edge = button:FindFirstChild("PickEdge"); if edge then edge.Visible = isSelected; if isSelected then pcall(function() local es = edge:FindFirstChildOfClass("UIStroke"); local ink = require(script.SetInk).get(); if es then es.Color = ink and ink.accent or Color3.fromRGB(240, 200, 90) end end) end end end -- gold 3 px edge above the neighbours (see build)
 	local lift = require(ReplicatedStorage.Shared.Engine.HandLift).cardLift(isSelected, isHovering, selLift, HOVER_LIFT) + fanLift -- a hover on another card never drops a picked one
 
-	VisualHelpersModule.tweenTo(button, {
-		Position = UDim2.new(0.5, (button.Parent:GetAttribute("FanX") or 0) + spreadX, 0.5, (button.Parent:GetAttribute("FanY") or 0) - lift),
-	}, 0.08) -- Engine/FeelTuning.HOVER_EASE
+	do -- the lift: a pick settles with an elastic 0.3 s, a hover or a drop eases 0.15 s; Calm mode sets it at once (Engine/ScoreSnap.TABLE)
+		local liftGoal = { Position = UDim2.new(0.5, (button.Parent:GetAttribute("FanX") or 0) + spreadX, 0.5, (button.Parent:GetAttribute("FanY") or 0) - lift) }
+		if require(script.ClientSettings).get("reduceShake") == true then
+			button.Position = liftGoal.Position
+		else
+			local feel = require(ReplicatedStorage.Shared.Engine.ScoreSnap).TABLE
+			local pick = isSelected and usePop
+			VisualHelpersModule.tweenTo(button, liftGoal, pick and feel.select.dur or feel.hover.dur, pick and Enum.EasingStyle.Elastic or Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		end
+	end
 	require(script.PlayRailLip).setShadow(button.Parent, isSelected, lift)
 	button.Parent:SetAttribute("LiftAt", os.clock())
 	button.Parent:SetAttribute("Picked", isSelected)
@@ -1686,10 +1693,14 @@ local function refreshCardVisual(index, usePop)
 		if usePop and isSelected then pcall(function() print(string.format("[PickStroke] card %d enabled=%s thickness=%s mode=%s parent=%s abs=%dx%d bgT=%s", index, tostring(stroke.Enabled), tostring(look.thickness), tostring(stroke.ApplyStrokeMode), stroke.Parent and stroke.Parent.Name or "nil", math.floor(button.AbsoluteSize.X), math.floor(button.AbsoluteSize.Y), tostring(button.BackgroundTransparency))) end) end
 	end
 
-	if usePop then
+	if require(script.ClientSettings).get("reduceShake") == true then
+		scaleObject.Scale = targetScale
+	elseif usePop and isSelected then
+		VisualHelpersModule.tweenTo(scaleObject, { Scale = targetScale }, 0.3, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out)
+	elseif usePop then
 		VisualHelpersModule.tweenTo(scaleObject, { Scale = targetScale }, 0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 	else
-		VisualHelpersModule.tweenTo(scaleObject, { Scale = targetScale }, 0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		VisualHelpersModule.tweenTo(scaleObject, { Scale = targetScale }, 0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	end
 end
 

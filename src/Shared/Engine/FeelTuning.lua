@@ -5,8 +5,8 @@
 	All of it is skipped in Calm mode and Reduce motion (tweenTo and the beats already honour them).
 ]]
 local FeelTuning = {
-	HOVER_LIFT = 10,
-	SELECTED_LIFT = 24, -- a picked card rises 24 px; the stage sits above the hand, so it never reaches the Patron pills (tested at three sizes)
+	HOVER_LIFT = 12, -- hover 12 px, scale 1.05, 0.15 s ease out (Engine/ScoreSnap.TABLE.hover)
+	SELECTED_LIFT = 24, -- scale 1.08, elastic 0.3 s (Engine/ScoreSnap.TABLE.select); a picked card rises 24 px; the stage sits above the hand, so it never reaches the Patron pills (tested at three sizes)
 	NEIGHBOUR_SPREAD = 6, -- Gameplay v2: the two cards next to the hovered one slide 6 px away
 	HOVER_EASE = 0.08,
 	PATRON_PULSE = 0.25,

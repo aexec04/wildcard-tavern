@@ -31220,7 +31220,7 @@ table.insert(tests, { name = "RoadSkin: road card text plate is dark and at leas
 end })
 table.insert(tests, { name = "FeelTuning: hover 10, select 24, neighbours 6, 0.08 s ease, name slam 0.3 s, none in calm mode; the hub and ScorePopup follow", fn = function()
 	local F = require(script.Parent.Parent.Engine.FeelTuning)
-	expectEqual(F.HOVER_LIFT, 10, "hover lift")
+	expectEqual(F.HOVER_LIFT, 12, "hover lift")
 	expectEqual(F.SELECTED_LIFT, 24, "selected lift")
 	expectEqual(F.NEIGHBOUR_SPREAD, 6, "neighbour spread")
 	local A = require(script.Parent.Parent.Engine.AnimPass)
@@ -31230,7 +31230,7 @@ table.insert(tests, { name = "FeelTuning: hover 10, select 24, neighbours 6, 0.0
 	if not io then return end
 	local function read(path) local f = io.open(path, "r"); if not f then return "" end; local c = f:read("a"); f:close(); return c end
 	local hub = read("src/Client/init.client.lua")
-	expectTrue(hub:find("local HOVER_LIFT = 10", 1, true) ~= nil and hub:find("local SELECTED_LIFT = 24", 1, true) ~= nil, "hub lifts follow FeelTuning")
+	expectTrue(hub:find("local HOVER_LIFT = 12", 1, true) ~= nil and hub:find("local SELECTED_LIFT = 24", 1, true) ~= nil, "hub lifts follow FeelTuning")
 	expectTrue(hub:find("}, 0.08) -- Engine/FeelTuning", 1, true) ~= nil, "hub ease follows FeelTuning")
 	expectTrue(read("src/Client/ScorePopup.lua"):find('play("score_total")', 1, true) ~= nil, "score_total is wired")
 end })
@@ -33606,7 +33606,7 @@ table.insert(tests, { name = "Gameplay v2 feel: hover 10, select 28, neighbours 
 	local T = require(script.Parent.Parent.Engine.FeelTuning)
 	local PM = require(script.Parent.Parent.Engine.PlayMotion)
 	local L = require(script.Parent.Parent.Engine.Gameplay2Layout)
-	assert(T.HOVER_LIFT == 10 and T.SELECTED_LIFT == 24 and T.NEIGHBOUR_SPREAD == 6)
+	assert(T.HOVER_LIFT == 12 and T.SELECTED_LIFT == 24 and T.NEIGHBOUR_SPREAD == 6)
 	for n = 1, 8 do
 		local lastDelay, lastDur = PM.dealTiming(n, n)
 		assert(lastDelay + lastDur <= 0.6 + 1e-9, "the last of " .. n .. " cards lands by 0.6 s")
@@ -34316,7 +34316,7 @@ table.insert(tests, { name = "Score plate: hand name, counters, total and flouri
 	if not io then return end
 	local f = assert(io.open("src/Client/Gameplay2ScoreFX.lua", "r")); local src = f:read("a"); f:close()
 	local calmAt = src:find("if not plan.slam then", 1, true)
-	local tweenAt = src:find("TweenService:Create(sc", 1, true)
+	local tweenAt = src:find("Snap.slam", 1, true)
 	expectTrue(calmAt and tweenAt and calmAt < tweenAt, "the calm branch returns before the first count-up tween")
 end })
 
@@ -56908,6 +56908,172 @@ table.insert(tests, { name = "SetFaceTheme: all 14 themed sets resolve a face, t
 	end
 end })
 
+-- ===== Play and score feel (Engine/ScoreSnap, Client/ScoreSnapFX) =====
+table.insert(tests, { name = "ScoreSnap: scoring cadence stays inside 1.4 s, the pop is 1.2 for 0.18 s, labels, bumps, xmult punch, tiers at 50 and 100 percent, select and hover numbers", fn = function()
+	local S = require(script.Parent.Parent.Engine.ScoreSnap)
+	local F = require(script.Parent.Parent.Engine.FeelTuning)
+	-- cadence: 0.18 to 0.25 s per card, never over 1.4 s in all, faster with many entries, Fast and a tap halve it
+	expectEqual(S.cadence(1), 0.25, "one card holds 0.25 s")
+	expectEqual(S.cadence(5), 0.25, "five cards hold 0.25 s each")
+	expectTrue(math.abs(S.total(5) - 1.25) < 1e-9, "5 cards take 1.25 s")
+	local last = 1
+	for n = 1, 8 do
+		local c = S.cadence(n)
+		expectTrue(c >= 0.17 and c <= 0.25 + 1e-9, "cadence for " .. n .. " entries is 0.17 to 0.25 s")
+		expectTrue(c <= last + 1e-9, "more entries are never slower per entry")
+		expectTrue(S.total(n) <= 1.4 + 1e-9, n .. " entries take at most 1.4 s")
+		expectTrue(math.abs(S.cadence(n, true) - c / 2) < 1e-9 and math.abs(S.cadence(n, false, true) - c / 2) < 1e-9, "Fast speed and a tap halve it")
+		expectTrue(S.total(n, true, true) <= 0.7 + 1e-9, "Fast and tapped is under 0.7 s")
+		last = c
+	end
+	expectEqual(S.total(0), 0, "no entries, no time")
+	-- the card pop: 1.2, 4 degrees, 0.18 s; Calm mode has no pop
+	local p = S.popPlan(false)
+	expectTrue(p.peak == 1.2 and p.wiggle == 4 and math.abs(p.up + p.settle - 0.18) < 1e-9, "pop 1.2, wiggle 4, 0.18 s")
+	expectEqual(S.popPlan(true), nil, "Calm mode: no pop")
+	-- the floating label
+	expectEqual(S.floatText("chips", 11), "+11", "chips label")
+	expectEqual(S.floatText("mult", 4), "+4 Mult", "mult label")
+	expectEqual(S.floatText("xmult", 1.5), "x1.5", "xmult label")
+	expectEqual(S.floatText("xmult", 2), "x2", "a whole xmult has no decimals")
+	expectEqual(S.floatText("tips", 3), "+3 Tips", "tips label")
+	for _, t in ipairs({ S.floatText("chips", 11), S.floatText("mult", 4), S.floatText("xmult", 1.25), S.floatText("tips", 3) }) do
+		expectTrue(not t:find("--", 1, true) and not t:find("\226\128\148", 1, true) and not t:lower():find("balatro", 1, true), "label text is clean: " .. t)
+	end
+	-- bumps: Chips 1.15, Mult harder with a flash, xmult hardest
+	local bc, bm, bx = S.bumpPlan("chips", 11, false), S.bumpPlan("mult", 4, false), S.bumpPlan("xmult", 2, false)
+	expectEqual(bc.peak, 1.15, "a Chips bump is 1.15")
+	expectTrue(bm.peak > bc.peak and bx.peak > bm.peak, "Mult bumps harder than Chips, xmult hardest")
+	expectTrue(bm.flash == true and bc.flash == false, "a Mult gain flashes, a Chips gain does not")
+	expectTrue(S.bumpPlan("chips", 1, true) == nil and S.bumpPlan("mult", 1, true) == nil and S.bumpPlan("xmult", 2, true) == nil, "Calm mode: no bumps")
+	-- xmult punch: 2 to 4 px for 0.15 s, none in Calm mode, none for a tiny multiplier
+	expectEqual(S.punchPlan(1.2, false), nil, "x1.2 is not a punch")
+	expectEqual(S.punchPlan(1.5, false).shake, 2, "x1.5 shakes 2 px")
+	expectEqual(S.punchPlan(3, false).shake, 4, "x3 shakes 4 px")
+	expectEqual(S.punchPlan(50, false).shake, 4, "never over 4 px")
+	expectEqual(S.punchPlan(2, false).shakeDur, 0.15, "the shake lasts 0.15 s")
+	expectEqual(S.punchPlan(3, true), nil, "Calm mode: no punch")
+	-- count up
+	local steps = S.countSteps(0, 11, 5)
+	expectTrue(#steps <= 5 and steps[#steps] == 11, "the count ends exactly on the new number")
+	for i = 2, #steps do expectTrue(steps[i] >= steps[i - 1], "the count only goes up") end
+	expectEqual(#S.countSteps(7, 7, 5), 1, "no change is one step")
+	expectEqual(#S.countSteps(0, 2, 5), 2, "a small change is a few steps")
+	-- tiers: normal under 50 percent of what is left, big from 50, huge from 100
+	expectEqual(S.tierOf(49, 100), "normal", "49 of 100 is normal")
+	expectEqual(S.tierOf(50, 100), "big", "50 of 100 is big")
+	expectEqual(S.tierOf(99, 100), "big", "99 of 100 is big")
+	expectEqual(S.tierOf(100, 100), "huge", "100 of 100 is huge")
+	expectEqual(S.tierOf(500, 100), "huge", "far over is huge")
+	expectEqual(S.tierOf(500, 0), "normal", "nothing left to beat is a plain landing")
+	expectEqual(S.tierOf(500, nil), "normal", "no Target is a plain landing")
+	local n, b, h = S.finalPlan(10, 100, false), S.finalPlan(60, 100, false), S.finalPlan(150, 100, false)
+	expectTrue(n.hold == 0.25 and b.hold == 0.25 and h.hold == 0.25, "the total holds 0.25 s")
+	expectTrue(n.peak >= 1.4 and b.peak > n.peak and h.peak > b.peak, "the slam starts at 1.4 or more and grows with the hand")
+	expectTrue(n.shake < b.shake and b.shake < h.shake, "the shake grows with the hand")
+	expectTrue(n.stroke < b.stroke and b.stroke < h.stroke and n.flash <= b.flash and b.flash <= h.flash, "stroke and flash grow too")
+	expectTrue(n.parts == 0 and b.parts == 0 and h.parts > 0 and h.parts <= S.MAX_PARTS and S.MAX_PARTS <= 24, "confetti only on a huge hand, at most 24 parts")
+	expectEqual(S.finalPlan(150, 100, false, true).hold, 0.125, "Fast halves the hold")
+	local c = S.finalPlan(150, 100, true)
+	expectTrue(c.calm == true and c.hold == 0 and c.parts == 0 and c.peak == nil, "Calm mode: no hold, no slam, no parts")
+	-- select and hover
+	expectTrue(S.TABLE.select.px == 24 and S.TABLE.select.scale == 1.08 and S.TABLE.select.dur == 0.3 and S.TABLE.select.style == "Elastic", "a pick lifts 24 px, 1.08, elastic 0.3 s")
+	expectTrue(S.TABLE.hover.px == 12 and S.TABLE.hover.scale == 1.05 and S.TABLE.hover.dur == 0.15, "a hover lifts 12 px, 1.05, 0.15 s")
+	expectTrue(F.SELECTED_LIFT == S.TABLE.select.px and F.HOVER_LIFT == S.TABLE.hover.px, "FeelTuning follows the table")
+	expectTrue(S.TABLE.discard.dur <= 0.4 and S.TABLE.discard.stagger <= 0.05, "the discard is a quick whoosh")
+	if not (io and io.open) then return end
+	local function read(path) local f = io.open(path, "r"); if not f then return nil end local t = f:read("a"); f:close(); return t end
+	local pop, fx = read("src/Client/ScorePopup.lua"), read("src/Client/ScoreSnapFX.lua")
+	if not (pop and fx) then return end
+	expectTrue(pop:find("local ENTRY_STAGGER = 0.9", 1, true) ~= nil and pop:find("Snap.rules.cadence(holdCount", 1, true) ~= nil, "cards hold by the cadence, a line without a source keeps the long hold")
+	expectTrue(pop:find("Snap.pop", 1, true) ~= nil and pop:find("Snap.boxes", 1, true) ~= nil and pop:find("Snap.punch", 1, true) ~= nil, "the loop calls the pop, the count up and the punch")
+	expectTrue(pop:find("Snap.calm()", 1, true) ~= nil, "Calm mode skips the focus and flash tweens")
+	local fxSrc = read("src/Client/Gameplay2ScoreFX.lua")
+	expectTrue(fxSrc and fxSrc:find("Snap.slam", 1, true) ~= nil and fxSrc:find("finalPlan", 1, true) ~= nil, "the total slams through the plan")
+	expectTrue(not fx:find("Heartbeat:Connect", 1, true) and not fx:find("while true do", 1, true) and not fx:lower():find("balatro", 1, true) and not fx:find("\226\128\148", 1, true), "ScoreSnapFX: no own loop, clean text")
+end })
+
+table.insert(tests, { name = "ScoreSnapFX: Calm mode creates no tween, no spark and no shake and still writes the numbers; normal play pools at most 24 sparks and one ring", fn = function()
+	if not (io and io.open) then return end
+	local FakeGui = require(script.Parent.FakeGui)
+	local Engine = script.Parent.Parent.Engine
+	local function build(calm)
+		local jobs, lives, shakes = {}, {}, {}
+		local stubs = {
+			ClientSettings = { get = function(key) return calm == true and key == "reduceShake" end },
+			FxLoop = { add = function(fn) jobs[#jobs + 1] = fn; return { cancel = function() end } end },
+			Gameplay2 = { scoringLive = function(c, m, hot) lives[#lives + 1] = c .. " x " .. m; return nil end },
+		}
+		local env, st = FakeGui.env({ stubs = stubs })
+		local folder = FakeGui.folder({ ScoreSnap = require(Engine.ScoreSnap) })
+		st.services.ReplicatedStorage = { WaitForChild = function() return { WaitForChild = function() return folder end } end }
+		local tweens = 0
+		local real = st.services.TweenService.Create
+		st.services.TweenService.Create = function(...) tweens = tweens + 1; return real(...) end
+		local FX = FakeGui.load("src/Client/ScoreSnapFX.lua", env)
+		local gui = FakeGui.new("ScreenGui")
+		local root = FakeGui.new("Frame")
+		root.Parent = gui
+		root.AbsolutePosition, root.AbsoluteSize = { X = 0, Y = 0 }, { X = 1920, Y = 1080 }
+		FX.init({ root = root, screenShake = function(_, px, dur) shakes[#shakes + 1] = { px = px, dur = dur } end })
+		local chips, mult = FakeGui.new("TextLabel"), FakeGui.new("TextLabel")
+		chips.Parent, mult.Parent = root, root
+		FX.bind({ chipsLabel = chips, multLabel = mult, chipsScale = FakeGui.new("UIScale"), multScale = FakeGui.new("UIScale"), fmt = function(n) return tostring(n) end })
+		return { FX = FX, st = st, root = root, jobs = jobs, lives = lives, shakes = shakes, chips = chips, mult = mult, tweens = function() return tweens end }
+	end
+	local function entryFor()
+		local g, sc = FakeGui.new("Frame"), FakeGui.new("UIScale")
+		g.Rotation = 0
+		g.Parent = FakeGui.new("Frame")
+		return { ghost = g, scale = sc }
+	end
+	-- Calm mode
+	local c = build(true)
+	expectEqual(c.FX.pop(entryFor()), false, "Calm mode: no pop")
+	c.FX.float({ X = { Scale = 0, Offset = 100 }, Y = { Scale = 0, Offset = 100 } }, "+11", nil)
+	c.FX.boxes("mult", 4, 10, 2, 10, 6)
+	c.FX.punch(3, { X = { Scale = 0, Offset = 5 }, Y = { Scale = 0, Offset = 5 } }, nil)
+	c.FX.burst(c.root, 10, nil)
+	c.st.runDelays()
+	expectEqual(c.tweens(), 0, "Calm mode creates no tween")
+	expectEqual(#c.shakes, 0, "Calm mode: no shake")
+	expectEqual(#c.jobs, 0, "Calm mode: no count up job, no sparks")
+	expectEqual(c.chips.Text, "10", "Calm mode: the numbers are set at once (chips)")
+	expectEqual(c.mult.Text, "6", "Calm mode: the numbers are set at once (mult)")
+	expectEqual(c.lives[#c.lives], "10 x 6", "Calm mode: the Score plate reads the new Chips x Mult at once")
+	local scoreNum = FakeGui.new("TextLabel")
+	c.FX.slam(scoreNum, FakeGui.new("UIScale"), require(Engine.ScoreSnap).finalPlan(500, 100, true), c.root)
+	expectEqual(c.tweens(), 0, "Calm mode: the slam creates no tween")
+	-- normal play
+	local n = build(false)
+	local e = entryFor()
+	expectEqual(n.FX.pop(e), true, "a scoring card pops")
+	expectEqual(n.tweens(), 2, "the pop is a scale tween and a wiggle tween")
+	n.st.runDelays()
+	expectEqual(n.tweens(), 4, "and settles with two more")
+	n.FX.boxes("mult", 4, 10, 2, 10, 6, 0.15)
+	expectEqual(n.chips.Text, "10", "the count up starts on the pop")
+	expectTrue(#n.jobs == 1, "the count up is one FxLoop job")
+	local now = os.clock() + 5
+	n.jobs[1](0.016, now)
+	expectEqual(n.mult.Text, "6", "the count up lands on the new Mult")
+	n.FX.final("20", "7")
+	expectEqual(n.chips.Text, "20", "the real final numbers win")
+	n.FX.punch(2, { X = { Scale = 0, Offset = 5 }, Y = { Scale = 0, Offset = 5 } }, nil)
+	expectTrue(#n.shakes == 1 and n.shakes[1].px >= 2 and n.shakes[1].px <= 4 and n.shakes[1].dur == 0.15, "an xmult shakes 2 to 4 px for 0.15 s")
+	for _ = 1, 3 do n.FX.burst(n.root, 24, nil) end
+	local sparks = 0
+	for _, ch in ipairs(n.root:GetChildren()) do if ch.Name == "ScoreSpark" then sparks = sparks + 1 end end
+	expectTrue(sparks <= 24, "the spark pool never grows past 24 (" .. sparks .. ")")
+	n.FX.punch(3, { X = { Scale = 0, Offset = 9 }, Y = { Scale = 0, Offset = 9 } }, nil)
+	n.FX.punch(3, { X = { Scale = 0, Offset = 9 }, Y = { Scale = 0, Offset = 9 } }, nil)
+	local rings2 = 0
+	for _, ch in ipairs(n.root:GetChildren()) do if ch.Name == "ScoreRing" then rings2 = rings2 + 1 end end
+	expectEqual(rings2, 1, "one ring is reused")
+	for _ = 1, 6 do n.FX.float({ X = { Scale = 0, Offset = 1 }, Y = { Scale = 0, Offset = 1 } }, "+1", nil) end
+	local labels = 0
+	for _, ch in ipairs(n.root:GetChildren()) do if ch.Name == "ScoreFloat" then labels = labels + 1 end end
+	expectTrue(labels <= 4, "float labels are reused, at most 4 (" .. labels .. ")")
+end })
+
 return tests
-
-
