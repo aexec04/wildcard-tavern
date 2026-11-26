@@ -312,6 +312,9 @@ CosmeticSets.Definitions = {
 		cardBackId = "back_winter_table",
 		face = { paper = { 214, 232, 250 }, border = { 120, 160, 215 }, pip = { 50, 80, 140 } },
 		accent = { 120, 165, 220 },
+		-- its painted room is the plain olive tavern, so the set grades it icy in code (no art): a pale frost wash over the room picture,
+		-- an ice felt and a frosted rail lip on the table front (CosmeticSets.roomGradeOf; Client/Gameplay2 and Client/PlayScenePaint)
+		roomGrade = { wash = { 196, 228, 252 }, washTransparency = 0.42, felt = { 150, 200, 236 }, wood = { 204, 226, 246 } },
 		backdropImage = SetBackdropArt.winter_table or "rbxassetid://0",
 		backdropStyle = {
 			tint = { 205, 220, 250 },
@@ -394,6 +397,16 @@ function CosmeticSets.tableTintOf(setOrId)
 		felt = { lift(a[1], 0.62), lift(a[2], 0.62), lift(a[3], 0.62) },
 		wood = { lift(a[1], 0.35), lift(a[2], 0.35), lift(a[3], 0.35) },
 	}
+end
+
+-- Optional code grade of a set's painted room: { wash = rgb, washTransparency, felt = rgb, wood = rgb }, nil for every set whose painted room
+-- already carries its colour. The wash is a Frame over the room picture, felt multiplies the table front, wood the rail lip.
+function CosmeticSets.roomGradeOf(setOrId)
+	local set = type(setOrId) == "string" and CosmeticSets.getById(setOrId) or setOrId
+	if type(set) ~= "table" or set.id == CosmeticSets.DefaultId then return nil end
+	local g = set.roomGrade
+	if type(g) == "table" and type(g.wash) == "table" and type(g.felt) == "table" and type(g.wood) == "table" and type(g.washTransparency) == "number" then return g end
+	return nil
 end
 
 function CosmeticSets.getById(id)

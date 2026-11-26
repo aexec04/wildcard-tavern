@@ -1002,6 +1002,28 @@ function M.install(deps)
 			scene:SetAttribute("SetRoomId", own and okS and sk and sk.id or nil)
 			if own then img = setImg; bossRef = nil end
 		end
+		do -- a set whose painted room is not in its colours (Winter Welcome Table: an olive tavern) is graded in code: a frost wash over the picture
+			local okG, grade = pcall(function()
+				local skin = require(script.Parent.HudTheme).skin()
+				return require(Engine:WaitForChild("CosmeticSets")).roomGradeOf(skin and skin.id)
+			end)
+			local wash = scene:FindFirstChild("SetRoomGrade")
+			if okG and grade then
+				if not wash then
+					wash = Instance.new("Frame")
+					wash.Name = "SetRoomGrade"
+					wash.Size = UDim2.fromScale(1, 1)
+					wash.BorderSizePixel = 0
+					wash.Active = false
+					wash.ZIndex = 1
+					wash.Parent = scene
+				end
+				wash.BackgroundColor3 = Color3.fromRGB(grade.wash[1], grade.wash[2], grade.wash[3])
+				wash.BackgroundTransparency = grade.washTransparency
+			elseif wash then
+				wash:Destroy()
+			end
+		end
 		if scene.Image ~= img then
 			scene.Image = img
 			if game:GetService("RunService"):IsStudio() then print(string.format("[PlayTableBg] bg=%s %s", key == "table_play" and "table_play_ref" or (bossRef and "table_boss_ref" or key), img)) end

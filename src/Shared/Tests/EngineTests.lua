@@ -56960,7 +56960,7 @@ table.insert(tests, { name = "SetFaceTheme: all 14 themed sets resolve a face, s
 	local g = io.open("src/Client/SetSkin.lua", "r")
 	if g then
 		local src = g:read("*a"); g:close()
-		expectTrue(src:find("SetFaceLayers", 1, true) ~= nil and src:find("faceTint", 1, true) ~= nil, "cardLayers draws the theme and the painted face wears the tint")
+		expectTrue(src:find("SetFaceLayers", 1, true) ~= nil and src:find("faceTheme", 1, true) ~= nil, "cardLayers draws the theme and the face reads the theme")
 	end
 end })
 
@@ -57198,6 +57198,43 @@ table.insert(tests, { name = "Banned boss rule in the round: the Boss card and p
 	end
 	if plate then
 		expectTrue(plate:find("BanKey", 1, true) ~= nil and plate:find("banFade(calm())", 1, true) ~= nil, "the rule plate fades in once per banned round")
+	end
+end })
+
+-- ===== Card Set face fill: opaque paper in every set, ink 4.5:1, icy Winter Welcome Table =====
+table.insert(tests, { name = "SetFaceTheme live fill: all 14 sets draw an opaque paper in their colours, rank and suit ink 4.5:1 on it and on the rim fade, Winter Welcome Table grades its room icy", fn = function()
+	local SFT = require(script.Parent.Parent.Engine.SetFaceTheme)
+	local CS = require(script.Parent.Parent.Engine.CosmeticSets)
+	local n = 0
+	for _, id in ipairs({ "winter_evening", "winter_table", "snowy_hearth", "festival_night", "closing_time", "golden_gala", "meadow_picnic", "riverside_evening",
+		"summit_camp", "dune_market", "marsh_lanterns", "harbor_lights", "tavern_feast", "harvest_table" }) do
+		n = n + 1
+		local fill = SFT.faceFill(id) -- the same function Client/CardFace builds the hand card face from
+		expectTrue(fill ~= nil, id .. " has a live face fill")
+		if fill then
+			expectEqual(fill.transparency, 0, id .. " face fill is fully opaque (the table never shows through a card)")
+			expectEqual(#fill.stops, 4, id .. " face is one paper with a rim fade")
+			expectTrue(fill.stops[2][2] == fill.paper and fill.stops[3][2] == fill.paper and fill.stops[1][2] == fill.rim, id .. " the fill is the set paper fading to the set rim")
+			local c = SFT.faceContrast(id)
+			expectTrue(c.red >= 4.5 and c.black >= 4.5, id .. " rank and suit ink on the paper 4.5:1 (red " .. string.format("%.1f", c.red) .. ", black " .. string.format("%.1f", c.black) .. ")")
+			expectTrue(c.redIndex >= 4.5 and c.blackIndex >= 4.5, id .. " the corner index still reads on the rim fade (worst " .. string.format("%.1f", c.worst) .. ")")
+			-- the face is the set's paper, not the old ivory or a picture: the paper leans toward the set's own colour
+			expectTrue(fill.paper[1] == SFT.of(id).paper[1] and fill.paper[3] == SFT.of(id).paper[3], id .. " draws exactly the set paper colour")
+		end
+	end
+	expectEqual(n, 14, "fourteen sets checked")
+	expectTrue(SFT.faceFill("classic_tavern") == nil and SFT.faceFill(nil) == nil, "the default set keeps the classic face")
+	local wt = SFT.of("winter_table")
+	expectTrue(wt.paper[3] > wt.paper[1] + 30 and wt.edge[3] > wt.edge[1] + 60, "Winter Welcome Table paper and edge are icy blue, not purple")
+	local g = CS.roomGradeOf("winter_table")
+	expectTrue(g ~= nil and g.wash[3] > g.wash[1] and g.felt[3] > g.felt[1] and g.washTransparency < 0.6, "Winter Welcome Table grades the room and table icy in code")
+	expectTrue(CS.roomGradeOf("classic_tavern") == nil and CS.roomGradeOf("golden_gala") == nil, "sets whose painted room carries its colour are left alone")
+	if not (io and io.open) then return end
+	local f = io.open("src/Client/CardFace.lua", "r")
+	if f then
+		local src = f:read("*a"); f:close()
+		expectTrue(src:find("faceFill(setId)", 1, true) ~= nil and src:find("\"SetPaper\"", 1, true) ~= nil and src:find("sheet.ZIndex = zIndex + 1", 1, true) ~= nil, "the hand face draws SetFaceTheme.faceFill as an opaque Frame above the ZIndex 1 table scene")
+		expectTrue(not src:find("TweenService", 1, true), "the face fill has no tween (Calm mode)")
 	end
 end })
 

@@ -177,6 +177,8 @@ function PlayScenePaint.install(deps)
 		local mult = PlayRoomArt.tint(CosmeticSets.accentOf(CosmeticSets.getById(sid)))
 		root:SetAttribute("RoomTint", Color3.fromRGB(mult[1], mult[2], mult[3]))
 		actionFrame:SetAttribute("RoomTint", Color3.fromRGB(mult[1], mult[2], mult[3]))
+		local grade = CosmeticSets.roomGradeOf(sid) -- a set whose painted room is not in its colours (Winter Welcome Table) grades the front in code
+		if grade then t = grade end
 		image.ImageColor3 = t and c3(t.felt) or Color3.new(1, 1, 1)
 		lip.BackgroundColor3 = t and c3(t.wood):Lerp(PlayRailLip.WOOD, 0.5) or PlayRailLip.WOOD
 		if setKey ~= setId then

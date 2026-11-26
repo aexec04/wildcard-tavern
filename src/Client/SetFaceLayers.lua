@@ -1,7 +1,7 @@
 --[[
 	Client/SetFaceLayers.lua
-	The Card Set theme on a card FACE (Engine/SetFaceTheme has the data and the contrast rule). The paper itself is the card's
-	ParchmentShade gradient (CardFace sets its colours from the theme); this file draws a themed border just inside the card edge
+	The Card Set theme on a card FACE (Engine/SetFaceTheme has the data and the contrast rule). The paper itself is an opaque Frame
+	"SetPaper" that CardFace fills from SetFaceTheme.faceFill; this file draws a themed border just inside the card edge
 	(optionally doubled) and one small motif in two corners the index leaves free (snowflake, leaf, star ...), each built from at
 	most 3 plain Frames. Code only: no art ids, no tweens (Calm mode and Reduce motion are unaffected). The default set has no
 	theme and gets nothing from here.
@@ -111,7 +111,7 @@ function SetFaceLayers.draw(face, zIndex, rankText, setId)
 	if not theme or not face then return false end
 	local z = zIndex + 2
 	local edge, accent = c3(theme.edge), c3(theme.accent)
-	local paper = c3(SetFaceTheme.paperOf(setId))
+	local paper = c3(SetFaceTheme.drawnPaper(theme)) -- the live face paper (an opaque fill in exactly this colour)
 	border(face, "SetFaceEdge", UDim2.fromScale(0.94, 0.955), edge, theme.thick, z, 5)
 	if theme.double then
 		border(face, "SetFaceEdge2", UDim2.fromScale(0.88, 0.91), accent, 1, z, nil)
