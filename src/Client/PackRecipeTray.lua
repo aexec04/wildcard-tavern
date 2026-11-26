@@ -2,9 +2,9 @@
 	Client/PackRecipeTray.lua
 	The Recipes tray on the pack screen. A pack covers the whole Counter, so the My Recipes tab was out of reach exactly when a Recipe
 	pick (or a Make room choice) depends on what you already hold. A "Recipes" plate at the top left of the pack screen opens this
-	read only list: the Recipe box count, the last Recipe you used (what Second Helping would copy), then every Recipe held, each with
-	its kind, name and full text at 15 px or more. Using a Recipe still happens in My Recipes once the pack is done. Words and rows
-	come from Engine/RecipeTray (tested). No tweens at all, so Calm mode and Reduce motion need nothing special.
+	tray: the same clear cards as My Recipes (Client/RecipeCards: title "Recipes 2/2", what Recipes are, the last Recipe used, then one card
+	per Recipe with its icon, name, plain effect and 44 px Use and Sell buttons). While a pack is open the buttons are grey and say "Finish
+	the pack first"; using or selling happens in My Recipes once the pack is done. Words and rects come from Engine/RecipeTray (tested). No tweens.
 
 	PackRecipeTray.new({ parent, z, playClick, polishButton }) -> { button, panel, update(state), close() }
 ]]
@@ -90,16 +90,10 @@ function PackRecipeTray.new(deps)
 	pst.Thickness = 2.5
 	pst.Parent = panel
 
-	text(panel, "Title", { text = "Your Recipes", size = 18, z = z + 1, size2 = UDim2.new(1, -16, 0, 24) }).Position = UDim2.fromOffset(10, 8)
-	local boxLine = text(panel, "BoxLine", { text = "", size = 15, z = z + 1, size2 = UDim2.new(1, -20, 0, 20) })
-	boxLine.Position = UDim2.fromOffset(10, 34)
-	local lastLine = text(panel, "LastUsed", { text = "", size = 15, z = z + 1, size2 = UDim2.new(1, -20, 0, 40), font = Enum.Font.Gotham })
-	lastLine.Position = UDim2.fromOffset(10, 56)
-
 	local list = Instance.new("ScrollingFrame")
 	list.Name = "RecipeList"
-	list.Position = UDim2.fromOffset(8, 100)
-	list.Size = UDim2.new(1, -16, 1, -100 - 56)
+	list.Position = UDim2.fromOffset(8, 8)
+	list.Size = UDim2.new(1, -16, 1, -8 - 56)
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
 	list.ScrollBarThickness = 8
@@ -137,20 +131,14 @@ function PackRecipeTray.new(deps)
 
 	function self.update(state)
 		lastState = state
-		boxLine.Text = RecipeTray.boxLine(state)
-		lastLine.Text = RecipeTray.lastUsedLine(state and state.lastRecipeUsed)
 		for _, child in ipairs(list:GetChildren()) do
 			if child:IsA("GuiObject") then child:Destroy() end
 		end
-		local rows = RecipeTray.rows(state)
-		if #rows == 0 then
-			text(list, "Empty", { text = RecipeTray.emptyLine, size = 15, z = z + 2, auto = true, order = 1, font = Enum.Font.Gotham })
-			return
-		end
-		for i, r in ipairs(rows) do
-			local item = text(list, "Row" .. i, { text = string.format("%s %s (%s)\n%s", r.icon or "", r.name, r.kindWord, r.description or ""),
-				size = 15, z = z + 2, auto = true, order = i, size2 = UDim2.new(1, -12, 0, 40) })
-		end
+		-- one card per Recipe with its Use and Sell buttons (Client/RecipeCards); a pack is open, so the buttons say "Finish the pack first"
+		local width = math.max(188, panel.AbsoluteSize.X - 16 - 8 - 8)
+		require(script.Parent.RecipeCards).build(list, RecipeTray.view(state, { mode = "pack" }), {
+			Rules = RecipeTray, width = width, z = z + 2, order = 1, playClick = deps.playClick,
+		})
 	end
 
 	function self.close()

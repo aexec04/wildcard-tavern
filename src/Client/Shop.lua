@@ -141,6 +141,7 @@ return function(deps)
 	local BuyPatronRemote = deps.BuyPatronRemote
 	local SellPatronRemote = deps.SellPatronRemote
 	local UseRecipeRemote = deps.UseRecipeRemote
+	local SellRecipeRemote = deps.SellRecipeRemote or game:GetService("ReplicatedStorage"):WaitForChild("Remotes"):WaitForChild("SellRecipe") -- My Recipes sells too
 	local RerollShopRemote = deps.RerollShopRemote
 	local BuyPackRemote = deps.BuyPackRemote
 	-- TUTORIAL forced input: assigned once the walkthrough module exists (end of this file). Always true outside it.
@@ -1893,25 +1894,6 @@ return function(deps)
 			chip.TextColor3 = boxIsFull and Color3.fromRGB(255, 150, 120) or Color3.fromRGB(255, 214, 130)
 		end
 
-		-- The last Recipe used, so Second Helping is never a mystery (Engine/RecipeTray.lastUsedLine)
-		do
-			local RT = require(Engine:WaitForChild("RecipeTray"))
-			local lastLine = Instance.new("TextLabel")
-			lastLine.Name = "LastUsedLine"
-			lastLine.LayoutOrder = 0
-			lastLine.Size = UDim2.new(1, -16, 0, 40)
-			lastLine.BackgroundTransparency = 1
-			lastLine.Font = Enum.Font.GothamBold
-			lastLine.TextSize = 15
-			lastLine.TextColor3 = Color3.fromRGB(255, 232, 170)
-			lastLine.TextTransparency = 0
-			lastLine.TextStrokeTransparency = 1
-			lastLine.TextWrapped = true
-			lastLine.TextXAlignment = Enum.TextXAlignment.Left
-			lastLine.Text = RT.lastUsedLine(state and state.lastRecipeUsed)
-			lastLine.Parent = shopMyRecipesListFrame
-		end
-
 		-- If the recipe we're mid-targeting is gone from its inventory, close the stale picker.
 		if pendingUse then
 			local stillOwned = false
@@ -1926,47 +1908,38 @@ return function(deps)
 			end
 		end
 
-		if heldCount == 0 then
-			shopCards.emptyScene(shopMyRecipesListFrame, 1, "recipes")
-			return
-		end
-
-		local nextOrder = 0
-		local function order()
-			nextOrder = nextOrder + 1
-			return nextOrder
-		end
-
-		for _, categoryDef in ipairs(RECIPE_CATEGORY_LIST) do
-			local inventory = inventories[categoryDef.key]
-			if #inventory > 0 then
-				addSectionHeader(shopMyRecipesListFrame, order(), categoryDef.label)
-				local row = shopCards.row(shopMyRecipesListFrame, order(), ShopCardsModule.rowHeight("owned"))
-				for index, recipeId in ipairs(inventory) do
-					local recipe = findRecipeById(categoryDef.catalog, recipeId)
-					if recipe then
-						local categoryKey = categoryDef.key
-						shopCards.card(row, {
-							kind = "owned", layoutOrder = index, name = recipe.name, description = recipe.description,
-							actionText = "Use", emoji = recipe.icon, artTab = "recipes", artId = recipe.id,
-							rarityTab = "recipes", rarityId = recipe.id,
-							onAction = function()
-								playClickSfx(0.4)
-								if recipe.cardCount then
-									openTargetPanel(categoryKey, recipe.id, recipe)
-								else
-									local copy = require(Engine:WaitForChild("ConfirmCopy")).use(recipe.name, recipe.description)
-									showConfirmDialog(copy.message, function()
-										require(script.Parent.Cue).play("buy")
-										UseRecipeRemote:FireServer(categoryKey, recipe.id)
-									end, copy)
-								end
-								return false
-							end,
-						})
+		-- One clear card per Recipe (Client/RecipeCards): icon, name, plain effect, Use and Sell at 44 px, "Recipes 2/2" and what Recipes are
+		-- (Engine/RecipeTray.view). A Recipe that needs cards opens the card picker; the others ask first. Sell asks first too.
+		do
+			local RT = require(Engine:WaitForChild("RecipeTray"))
+			local listW = (shopStage and shopStage.tabWidth() or 0) - 28
+			if listW < 188 then listW = math.max(188, shopMyRecipesListFrame.AbsoluteSize.X - 28) end
+			require(script.Parent.RecipeCards).build(shopMyRecipesListFrame, RT.view(state, { mode = (state and state.pendingPack) and "pack" or "shop" }), {
+				Rules = RT, width = listW, z = 7, order = 1, playClick = function() playClickSfx(0.4) end,
+				onUse = function(card)
+					local recipe
+					for _, categoryDef in ipairs(RECIPE_CATEGORY_LIST) do
+						if categoryDef.key == card.category then recipe = findRecipeById(categoryDef.catalog, card.id) end
 					end
-				end
-			end
+					if not recipe then return end
+					if recipe.cardCount then
+						openTargetPanel(card.category, recipe.id, recipe)
+					else
+						local copy = require(Engine:WaitForChild("ConfirmCopy")).use(recipe.name, recipe.description)
+						showConfirmDialog(copy.message, function()
+							require(script.Parent.Cue).play("buy")
+							UseRecipeRemote:FireServer(card.category, recipe.id)
+						end, copy)
+					end
+				end,
+				onSell = function(card)
+					local copy = require(Engine:WaitForChild("ConfirmCopy")).sell(card.name, card.sell)
+					showConfirmDialog(copy.message, function()
+						require(script.Parent.Cue).play("buy")
+						SellRecipeRemote:FireServer(card.category, card.id)
+					end, copy)
+				end,
+			})
 		end
 	end
 
