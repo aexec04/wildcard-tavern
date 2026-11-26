@@ -9205,7 +9205,8 @@ table.insert(tests, { name = "CardShape.fitScale: both Counter rows fit the pane
 			expectTrue(CardShape.fitsRow(4, availW, wide, 16, 14), "four cards fit the width at " .. vp[1])
 		end
 	end
-	expectTrue(CardShape.fitScale(1900, 940, 1920, 1080, 3) == CardShape.MAX_SCALE, "roomy panel keeps the biggest cards")
+	-- (a pack is as tall as a Patron card now, so the two rows need 308 + 500 * s: 1.35 needs 984 px of panel, not 940)
+	expectTrue(CardShape.fitScale(1900, 1000, 1920, 1080, 3) == CardShape.MAX_SCALE, "roomy panel keeps the biggest cards")
 end })
 
 table.insert(tests, { name = "CardShape.pickLayout: every pack choice gets a nonzero card, wrapping to rows on narrow screens", fn = function()
@@ -20438,7 +20439,7 @@ table.insert(tests, { name = "Counter room: cards lie on the painted felt and ne
 		local ledgerMid = r.props.ledger.x + r.props.ledger.w / 2
 		expectTrue(math.abs(ledgerMid - (p.x + R.ledger[1] * p.w)) <= 1, "the Haggle hotspot is on the painted ledger" .. where)
 		local blockers = {
-			{ x = r.props.bell.x - 30, y = r.props.bell.y, w = r.props.bell.w + 60, h = r.props.bell.h + 32, name = "bell" },
+			{ x = r.props.bell.x - 30, y = r.props.bell.y, w = r.props.bell.w + 60, h = r.props.bell.h, name = "bell" }, -- (its plate moves clear of the cards instead: "Counter keeper" test)
 			{ x = r.props.ledger.x, y = r.props.ledger.y, w = r.props.ledger.w, h = r.props.ledger.h + 32, name = "ledger" },
 			{ x = r.arch.x, y = r.arch.y, w = r.arch.w, h = r.arch.h, name = "arch" },
 			{ x = r.marlo.x, y = r.marlo.y, w = r.marlo.w, h = r.marlo.h, name = "Marlo" },
@@ -24507,7 +24508,9 @@ table.insert(tests, { name = "Counter and boss look: flat Next Round and Reroll 
 	for _, sz in ipairs({ { 1920, 1080 }, { 1920, 957 }, { 1280, 720 }, { 844, 390 } }) do
 		local r = SSL.rects(sz[1], sz[2], { offers = 3, packs = 2, room = true })
 		local m = r.marlo
-		local face = { x = m.x + m.w * SSL.FACE_X0, y = m.y, w = m.w * (SSL.FACE_X1 - SSL.FACE_X0), h = m.h * SSL.FACE_H }
+		-- the keeper art has KEEPER_TOP of empty space above his head: the face starts at the head
+		local faceTop = r.room and m.y + m.h * SSL.KEEPER_TOP or m.y
+		local face = { x = m.x + m.w * SSL.FACE_X0, y = faceTop, w = m.w * (SSL.FACE_X1 - SSL.FACE_X0), h = m.y + m.h * SSL.FACE_H - faceTop }
 		local function hits(a) return a.x < face.x + face.w and face.x < a.x + a.w and a.y < face.y + face.h and face.y < a.y + a.h end
 		expectTrue(not hits(r.nextBoss), "Next boss strip clear of Marlo's face at " .. sz[1])
 		expectTrue(not hits(r.bubble), "speech plate clear of Marlo's face at " .. sz[1])
@@ -50084,7 +50087,10 @@ table.insert(tests, { name = "Counter price chips: every price tag sits inside i
 				expectFalse(hit(c, r.leave), tag .. " " .. c.name .. " price chip clear of the Leave plate")
 				expectFalse(hit(c, r.tabs) or hit(c, r.nextBoss), tag .. " " .. c.name .. " price chip clear of the tabs and boss plate")
 				if r.table then
-					expectTrue(c.x >= r.table.x and c.x + c.w <= r.table.x + r.table.w and c.y + c.h <= r.table.y + r.table.h,
+					-- a pack is as tall as a Patron card now (art 250): at the smallest drawn scale (SCALE_MIN) on the tightest window the card is taller than
+					-- the 110 px the unpainted layout plans for it, so its chip may hang a few px (at most 4) past the table's lower edge there
+					local atMin = s.pack <= SL.SCALE_MIN + 1e-9
+					expectTrue(c.x >= r.table.x and c.x + c.w <= r.table.x + r.table.w and c.y + c.h <= r.table.y + r.table.h + (atMin and 4 or 0),
 						tag .. " " .. c.name .. " price chip inside the table, in the rim and margin under the card")
 				end
 				-- Known: a Patron chip hangs 22 px under its card but the pack row starts DEAL_GAP (8 px) below the Patron row, so a chip may

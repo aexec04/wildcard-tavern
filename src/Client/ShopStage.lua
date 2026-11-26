@@ -31,6 +31,8 @@ local ShopStage = {}
 local GOLD = Color3.fromRGB(222, 182, 104)
 local INK = Color3.fromRGB(60, 40, 22)
 
+local PLATE_TEXT_MIN = 14 -- the text floor: a label shrinks to fit but never below it
+
 local function calm()
 	return ClientSettings.get("reduceShake") == true
 end
@@ -113,9 +115,10 @@ local function tag(parent, name, text, r)
 		t.BorderSizePixel = 0
 		t.Font = Enum.Font.GothamBold
 		t.TextSize = 16
-		t.TextScaled = true -- a long line shrinks to the plate (never cut off); a short one stays at 16 px
+		t.TextScaled = true -- a long line shrinks to the plate (14 px at the least); a short one stays at 16 px
+		t.TextTruncate = Enum.TextTruncate.AtEnd
 		local fit = Instance.new("UITextSizeConstraint")
-		fit.MinTextSize, fit.MaxTextSize = 11, 16
+		fit.MinTextSize, fit.MaxTextSize = PLATE_TEXT_MIN, 16 -- never under the 14 px floor; a line that still does not fit ends in an ellipsis
 		fit.Parent = t
 		local inner = Instance.new("UIPadding")
 		inner.PaddingLeft, inner.PaddingRight = UDim.new(0, 6), UDim.new(0, 6)

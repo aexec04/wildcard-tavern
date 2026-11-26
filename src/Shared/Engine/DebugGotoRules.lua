@@ -62,6 +62,7 @@ function DebugGotoRules.synth(which, state, data)
 			s.packOffers[#s.packOffers + 1] = { id = p.id, name = p.name, icon = p.icon, description = p.description, price = 3 + i }
 		end
 		s.tips = math.max(s.tips or 0, 12)
+		s.haggle = { available = true, used = false } -- the server always sends this in the shop phase: the jump shows the Haggle plate too
 	elseif which == "haggle" then
 		-- the Counter with a Wandering Stranger on offer: a good offer (short curse) or a bad one (a long curse picks the second scroll)
 		s.phase = "shop"
@@ -72,6 +73,7 @@ function DebugGotoRules.synth(which, state, data)
 			s.shopOffers[#s.shopOffers + 1] = { id = p.id, name = p.name, description = p.description, price = 4 + i }
 		end
 		s.tips = math.max(s.tips or 0, 20)
+		s.haggle = { available = true, used = false }
 		local bad = data.variant == "bad"
 		s.stranger = { id = "debug_purse", name = "The Fat Purse", icon = "\u{1F45B}", price = 4,
 			blessing = bad and "Sharper hands" or "A big bonus this round",

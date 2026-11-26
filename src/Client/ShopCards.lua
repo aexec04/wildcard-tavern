@@ -76,6 +76,8 @@ local BUTTON_H = CardShape.BUTTON_H
 local scaleOverride = nil -- the Counter sets this so both rows fit the panel (CardShape.fitScale)
 function ShopCards.setScale(s) scaleOverride = s end
 
+local BUY_TEXT_MIN = 14 -- the text floor: a label shrinks to fit but never below it
+
 local function currentScale()
 	if scaleOverride then return scaleOverride end
 	local cam = workspace.CurrentCamera
@@ -590,7 +592,7 @@ function ShopCards.new(deps)
 			button.ZIndex = drawerZ
 			button.TextScaled = true -- "Need 12 more" shrinks to the plate on a narrow card instead of being cut off
 			local buttonFit = Instance.new("UITextSizeConstraint")
-			buttonFit.MinTextSize, buttonFit.MaxTextSize = 12, 16
+			buttonFit.MinTextSize, buttonFit.MaxTextSize = BUY_TEXT_MIN, 16
 			buttonFit.Parent = button
 			button.Parent = drawer
 			corner(button, 8)
