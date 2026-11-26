@@ -57420,6 +57420,34 @@ table.insert(tests, { name = "Launch audit: road, key, compass, side stop and Se
 	try("SeasonTrack.claimPremium", function(a) return ST.claimPremium(PlayerProfile.new(), a, 20000) end)
 end })
 
+table.insert(tests, { name = "CollectionTileWindow: lazy grid range covers the visible rows plus overscan, clamps at both ends, never builds nothing", fn = function()
+	local W = require(script.Parent.Parent.Engine.CollectionTileWindow)
+	expectEqual(W.cols(714, 92, 10, 0), 7, "714 px holds seven 92 px cells with 10 px gaps")
+	expectEqual(W.cols(50, 92, 10, 0), 1, "never below one column")
+	expectEqual(W.cols(0, 92, 10, 0), W.FALLBACK_COLS, "before layout the generous fallback stands in")
+	local base = { canvasY = 0, windowH = 400, cellH = 108, gapY = 10, padTop = 4, cols = 6, count = 60, overscan = 1 }
+	local f, l = W.range(base)
+	expectEqual(f, 1, "top of the list starts at entry 1")
+	expectEqual(l, 6 * 5, "rows 0..4 (3.4 rows visible + 1 overscan) = 30 entries")
+	local moved = {}
+	for k, v in pairs(base) do moved[k] = v end
+	moved.canvasY = 118 * 10 + 4
+	local f2, l2 = W.range(moved)
+	expectEqual(f2, 6 * 9 + 1, "scrolled to row 10: row 9 (overscan) is the first built")
+	expectEqual(l2, 60, "the last row clamps to the entry count")
+	moved.canvasY = 99999
+	local f3, l3 = W.range(moved)
+	expectTrue(f3 <= l3 and l3 == 60, "scrolled past the end still builds the last row")
+	moved.count = 0
+	local f4, l4 = W.range(moved)
+	expectTrue(l4 < f4, "no entries: empty range")
+	local one = W.range({ canvasY = 0, windowH = 0, cellH = 108, gapY = 10, padTop = 4, cols = 6, count = 7 })
+	expectEqual(one, 1, "an unmeasured window (height 0) still builds the first rows")
+	local built = { [1] = true, [3] = true }
+	local miss = W.missing(built, 1, 4)
+	expectEqual(#miss, 2); expectEqual(miss[1], 2); expectEqual(miss[2], 4)
+end })
+
 return tests
 
 
