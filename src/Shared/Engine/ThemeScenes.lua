@@ -178,14 +178,26 @@ local KEEPER_OF = {
 	riverside_evening = { behind = "shop_marlo_river_behind", wave = "shop_marlo_river_wave" },
 	summit_camp = { behind = "shop_marlo_summit_behind", wave = "shop_marlo_summit_wave" },
 }
+-- The flat hand painted innkeeper is the default keeper; the old Marlo pieces (shop_marlo_*) stay as the fallback if it is missing.
+-- Only golden_gala keeps its own painted courtier; the other per-set keepers are edits of the old Marlo look and are no longer used.
+ThemeScenes.OWN_KEEPER_SETS = { golden_gala = true }
+function ThemeScenes.defaultKeeperIds()
+	local ContentArt = require(script.Parent.ContentArt)
+	local b = ContentArt.getImageId("shop_scene", "shop_innkeeper_behind")
+	if b then
+		return b, ContentArt.getImageId("shop_scene", "shop_innkeeper_wave") or ContentArt.getImageId("shop_scene", "shop_marlo_wave")
+	end
+	return ContentArt.getImageId("shop_scene", "shop_marlo_behind"), ContentArt.getImageId("shop_scene", "shop_marlo_wave")
+end
 function ThemeScenes.shopKeeperIds(setId)
 	local ContentArt = require(script.Parent.ContentArt)
-	local k = KEEPER_OF[setId]
+	local k = ThemeScenes.OWN_KEEPER_SETS[setId] and KEEPER_OF[setId]
 	if k then
 		local b, w = ContentArt.getImageId("shop_scene", k.behind), ContentArt.getImageId("shop_scene", k.wave)
 		if b then return b, w, true end
 	end
-	return ContentArt.getImageId("shop_scene", "shop_marlo_behind"), ContentArt.getImageId("shop_scene", "shop_marlo_wave"), false
+	local b, w = ThemeScenes.defaultKeeperIds()
+	return b, w, false
 end
 
 -- Share of the Card Set room tint kept on a set's own painted Counter room: 0.3 means the gold wash is 70 percent lighter.

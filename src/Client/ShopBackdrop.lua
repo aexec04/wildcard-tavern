@@ -144,7 +144,8 @@ function ShopBackdrop.new(deps)
 	end
 
 	-- Marlo stands behind the counter (painted shop_marlo_behind; ShopScene animates him and swaps in the wave piece).
-	local marloId = ContentArt.getImageId("shop_scene", "shop_marlo_behind")
+	local okK, marloId, marloWaveDefault = pcall(function() return require(Engine:WaitForChild("ThemeScenes")).defaultKeeperIds() end) -- the flat painted innkeeper, old Marlo as fallback
+	if not okK then marloId, marloWaveDefault = ContentArt.getImageId("shop_scene", "shop_marlo_behind"), ContentArt.getImageId("shop_scene", "shop_marlo_wave") end
 	-- his frame is clipped at the counter top line in the painted room, so his feet stay behind the counter
 	local marloClip = Instance.new("Frame")
 	marloClip.Name = "MarloClip"
@@ -230,7 +231,7 @@ function ShopBackdrop.new(deps)
 	applyTint()
 	if gameRoot then gameRoot:GetAttributeChangedSignal("RoomTint"):Connect(applyTint) end
 	self.marloId = self.marloId or marloId
-	self.marloWaveId = self.marloWaveId or ContentArt.getImageId("shop_scene", "shop_marlo_wave")
+	self.marloWaveId = self.marloWaveId or marloWaveDefault
 	local poolId = ContentArt.getImageId("shop_scene", "shop_light_pool")
 	if poolId then
 		light.BackgroundTransparency = 1
