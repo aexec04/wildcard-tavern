@@ -59,7 +59,8 @@ return function(deps)
 	local chipRow = Instance.new("Frame")
 	chipRow.Name = "SideStopChips"
 	chipRow.BackgroundTransparency = 1
-	chipRow.Position = UDim2.fromOffset(14, 10)
+	-- Below the Roblox top bar (menu, chat and mic icons cover the top 58 px at the left), so the first chip is never hidden.
+	chipRow.Position = UDim2.fromOffset(14, 60)
 	chipRow.Size = UDim2.new(0.4, 0, 0, 40)
 	chipRow.ZIndex = 8
 	chipRow.Visible = false
