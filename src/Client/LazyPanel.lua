@@ -76,11 +76,12 @@ function LazyPanel.wrap(id, init, buttons, alsoIds, onHover, prefetch)
 		end
 		local function open()
 			local t0, was = os.clock(), built
+			pcall(function() require(script.Parent.PerfReport).mark(id) end) -- Studio only
 			build()
 			if handler then handler() end
 			if not was and RunService:IsStudio() then print(string.format("[LazyPanel] %s first open: built and shown in %d ms", id, math.floor((os.clock() - t0) * 1000 + 0.5))) end
 		end
-		if prefetch then pending[#pending + 1] = { id = id, build = build, built = function() return built end } end
+		if prefetch then pending[#pending + 1] = { id = id, build = build, built = function() return built end, afterPlay = prefetch == "afterPlay" } end
 		OverlayManager.registerOpener(id, open)
 		for key in pairs(over) do
 			deps[key].MouseButton1Click:Connect(open)

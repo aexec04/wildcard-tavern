@@ -807,21 +807,55 @@ local closeRecipeTargetPanel = Shop.closeTargetPanel
 -- below and as deps into HowToPlay.lua/Journey.lua/RunSetup.lua (which wire
 -- their own click handlers onto the menu buttons), so everything comes
 -- back out of both require() calls.
-local GameOverPanel = require(script.GameOver)({
-	root = root,
-	polishPanel = VisualHelpersModule.polishPanel,
-	polishButton = VisualHelpersModule.polishButton,
-	gameOverWinBackgroundImage = require(script.ArtAssets).gameOverWinBackground,
-	addSoftShadow = VisualHelpersModule.addSoftShadow,
-	tweenTo = VisualHelpersModule.tweenTo,
-	-- Win/loss sound (Phase 14 fix): this panel played nothing before.
-	playSfx = SoundModule.playSfx,
-	SOUND_IDS = SoundModule.SOUND_IDS,
-	-- the one Run Over screen also carries the old Run Summary actions
-	playClick = SoundModule.playClickSfx,
-	saveBadge = function() remotes:WaitForChild("SaveBadge"):FireServer() end,
-	makeSeed = function() return remotes:WaitForChild("MakeChallengeSeed"):InvokeServer() end, -- Challenge a friend
-})
+-- Run Over is built on its first need (a run ending), not at startup: the shell is all the hub and InputGuard see until then, its
+-- Visible is mirrored onto the real frame, and the three button handlers wired below are replayed onto the real buttons once built.
+local GameOverPanel = (function()
+	local shell = Instance.new("Frame")
+	shell.Name = "GameOverShell"
+	shell.Size = UDim2.fromOffset(0, 0)
+	shell.BackgroundTransparency = 1
+	shell.BorderSizePixel = 0
+	shell.Active = false
+	shell.Visible = false
+	shell.Parent = root
+	local api, wired = { gameOverFrame = shell }, {}
+	local function standIn(key)
+		wired[key] = {}
+		return { MouseButton1Click = { Connect = function(_, fn) table.insert(wired[key], fn) end } }
+	end
+	api.playAgainButton, api.tavernButton, api.continueButton = standIn("playAgainButton"), standIn("tavernButton"), standIn("continueButton")
+	local function ensure()
+		if api.real then return api.real end
+		api.real = require(script.GameOver)({
+			root = root,
+			polishPanel = VisualHelpersModule.polishPanel,
+			polishButton = VisualHelpersModule.polishButton,
+			gameOverWinBackgroundImage = require(script.ArtAssets).gameOverWinBackground,
+			addSoftShadow = VisualHelpersModule.addSoftShadow,
+			tweenTo = VisualHelpersModule.tweenTo,
+			-- Win/loss sound (Phase 14 fix): this panel played nothing before.
+			playSfx = SoundModule.playSfx,
+			SOUND_IDS = SoundModule.SOUND_IDS,
+			-- the one Run Over screen also carries the old Run Summary actions
+			playClick = SoundModule.playClickSfx,
+			saveBadge = function() remotes:WaitForChild("SaveBadge"):FireServer() end,
+			makeSeed = function() return remotes:WaitForChild("MakeChallengeSeed"):InvokeServer() end, -- Challenge a friend
+		})
+		for key, list in pairs(wired) do
+			for _, fn in ipairs(list) do api.real[key].MouseButton1Click:Connect(fn) end
+		end
+		api.real.gameOverFrame.Visible = shell.Visible
+		return api.real
+	end
+	function api.refreshGameOver(...) return ensure().refreshGameOver(...) end
+	api.ensure = ensure
+	shell:GetPropertyChangedSignal("Visible"):Connect(function()
+		if shell.Visible then ensure() end
+		if api.real then api.real.gameOverFrame.Visible = shell.Visible end
+	end)
+	pcall(function() require(script.LazyPanel).addPrefetch("gameOver", ensure, true, function() return api.real ~= nil end) end)
+	return api
+end)()
 
 -- INTERACTIVE TUTORIAL (requested directly by Ahmed -- see
 -- TutorialWalkthrough.lua's own header for the full brief). No longer
@@ -880,10 +914,17 @@ local MenuScreen = require(script.Menu)({
 
 do -- Start-of-run draft and between-Nights event cards (Client/ChoicePanel.lua); fed from render()
 	local ok, err = pcall(function()
-		require(script.ChoicePanel).init({
-			screenGui = screenGui, menuFrame = MenuScreen.menuFrame, polishButton = VisualHelpersModule.polishButton, roundCorner = VisualHelpersModule.roundCorner,
-			playClickSfx = SoundModule.playClickSfx, choiceRemote = remotes:WaitForChild("Choice"), root = root, -- root: Back to menu
-		})
+		-- built on the first draft or event choice (ChoicePanel.update asks for it), and in idle time once Play was pressed
+		local choiceBuilt = false
+		require(script.ChoicePanel).lazyBuild = function()
+			if choiceBuilt then return end
+			choiceBuilt = true
+			require(script.ChoicePanel).init({
+				screenGui = screenGui, menuFrame = MenuScreen.menuFrame, polishButton = VisualHelpersModule.polishButton, roundCorner = VisualHelpersModule.roundCorner,
+				playClickSfx = SoundModule.playClickSfx, choiceRemote = remotes:WaitForChild("Choice"), root = root, -- root: Back to menu
+			})
+		end
+		require(script.LazyPanel).addPrefetch("choice", require(script.ChoicePanel).lazyBuild, true, function() return choiceBuilt end)
 	end)
 	if not ok then warn("[Client] ChoicePanel failed: " .. tostring(err)) end
 end
@@ -1121,7 +1162,7 @@ end)
 -- from DeckWidgetModule.deckWidgetButton, which is passed in as a dep), so nothing needs to
 -- come back out of the require() call.
 xpcall(function()
-require(script.DeckTracker)({
+require(script.LazyPanel).wrap("deckTracker", require(script.DeckTracker), "deckWidgetButton", nil, nil, "afterPlay")({
 	screenGui = screenGui,
 	polishPanel = VisualHelpersModule.polishPanel,
 	polishButton = VisualHelpersModule.polishButton,
@@ -1149,7 +1190,7 @@ end)
 -- Client/VolumePanel.lua: Music slider, SFX slider, Mute. Nothing comes
 -- back out of it that the hub needs, so no local.
 xpcall(function()
-require(script.VolumePanel)({
+require(script.LazyPanel).wrap("volume", require(script.VolumePanel), "volumeButton", nil, nil, "afterPlay")({
 	screenGui = screenGui,
 	polishPanel = VisualHelpersModule.polishPanel,
 	polishButton = VisualHelpersModule.polishButton,
@@ -1332,7 +1373,7 @@ end
 -- Extracted into Client/DailyLeaderboard.lua. Fully self-contained (only
 -- opened from Settings' Leaderboards button), so nothing needs to come back out of
 -- the require() call -- same pattern as Collection.lua just above.
-require(script.DailyLeaderboard)({
+require(script.LazyPanel).wrap("dailyLeaderboard", require(script.DailyLeaderboard), { "leaderboardButton", "menuTickerButton" }, nil, nil, "afterPlay")({
 	screenGui = screenGui,
 	polishPanel = VisualHelpersModule.polishPanel,
 	polishButton = VisualHelpersModule.polishButton,

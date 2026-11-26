@@ -677,6 +677,7 @@ end
 
 -- Called from render() with every state push.
 function ChoicePanel.update(state)
+	if not ui and type(state) == "table" and state.choice and ChoicePanel.lazyBuild then ChoicePanel.lazyBuild() end -- built on the first draft (Client/init)
 	if not ui or type(state) ~= "table" then
 		return
 	end

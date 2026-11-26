@@ -32,6 +32,15 @@ local function count(label)
 			end
 		end
 	end
+	local rootCounts = {} -- the children of GameUI.GameRoot, for before and after tables
+	local gameRoot = pg:FindFirstChild("GameUI") and pg.GameUI:FindFirstChild("GameRoot")
+	if gameRoot then
+		for _, c in ipairs(gameRoot:GetChildren()) do rootCounts[#rootCounts + 1] = { name = c.Name, n = #c:GetDescendants() + 1 } end
+		table.sort(rootCounts, function(a, b) return a.n > b.n end)
+		local rp = {}
+		for i = 1, math.min(25, #rootCounts) do rp[i] = rootCounts[i].name .. "=" .. rootCounts[i].n end
+		print("[Perf] auto " .. label .. " GameRoot children: " .. table.concat(rp, ", "))
+	end
 	table.sort(owners, function(a, b) return a.n > b.n end)
 	local parts = {}
 	for i = 1, math.min(12, #owners) do parts[i] = owners[i].name .. "=" .. owners[i].n end
@@ -62,6 +71,29 @@ local function scanAsset()
 		end
 	end
 	print("[Perf] asset scan " .. WATCH_ID .. ": " .. (#hits > 0 and table.concat(hits, "; ") or "not found in PlayerGui, Workspace, Lighting, SoundService"))
+end
+
+-- Studio only: PerfReport.mark("store") at the moment a screen or tab is opened. Prints once per open (re-marks within 1.6 s are ignored):
+--   [Perf] tab=<name> click_to_first_paint_ms=N longest_frame_ms=N
+-- first paint is the time to the next render frame, so a build done inside the click shows up in it; longest frame covers the next 1.5 s.
+local marking = false
+function PerfReport.mark(name)
+	if marking or not RunService:IsStudio() then return end
+	marking = true
+	local t0 = os.clock()
+	local first, longest, last = nil, 0, t0
+	local conn
+	conn = RunService.RenderStepped:Connect(function()
+		local now = os.clock()
+		first = first or (now - t0)
+		longest = math.max(longest, now - last)
+		last = now
+		if now - t0 >= 1.5 then
+			conn:Disconnect()
+			marking = false
+			print(string.format("[Perf] tab=%s click_to_first_paint_ms=%d longest_frame_ms=%d", tostring(name), math.floor(first * 1000 + 0.5), math.floor(longest * 1000 + 0.5)))
+		end
+	end)
 end
 
 function PerfReport.start()

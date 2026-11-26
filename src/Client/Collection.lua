@@ -1267,6 +1267,7 @@ return function(deps)
 		loadJob:cancel() -- a tab switch or a new refresh: the build and the art download of the tab before stop at their next chunk
 		local tabToken = loadJob.token
 		if mode == "section" and TileCache.shouldWarm(warmed, "tab:" .. tostring(activeTabId)) then -- only the tab on screen is fetched, never a hidden one
+			pcall(function() require(script.Parent.PerfReport).mark("collection:" .. tostring(activeTabId)) end) -- Studio only
 			task.spawn(function() -- current tab first (a tab already loaded or loading is not asked again). One timing line per tab for the slowest-tab report.
 				local t0, tabName = os.clock(), activeTabId
 				ContentArt.preload({ { tabName } }, "collection tab " .. tabName, { batch = 12, pause = 0.02, cancelled = function() return not loadJob:alive(tabToken) end })

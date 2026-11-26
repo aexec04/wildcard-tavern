@@ -38,7 +38,19 @@ function M.install(deps)
 	local root = deps.root
 	local existing = root:FindFirstChild("GearMenu")
 	if existing then return existing end
-	pcall(function() require(script.Parent.MusicPanel).install(root) end) -- the Music panel the "Music tracks" row opens
+	-- the Music panel the "Music tracks" row opens: built on its first open, and in idle time once Play was pressed (Client/LazyPanel)
+	local musicTried = false
+	local function buildMusic()
+		if musicTried then return end
+		musicTried = true
+		pcall(function() require(script.Parent.MusicPanel).install(root) end)
+	end
+	OverlayManager.registerOpener("music", function() -- replaced by the panel's own opener once installed
+		local first = not musicTried
+		buildMusic()
+		if first then OverlayManager.open("music") end
+	end)
+	pcall(function() require(script.Parent.LazyPanel).addPrefetch("music", buildMusic, true, function() return musicTried end) end)
 	local host = Instance.new("Frame")
 	host.Name = "GearMenu"
 	host.BackgroundTransparency = 1

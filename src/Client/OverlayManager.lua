@@ -84,6 +84,7 @@ local function open(name, arg)
 	local openFn = openFns[name]
 	if not openFn then return false end
 	switchDepth = switchDepth + 1
+	pcall(function() require(script.Parent.PerfReport).mark(name) end) -- Studio only: click to first paint and longest frame
 	local ok, err = pcall(function()
 		closeAllExcept(name)
 		openFn(arg)
