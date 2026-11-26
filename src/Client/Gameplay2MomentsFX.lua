@@ -23,6 +23,8 @@ local BossRounds = require(Engine:WaitForChild("BossRounds"))
 local M = {}
 
 local function calm() return ClientSettings.get("reduceShake") == true end
+-- a text fades in over `seconds` (only called with seconds above 0, which Calm mode never gives: BossRoom.banFade)
+local function fadeTextIn(label, seconds) TweenService:Create(label, TweenInfo.new(seconds), { TextTransparency = 0 }):Play() end
 local function fast() return ClientSettings.get("animSpeed") == "fast" end
 local function color(name) local c = Style.rgb(name); return Color3.fromRGB(c[1], c[2], c[3]) end
 
@@ -378,6 +380,22 @@ function M.boss(layer, rects, state, w, h)
 		rulePlate.Size = UDim2.fromOffset(pr.w, pr.h)
 		rulePlate.TextSize = chip.size -- 18 px words on a 30 px plate; 12 px on the short compact chip
 		rulePlate.Text = chip.text
+		do -- a banned rule: the plate says "Rule banned" and fades in over BossRoom.banFade seconds (no tween in Calm mode)
+			local banKey = state.bossModifier == nil and (tostring(state.night) .. "-" .. tostring(state.round)) or nil
+			if banKey == nil then
+				rulePlate:SetAttribute("BanKey", nil)
+				rulePlate.TextTransparency = 0
+			elseif rulePlate:GetAttribute("BanKey") ~= banKey then
+				rulePlate:SetAttribute("BanKey", banKey)
+				local fade = require(Engine:WaitForChild("BossRoom")).banFade(calm())
+				if fade > 0 then
+					rulePlate.TextTransparency = 1
+					fadeTextIn(rulePlate, fade)
+				else
+					rulePlate.TextTransparency = 0
+				end
+			end
+		end
 		rulePlate.TextTruncate = chip.compact and Enum.TextTruncate.None or Enum.TextTruncate.AtEnd
 		local parts = Rules.rulePlateParts(pr)
 		local side = parts.icon.w
@@ -429,6 +447,11 @@ function M.boss(layer, rects, state, w, h)
 			rulePlate.Edge.Color = Color3.fromRGB(style.edge[1], style.edge[2], style.edge[3])
 			rulePlate.TextColor3 = Color3.fromRGB(style.ink[1], style.ink[2], style.ink[3])
 		end)
+	end
+	if state.bossModifier == nil then -- a banned rule: only the "Rule banned" card and plate, no crimson tint and no intro (Engine/BossRoom.bannedCard)
+		if tint then tint.Visible = false end
+		if banner then banner:Destroy() end
+		return
 	end
 	if not tint then
 		tint = Instance.new("Frame")

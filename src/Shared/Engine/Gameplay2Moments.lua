@@ -241,6 +241,7 @@ function M.iconFill(rules)
 end
 
 function M.bossText(state)
+	if state and not state.bossModifier then return require(script.Parent.BossRoom).bannedCard(state) end -- a banned rule: the card says "Rule banned"
 	if not state or not state.bossModifier or (state.round or 0) < 3 then return nil, nil end
 	return state.bossModifier.name or "Boss", state.bossModifier.description or ""
 end

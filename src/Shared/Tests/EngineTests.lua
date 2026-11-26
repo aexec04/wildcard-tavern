@@ -57116,4 +57116,53 @@ table.insert(tests, { name = "Tavern Map: the final Night's node says when a Key
 	expectTrue(src:find("keyNight = keyNight", 1, true) ~= nil, "the map passes the final Night to describe")
 end })
 
+table.insert(tests, { name = "Banned boss rule in the round: the Boss card and plate stay and say Rule banned with a short fade (none in Calm mode), no crimson room, and the shown target is the ban-adjusted target", fn = function()
+	local BR = require(script.Parent.Parent.Engine.BossRoom)
+	local Moments = require(script.Parent.Parent.Engine.Gameplay2Moments)
+	local BossRounds = require(script.Parent.Parent.Engine.BossRounds)
+	local mod
+	for _, def in ipairs(BossRounds.Definitions) do
+		if (def.targetScoreMultiplier or 1) > 1 then mod = def; break end
+	end
+	expectTrue(mod ~= nil, "a boss that raises its target exists")
+	local s = RunState.new({ ruleBans = true, stakeId = 1 }, SeededRng.new(41))
+	s.night, s.round = 2, 3
+	s.nightBossModifier = mod
+	RunState.startRound(s)
+	local withRule = s.targetScore
+	expectTrue(Moments.bossText(s) == mod.name, "before the ban the card carries the boss name")
+	expectEqual(BR.bannedCard(s), nil, "no banned card before the ban")
+	expectTrue(RunState.useRuleBan(s, "roundSelect"))
+	-- the card and the plate: still a boss round card, saying Rule banned
+	local name, rule = Moments.bossText(s)
+	expectEqual(name, "Boss Round", "the card is titled by the round")
+	expectEqual(rule, "Rule banned", "and says the rule is banned")
+	expectEqual(BR.bannedCard({ night = 2, round = 1, bannedBossNight = 2 }), nil, "only the boss round")
+	expectEqual(BR.bannedCard({ night = 3, round = 3, bannedBossNight = 2 }), nil, "only the banned Night")
+	expectTrue(Moments.plateLine(name, rule):find("rule banned", 1, true) ~= nil, "the slim plate reads: Boss Round: rule banned")
+	expectFalse((name .. rule):find(mod.name, 1, true), "the banned rule's name is not shown")
+	-- the fade: short, none in Calm mode
+	expectEqual(BR.banFade(false), BR.BAN_FADE, "short fade")
+	expectTrue(BR.BAN_FADE > 0 and BR.BAN_FADE <= 0.5, "no longer than half a second")
+	expectEqual(BR.banFade(true), 0, "no tween in Calm mode")
+	-- the target shown equals the ban-adjusted target (the boss's own multiplier is off, the Night's base number stays)
+	local shown = s.targetScore
+	expectEqual(shown, RunState.targetForRound(s, 3), "the table shows what targetForRound says after the ban")
+	local plain = RunState.new({ ruleBans = true, stakeId = 1 }, SeededRng.new(41))
+	plain.night, plain.round = 2, 3
+	plain.nightBossModifier = mod
+	plain.bossRoundsEnabled = false -- no boss rule at all: the same base target
+	expectEqual(shown, RunState.targetForRound(plain, 3), "the banned target equals the target with no boss rule")
+	expectTrue(shown < withRule, "and it is lower than with the rule on (" .. tostring(shown) .. " against " .. tostring(withRule) .. ")")
+	if not (io and io.open) then return end
+	local function read(path) local f = io.open(path, "r"); if not f then return nil end local x = f:read("*a"); f:close(); return x end
+	local card, plate = read("src/Client/BossCardFX.lua"), read("src/Client/Gameplay2MomentsFX.lua")
+	if card then
+		expectTrue(card:find("banFade(calm())", 1, true) ~= nil and card:find("not banned", 1, true) ~= nil, "the Boss card fades its rule text in and keeps the room plain")
+	end
+	if plate then
+		expectTrue(plate:find("BanKey", 1, true) ~= nil and plate:find("banFade(calm())", 1, true) ~= nil, "the rule plate fades in once per banned round")
+	end
+end })
+
 return tests

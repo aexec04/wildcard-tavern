@@ -20,7 +20,7 @@ local ClientSettings = require(script.Parent.ClientSettings)
 local M = {}
 local GOLD = Color3.fromRGB(246, 196, 70)
 local CREAM = Color3.fromRGB(250, 240, 220)
-local card, seatCard, top, glowFrames, lastFill, lastBossId, seatBossId, pulseTweens
+local card, seatCard, top, glowFrames, lastFill, lastBossId, seatBossId, pulseTweens, bannedKey
 
 local function calm() return ClientSettings.get("reduceShake") == true end
 
@@ -198,7 +198,8 @@ M.setFace = setFace
 
 function M.update(layer, state, rects, viewW, viewH)
 	local name, rule = Moments.bossText(state)
-	local onBoss = name ~= nil and state.phase == "playing"
+	local banned = state.bossModifier == nil and name ~= nil -- a banned rule: the card stays and says "Rule banned" (Engine/BossRoom.bannedCard)
+	local onBoss = name ~= nil and state.phase == "playing" and not banned -- no crimson room for a Boss with no rule
 	pcall(function() require(script.Parent.BossRoomFX).set(layer, onBoss) end) -- the whole room turns crimson for a Boss Round and clears with it (Engine/BossRoom)
 	if not name or state.phase ~= "playing" or layer:FindFirstChild("BossIntro") then M.hide(true); return end
 	local spot = Rules.cardRect(rects, viewW, viewH)
@@ -233,6 +234,22 @@ function M.update(layer, state, rects, viewW, viewH)
 		card.Rule.Position = UDim2.fromOffset(parts.text.x, parts.text.y); card.Rule.Size = UDim2.fromOffset(parts.text.w, parts.text.h)
 		card.Rule.TextSize = parts.ruleSize
 		card.Rule.Text = rule
+		do -- the rule fades out as the ban lands: "Rule banned" fades in over BossRoom.banFade seconds (none in Calm mode)
+			local key = banned and (tostring(state.night) .. "-" .. tostring(state.round)) or nil
+			if key == nil then
+				bannedKey = nil
+				card.Rule.TextTransparency = 0
+			elseif bannedKey ~= key then
+				bannedKey = key
+				local fade = require(Engine:WaitForChild("BossRoom")).banFade(calm())
+				if fade > 0 then
+					card.Rule.TextTransparency = 1
+					TweenService:Create(card.Rule, TweenInfo.new(fade), { TextTransparency = 0 }):Play()
+				else
+					card.Rule.TextTransparency = 0
+				end
+			end
+		end
 		if lastBossId ~= (boss and boss.id) then
 			lastBossId = boss and boss.id
 			local old = card.Portrait:FindFirstChild("ContentArt"); if old then old:Destroy() end

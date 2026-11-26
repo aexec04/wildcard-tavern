@@ -8,6 +8,7 @@
 	BossRoom.ruleLine(state, boss)-> the rule text the Blind shows: the rule, or a plain "banned" line once it is gone
 	BossRoom.publicRule(state, mod) -> id/name/description for the client, blank and banned = true once banned
 	BossRoom.publicScout(state, card) -> the Scout card with name and line removed once banned
+	BossRoom.bannedCard(state)    -> name, rule for the in-round Boss card and plate once banned ("Boss Round", "Rule banned"), else nil, nil
 	BossRoom.banFade(calm)        -> seconds the rule text fades in with, 0 in Calm mode (no tween at all)
 	BossRoom.keyNote(state)       -> the line Round Select shows when winning this Night earns a Key, or nil
 	BossRoom.outMarksOn(state)    -> true only while a round is being played under a Boss rule
@@ -22,6 +23,8 @@ M.FADE_IN = 0.7
 M.FADE_OUT = 0.45
 M.BAN_FADE = 0.35
 M.BANNED_LINE = "Rule banned. This Boss has no rule tonight."
+M.RULE_BANNED = "Rule banned" -- what the in-round Boss card and plate say in place of the rule
+M.BANNED_NAME = "Boss Round" -- the rule's name is gone with it: the card is titled by the round
 
 function M.tint(calm)
 	return {
@@ -61,6 +64,14 @@ function M.publicScout(state, card)
 	end
 	card.banned = false
 	return card
+end
+
+-- The Boss card and plate IN the round: the boss round of a Night whose rule was banned. They stay on screen (the boss round is still the
+-- hard one, its target keeps the Night's base number) and say "Rule banned" instead of vanishing. Returns name, rule, or nil, nil.
+function M.bannedCard(state)
+	if type(state) ~= "table" or state.bossModifier ~= nil or not M.bannedNow(state) then return nil, nil end
+	if (state.round or 0) < 3 or state.isBossRound == false then return nil, nil end
+	return M.BANNED_NAME, M.RULE_BANNED
 end
 
 function M.banFade(calm)
