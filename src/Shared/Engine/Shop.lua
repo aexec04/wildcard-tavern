@@ -21,6 +21,7 @@ local HousePasses = require(script.Parent.HousePasses)
 local Unlocks = require(script.Parent.Unlocks) -- the unlock drip filters the Patron pool
 local Marks = require(script.Parent.Marks) -- the Mark pack offer
 local RunState = require(script.Parent.RunState) -- prices and seat limit for the affordable offer rule
+local HandEvaluator = require(script.Parent.HandEvaluator)
 
 local Shop = {}
 
@@ -59,7 +60,81 @@ local function idSet(list)
 	return set
 end
 
-local function rollPatronOffers(state, avoid)
+-- SPECIALIST OFFER: once a hand type has been played SPECIALIST_MIN_PLAYS times, one of the two Patron offers of every roll is a
+-- Patron made for the hand played most this run (when one is still unseated). It replaces a random offer, so the shelf never
+-- grows and prices stay the same. Fixed boards (Daily, Weekly, Seed) skip it so everyone still sees the same shop.
+Shop.SPECIALIST_MIN_PLAYS = 3
+Shop.SPECIALISTS = {
+	["High Card"] = { "lone_wolf", "idle_hands" },
+	["Three of a Kind"] = { "threes_company", "triple_treat", "triple_scoop", "all_hands_in" },
+	["Straight"] = { "straight_shooter", "stair_climber", "long_road", "ladder_builder", "trail_boss" },
+	["Flush"] = { "flush_fan", "all_matching", "full_suit_feast", "full_palette", "color_matcher" },
+	["Full House"] = { "twin_spoons", "kitchen_duo", "house_special", "triple_scoop" },
+	["Four of a Kind"] = { "foursome_table", "triple_scoop", "kitchen_duo" },
+	["Straight Flush"] = { "royal_road", "ladder_builder", "flush_fan", "full_palette" },
+}
+
+-- The hand type the player is building: the hand with the most Levels (at least 2, from Recipes), else the hand played most
+-- this run (ties go to the rarer hand). nil before either reaches its minimum.
+function Shop.mostPlayedHand(state)
+	local leveled, leveledAt
+	for _, name in ipairs(HandEvaluator.HandOrder) do
+		local level = (state.handLevels and state.handLevels[name]) or 0
+		if level >= 2 and (not leveled or level >= leveledAt) then
+			leveled, leveledAt = name, level
+		end
+	end
+	if leveled then
+		return leveled
+	end
+	local best, bestCount
+	for _, name in ipairs(HandEvaluator.HandOrder) do
+		local count = (state.handStats and state.handStats[name]) or 0
+		if count >= Shop.SPECIALIST_MIN_PLAYS and (not best or count >= bestCount) then
+			best, bestCount = name, count
+		end
+	end
+	return best
+end
+
+local function applySpecialist(state, offers, available)
+	if state.worldPlan ~= nil or #offers == 0 then
+		return
+	end
+	local hand = Shop.mostPlayedHand(state)
+	local ids = hand and Shop.SPECIALISTS[hand]
+	if not ids then
+		return
+	end
+	local seen = {}
+	for _, patron in ipairs(offers) do
+		seen[patron.id] = true
+	end
+	local options = {}
+	for _, id in ipairs(ids) do
+		if not seen[id] then
+			for i, patron in ipairs(available) do
+				if patron.id == id then
+					options[#options + 1] = i
+				end
+			end
+		end
+	end
+	for _, id in ipairs(ids) do
+		if seen[id] then
+			return -- the shelf already shows one
+		end
+	end
+	if #options == 0 then
+		return
+	end
+	local rng = state.rng or math.random
+	local pick = options[rng(#options)]
+	local slot = #offers > 1 and rng(#offers) or 1
+	offers[slot] = table.remove(available, pick)
+end
+
+local function rollPatronOffers(state, avoid, noSpecialist)
 	local rng = state.rng or math.random
 
 	local available = {}
@@ -100,6 +175,9 @@ local function rollPatronOffers(state, avoid)
 		end
 		local i = bag[rng(#bag)]
 		table.insert(offers, table.remove(available, i))
+	end
+	if not noSpecialist then
+		applySpecialist(state, offers, available)
 	end
 	-- Never a dead pick: if nothing offered fits the Tips on hand but some other Patron does, the last offer becomes one
 	-- that does (a free seat only; a full table has nothing to buy anyway). Price still decides, nothing is hidden or paid for.
@@ -185,7 +263,7 @@ end
 -- alike; tracking the climbing reroll cost is the caller's job.
 -- `previous` (a reroll only) = the offers on the shelf now, { patrons = {...}, packs = {...} }: none of them comes back.
 function Shop.rollOffers(state, previous)
-	local patrons = rollPatronOffers(state, previous and idSet(previous.patrons) or nil)
+	local patrons = rollPatronOffers(state, previous and idSet(previous.patrons) or nil, previous ~= nil and not Shop.SPECIALIST_ON_REROLL)
 	local packs = rollPackOffers(state, previous and idSet(previous.packs) or nil)
 	local voucher = rollVoucherOffer(state)
 	-- rolled last, so the other offers of a seeded board stay exactly as they were

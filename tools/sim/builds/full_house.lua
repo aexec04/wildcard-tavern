@@ -66,7 +66,7 @@ local PROFILE = {
 		["Three of a Kind"] = 0.9,  -- stepping stone while no Full House shows
 		["Pair"] = 0.2,
 	},
-	playBias = 0.3,
+	playBias = 0.0,
 	recipeHand = "Full House",
 	patronBonus = function(def, owned)
 		local id = def.id

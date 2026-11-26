@@ -60,7 +60,7 @@ local PROFILE = {
 		["Four of a Kind"] = 1.3,
 		["Full House"] = 0.7, -- holds trips, so Three's Company and Triple Scoop still fire
 	},
-	playBias = 0.35,
+	playBias = 0.0,
 	recipeHand = "Three of a Kind",
 
 	patronBonus = function(def, owned)

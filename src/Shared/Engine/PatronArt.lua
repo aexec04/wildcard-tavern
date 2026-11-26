@@ -44,6 +44,8 @@ return {
 	["lantern_lighter"] = "rbxassetid://73800319219748",
 	["lighthouse_keeper"] = "rbxassetid://139891606403807",
 	["lone_wolf"] = "rbxassetid://117785645820969",
+	["idle_hands"] = "rbxassetid://139639603299061", -- placeholder: Discard Special picture until Idle Hands has its own art
+	["trail_boss"] = "rbxassetid://72083393382029", -- placeholder: Long Road picture until Trail Boss has its own art
 	["long_road"] = "rbxassetid://72083393382029",
 	["lucky_dice"] = "rbxassetid://95974184675482",
 	["lucky_penny_jar"] = "rbxassetid://107868884766451",

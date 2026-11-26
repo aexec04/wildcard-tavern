@@ -41,6 +41,8 @@ return {
 	lantern_lighter = { x = 146, y = 228, w = 716, h = 931 },
 	lighthouse_keeper = { x = 155, y = 254, w = 712, h = 898 },
 	lone_wolf = { x = 124, y = 196, w = 776, h = 963 },
+	idle_hands = { x = 144, y = 234, w = 728, h = 908 },
+	trail_boss = { x = 121, y = 224, w = 778, h = 961 },
 	long_road = { x = 121, y = 224, w = 778, h = 961 },
 	lucky_dice = { x = 134, y = 231, w = 752, h = 937 },
 	lucky_penny_jar = { x = 153, y = 233, w = 717, h = 921 },

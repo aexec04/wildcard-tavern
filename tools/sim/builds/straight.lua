@@ -9,6 +9,7 @@ local DIRECT = {
 	straight_shooter = 2.4, -- +18 Mult on Straight / Straight Flush
 	long_road = 2.0,        -- +12 Mult on Straight
 	stair_climber = 2.0,    -- +80 Chips on Straight / Straight Flush
+	trail_boss = 2.0,       -- +2 Mult per Discard used on a Straight
 	ladder_builder = 2.0,   -- +2 Mult per scoring card
 	royal_road = 1.8,       -- x2 Mult with an Ace in the straight
 	steady_hand = 1.2,      -- +5 Mult for exactly 5 cards (every straight)
@@ -47,7 +48,7 @@ local PROFILE = {
 	id = "straight",
 	label = "Straight build",
 	hands = { ["Straight"] = 1.0, ["Straight Flush"] = 1.1 },
-	playBias = 0.15, -- a straight is the plan: play it unless something else scores 40% better
+	playBias = 0.0, -- a straight is the plan: play it unless something else scores 40% better
 	recipeHand = "Straight",
 
 	patronBonus = function(def, owned)

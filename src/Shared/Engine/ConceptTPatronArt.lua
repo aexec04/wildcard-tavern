@@ -46,6 +46,8 @@ return {
 	["ctp_lantern_lighter"] = "rbxassetid://77598214759929",
 	["ctp_lighthouse_keeper"] = "rbxassetid://121735282920382",
 	["ctp_lone_wolf"] = "rbxassetid://127736343560968",
+	["ctp_idle_hands"] = "rbxassetid://137239030749031", -- placeholder card (Discard Special) until Idle Hands has its own art
+	["ctp_trail_boss"] = "rbxassetid://134002325697718", -- placeholder card (Long Road) until Trail Boss has its own art
 	["ctp_long_road"] = "rbxassetid://134002325697718",
 	["ctp_lucky_dice"] = "rbxassetid://76152668096146",
 	["ctp_lucky_penny_jar"] = "rbxassetid://83058316905616",

@@ -60,7 +60,7 @@ local PROFILE = {
 		["Two Pair"] = 1.1,
 		["Three of a Kind"] = 0.4, -- trips still count as "contains a Pair" for most Pair Patrons
 	},
-	playBias = 0.25,
+	playBias = 0.0,
 	recipeHand = "Pair",
 	patronBonus = function(def, owned)
 		local id = def.id

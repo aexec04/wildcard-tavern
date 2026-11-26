@@ -894,12 +894,12 @@ end
 local depthPatrons = {
 	{
 		id = "flush_fan", name = "Flush Fan", icon = "🪭", price = 6,
-		description = "+80 Chips, +90 per Level, if the hand is a Flush.",
+		description = "+12 Mult, +24 per Level, if the hand is a Flush.",
 		flavorText = "Fans the whole table in one color.",
 		effect = function(handResult, context)
 			local lv = (context and context.handLevels and context.handLevels[handResult.name]) or 0
 			if handResult.name == "Flush" then
-				return { chips = 80 + 90 * lv }
+				return { mult = 12 + 24 * lv }
 			end
 			return nil
 		end,
@@ -1174,6 +1174,30 @@ local depthPatrons = {
 		end,
 	},
 	{
+		id = "idle_hands", name = "Idle Hands", icon = "🧤", price = 5, rarity = "common",
+		description = "+2 Mult per Discard used (max 40) on a High Card.",
+		flavorText = "Shuffles between every hand and never settles.",
+		effect = function(handResult, context)
+			if handResult.name == "High Card" then
+				local used = (context and context.discardsUsedTotal) or 0
+				return { mult = math.min(40, 2 * used) }
+			end
+			return nil
+		end,
+	},
+	{
+		id = "trail_boss", name = "Trail Boss", icon = "🤠", price = 5, rarity = "common",
+		description = "+2 Mult per Discard used (max 40) on a Straight.",
+		flavorText = "Every thrown card is a mile of road.",
+		effect = function(handResult, context)
+			if handResult.name == "Straight" or handResult.name == "Straight Flush" then
+				local used = (context and context.discardsUsedTotal) or 0
+				return { mult = math.min(40, 2 * used) }
+			end
+			return nil
+		end,
+	},
+	{
 		id = "even_keel", name = "Even Keel", icon = "⚖️", price = 6, rarity = "common",
 		description = "+3 Mult for each scoring 2, 4, 6, 8 or 10.",
 		flavorText = "Likes everything in pairs and nothing rocky.",
@@ -1328,7 +1352,7 @@ local PATRON_TAGS = {
 	quick_service = { "economy" }, lucky_penny_jar = { "economy", "pairs" }, rising_dough = { "scaling" }, stack_of_plates = { "scaling" },
 	bread_starter = { "scaling" }, extra_chair = { "rulebender" }, second_helpings = { "rulebender" }, overtime = { "rulebender" },
 	duke_goldleaf = { "marks" }, clover_queen = { "marks" }, jolly_jester = { "marks" }, boon_keeper = { "scaling" },
-	lone_wolf = { "ranks" }, even_keel = { "ranks" }, odd_duck = { "ranks" }, good_company = { "scaling" },
+	lone_wolf = { "ranks" }, idle_hands = { "rulebender" }, trail_boss = { "straight" }, even_keel = { "ranks" }, odd_duck = { "ranks" }, good_company = { "scaling" },
 	full_palette = { "flush" }, triple_scoop = { "pairs" }, spare_shuffle = { "rulebender" }, final_bow = { "scaling" },
 }
 -- BOSS COUNTERPLAY: which boss rule tags this Patron truly helps against (Engine/BossCounters.lua). EDIT ME.
