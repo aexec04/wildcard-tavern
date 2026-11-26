@@ -56496,6 +56496,38 @@ table.insert(tests, { name = "Counter shop at a small window (800x360, 700x300, 
 	end
 end })
 
+tests[#tests + 1] = ({ name = "Hand outlines: an outline is shown only while its card is visible and never over a modal, and a card copy carries no pick outline or hover rim of the real card", fn = function()
+	local HR = require(script.Parent.Parent.Engine.HandRefill)
+	expectTrue(HR.outlineShows(true, false), "a visible card shows its outline")
+	expectTrue(not HR.outlineShows(false, false), "no outline when its card is not visible")
+	expectTrue(not HR.outlineShows(true, true), "no outline over an open modal (Deck, Patrons, Recipes, Settings)")
+	expectTrue(not HR.outlineShows(false, true), "hidden card and modal: no outline")
+	if not io then return end
+	local function read(p) local f = io.open(p, "r"); if not f then return nil end local s = f:read("*a"); f:close(); return s end
+	local pm, hub = read("src/Client/PlayMotion.lua"), read("src/Client/init.client.lua")
+	if pm then expectTrue(pm:find("sweepGhosts", 1, true) ~= nil and pm:find("outlineShows", 1, true) ~= nil, "card copies on the table hide while a modal is open") end
+	if hub then expectTrue(hub:find('d.Name == "HoverRim"', 1, true) ~= nil, "the score ghost drops the real card's outline parts") end
+end })
+
+table.insert(tests, { name = "Table snow: soft, capped, ambient only, hidden under popups (Your Deck included), no cursor follow", fn = function()
+	local function read(path)
+		local f = io and io.open and io.open(path, "r")
+		if not f then return nil end
+		local src = f:read("*a")
+		f:close()
+		return src
+	end
+	local bs, life = read("src/Client/BackdropStyles.lua"), read("src/Client/AmbientLife.lua")
+	if not bs or not life then return end
+	expectTrue(bs:find("SNOW_CAP = 14", 1, true) ~= nil, "table snow dots are capped so both snow systems stay under about 30 instances")
+	expectTrue(bs:find("isCovered(controller.host)", 1, true) ~= nil, "the specks hide under any popup backdrop")
+	expectTrue(bs:find('DeckTrackerBackdrop', 1, true) == nil and life:find('~= "DeckTrackerBackdrop"', 1, true) == nil, "Your Deck covers the table, so no specks show behind it")
+	for _, src in ipairs({ bs, life }) do
+		expectTrue(src:find("GetMouseLocation", 1, true) == nil and src:find("MouseMoved", 1, true) == nil, "ambient specks never follow the cursor")
+	end
+	expectTrue(bs:find("Instance.new", 1, true) ~= nil and bs:match("local function stepLayer.-\nend") ~= nil and not bs:match("local function stepLayer.-\nend"):find("Instance.new", 1, true), "no instance creation per frame")
+end })
+
 table.insert(tests, { name = "Rule Ban: a banned rule is not applied and never reaches the client, card, banner, Counter or Journey", fn = function()
 	local BR = require(script.Parent.Parent.Engine.BossRoom)
 	local PostBoss = require(script.Parent.Parent.Engine.PostBoss)
@@ -56529,67 +56561,12 @@ table.insert(tests, { name = "Rule Ban: a banned rule is not applied and never r
 	s.night = 2
 	expectEqual(BR.publicRule(s, mod).name, mod.name)
 	-- wiring: the server builds the client state through these helpers and sends bannedBossNight, the card reads the banned flag
-	local function read(path) local f = io.open(path, "r"); if not f then return nil end local x = f:read("*a"); f:close(); return x end
+	local function read(path) if not (io and io.open) then return nil end local f = io.open(path, "r"); if not f then return nil end local x = f:read("*a"); f:close(); return x end
 	local server, rs = read("src/Server/init.server.lua"), read("src/Client/RoundSelect.lua")
 	if server and rs then
 		expectTrue(server:find("BossRoom).publicRule(state, state.nightBossModifier)", 1, true) ~= nil, "server hides a banned rule")
 		expectTrue(server:find("publicScout(state", 1, true) ~= nil and server:find("bannedBossNight = state.bannedBossNight", 1, true) ~= nil, "server scout and ban flag")
 		expectTrue(rs:find("nightBossModifier.banned == true", 1, true) ~= nil and rs:find("Rule banned", 1, true) ~= nil, "Round Select card shows only the badge")
-	end
-end })
-
-table.insert(tests, { name = "Table snow: soft, capped, ambient only, hidden under popups (Your Deck included), no cursor follow", fn = function()
-	local function read(path)
-		local f = io and io.open and io.open(path, "r")
-		if not f then return nil end
-		local src = f:read("*a")
-		f:close()
-		return src
-	end
-	local bs, life = read("src/Client/BackdropStyles.lua"), read("src/Client/AmbientLife.lua")
-	if not bs or not life then return end
-	expectTrue(bs:find("SNOW_CAP = 14", 1, true) ~= nil, "table snow dots are capped so both snow systems stay under about 30 instances")
-	expectTrue(bs:find("isCovered(controller.host)", 1, true) ~= nil, "the specks hide under any popup backdrop")
-	expectTrue(bs:find('DeckTrackerBackdrop', 1, true) == nil and life:find('~= "DeckTrackerBackdrop"', 1, true) == nil, "Your Deck covers the table, so no specks show behind it")
-	for _, src in ipairs({ bs, life }) do
-		expectTrue(src:find("GetMouseLocation", 1, true) == nil and src:find("MouseMoved", 1, true) == nil, "ambient specks never follow the cursor")
-	end
-	expectTrue(bs:find("Instance.new", 1, true) ~= nil and bs:match("local function stepLayer.-\nend") ~= nil and not bs:match("local function stepLayer.-\nend"):find("Instance.new", 1, true), "no instance creation per frame")
-end })
-
-table.insert(tests, { name = "Counter hand-over: Marlo says Here you go, the bought card slides 0.35 s to the Patron seats or down to the player, Calm mode and Fast speed are instant", fn = function()
-	local H = require(script.Parent.Parent.Engine.ShopHandover)
-	local Lines = require(script.Parent.Parent.Engine.ShopkeeperLines)
-	expectEqual(H.DURATION, 0.35, "the slide takes 0.35 s")
-	expectEqual(H.EVENT, "handOver", "the line event")
-	expectTrue(Lines.ByEvent.handOver and #Lines.ByEvent.handOver >= 4, "four or more hand-over lines")
-	expectEqual(Lines.pick("handOver", 1) ~= nil, true, "a line is picked")
-	local found = false
-	for _, l in ipairs(Lines.ByEvent.handOver) do if l == "Here you go!" then found = true end end
-	expectTrue(found, "Here you go! is one of the lines")
-	local from = { x = 400, y = 300, w = 150, h = 200 }
-	local frame = { w = 1200, h = 700 }
-	expectEqual(H.plan("patron", true, false, from, frame), nil, "Calm mode: no motion")
-	expectEqual(H.plan("pack", false, true, from, frame), nil, "Fast speed: no motion")
-	local p = H.plan("patron", false, false, from, frame)
-	expectEqual(p.duration, 0.35, "plan duration")
-	expectTrue(p.to.x + p.to.w <= 0, "a Patron slides left off the Counter toward the Patron seats")
-	expectTrue(p.to.w < from.w, "the card shrinks on its way")
-	local k = H.plan("pack", false, false, from, frame)
-	expectTrue(k.to.y >= frame.h - k.to.h, "a pack slides down toward the player")
-	expectEqual(H.plan("pack", false, false, nil, frame), nil, "no slot, no plan")
-	local slots = { { x = 0, y = 0, w = 100, h = 100 }, { x = 120, y = 0, w = 100, h = 100 } }
-	expectEqual(H.pick(slots, 150, 50), slots[2], "the slot under the pointer")
-	expectEqual(H.pick(slots, 110, 50), nil, "between slots")
-	if not (io and io.open) then return end
-	local function read(path) local f = io.open(path, "r"); if not f then return nil end local s = f:read("*a"); f:close(); return s end
-	local scene, shop = read("src/Client/ShopScene.lua"), read("src/Client/Shop.lua")
-	if scene then
-		expectTrue(scene:find("function self.handOver", 1, true) ~= nil and scene:find("HandoverRules.plan(kind, false, false", 1, true) ~= nil, "ShopScene plans the hand-over from the rules")
-		expectTrue(scene:find("if calm() or ClientSettingsFast() then return end", 1, true) ~= nil, "Calm mode and Fast speed make no copy")
-	end
-	if shop then
-		expectTrue(shop:find('shopScene.handOver("patron"', 1, true) ~= nil and shop:find('shopScene.handOver("pack"', 1, true) ~= nil, "buying a Patron and a pack hands it over")
 	end
 end })
 
@@ -56687,5 +56664,67 @@ table.insert(tests, { name = "Hotspot fit: every painted rect lies inside its pi
 	expectTrue(R.parse("hotspots:on").kind == "hotspots" and R.parse("hotspots:on").on == true and R.parse("hotspots:off").on == false, "hotspots:on and hotspots:off parse")
 end })
 
+table.insert(tests, { name = "Counter hand-over: Marlo says Here you go, the bought card slides 0.35 s to the Patron seats or down to the player, Calm mode and Fast speed are instant", fn = function()
+	local H = require(script.Parent.Parent.Engine.ShopHandover)
+	local Lines = require(script.Parent.Parent.Engine.ShopkeeperLines)
+	expectEqual(H.DURATION, 0.35, "the slide takes 0.35 s")
+	expectEqual(H.EVENT, "handOver", "the line event")
+	expectTrue(Lines.ByEvent.handOver and #Lines.ByEvent.handOver >= 4, "four or more hand-over lines")
+	expectEqual(Lines.pick("handOver", 1) ~= nil, true, "a line is picked")
+	local found = false
+	for _, l in ipairs(Lines.ByEvent.handOver) do if l == "Here you go!" then found = true end end
+	expectTrue(found, "Here you go! is one of the lines")
+	local from = { x = 400, y = 300, w = 150, h = 200 }
+	local frame = { w = 1200, h = 700 }
+	expectEqual(H.plan("patron", true, false, from, frame), nil, "Calm mode: no motion")
+	expectEqual(H.plan("pack", false, true, from, frame), nil, "Fast speed: no motion")
+	local p = H.plan("patron", false, false, from, frame)
+	expectEqual(p.duration, 0.35, "plan duration")
+	expectTrue(p.to.x + p.to.w <= 0, "a Patron slides left off the Counter toward the Patron seats")
+	expectTrue(p.to.w < from.w, "the card shrinks on its way")
+	local k = H.plan("pack", false, false, from, frame)
+	expectTrue(k.to.y >= frame.h - k.to.h, "a pack slides down toward the player")
+	expectEqual(H.plan("pack", false, false, nil, frame), nil, "no slot, no plan")
+	local slots = { { x = 0, y = 0, w = 100, h = 100 }, { x = 120, y = 0, w = 100, h = 100 } }
+	expectEqual(H.pick(slots, 150, 50), slots[2], "the slot under the pointer")
+	expectEqual(H.pick(slots, 110, 50), nil, "between slots")
+	if not (io and io.open) then return end
+	local function read(path) local f = io.open(path, "r"); if not f then return nil end local s = f:read("*a"); f:close(); return s end
+	local scene, shop = read("src/Client/ShopScene.lua"), read("src/Client/Shop.lua")
+	if scene then
+		expectTrue(scene:find("function self.handOver", 1, true) ~= nil and scene:find("HandoverRules.plan(kind, false, false", 1, true) ~= nil, "ShopScene plans the hand-over from the rules")
+		expectTrue(scene:find("if calm() or ClientSettingsFast() then return end", 1, true) ~= nil, "Calm mode and Fast speed make no copy")
+	end
+	if shop then
+		expectTrue(shop:find('shopScene.handOver("patron"', 1, true) ~= nil and shop:find('shopScene.handOver("pack"', 1, true) ~= nil, "buying a Patron and a pack hands it over")
+	end
+end })
+
+table.insert(tests, { name = "Performance pass: coarse glows stay smooth, deferred art phases are the Collection and account, lazy shells mirror Visible", fn = function()
+	local GC = require(script.Parent.Parent.Engine.GlowCurve)
+	for _, peak in ipairs({ 0.2, 0.36, 0.42 }) do
+		local rings = GC.coarse(16, peak)
+		expectTrue(#rings >= GC.COARSE_MIN and #rings < GC.DEFAULT_STEPS, "a coarse glow uses fewer discs than a full one")
+		local cum, maxStep = GC.cumulative(rings), 0
+		for i = 1, #cum do maxStep = math.max(maxStep, cum[i] - (cum[i - 1] or 0)) end
+		expectTrue(maxStep <= GC.COARSE_MAX_STEP + 0.01, "no coarse step shows more than about 4.5 percent opacity, peak " .. peak)
+		expectTrue(math.abs(cum[#cum] - peak) < 0.03, "the centre still reaches the peak")
+	end
+	local ContentArt = require(script.Parent.Parent.Engine.ContentArt)
+	local deferred = {}
+	for _, phase in ipairs(ContentArt.PreloadPlan) do if phase.deferred then deferred[phase.name] = true end end
+	expectTrue(deferred.collection and deferred.account and not deferred.menu and not deferred.gameplay, "only the Collection and account art wait for the first Play")
+	local function read(path) local f = io and io.open and io.open(path, "r") if not f then return nil end local t = f:read("*a") f:close() return t end
+	local hub, lazy = read("src/Client/init.client.lua"), read("src/Client/LazyPanel.lua")
+	if hub and lazy then
+		for _, shell in ipairs({ "RoundSelectShell", "GameOverShell" }) do
+			expectTrue(hub:find(shell, 1, true) ~= nil, shell .. " stands in for the frame until it is built")
+		end
+		expectTrue(hub:find("api.real.roundSelectFrame.Visible = shell.Visible", 1, true) ~= nil and hub:find("api.real.gameOverFrame.Visible = shell.Visible", 1, true) ~= nil, "the shell's Visible is mirrored onto the real frame")
+		expectTrue(lazy:find("startPrefetch", 1, true) and lazy:find("afterPlay", 1, true) and lazy:find("lastInput", 1, true), "prefetch builds one panel at a time, only when idle")
+	end
+end })
+
 return tests
+
 
