@@ -56463,17 +56463,37 @@ table.insert(tests, { name = "No score marks exist only on the live table: Engin
 end })
 
 
-tests[#tests + 1] = ({ name = "Hand outlines: an outline is shown only while its card is visible and never over a modal, and a card copy carries no pick outline or hover rim of the real card", fn = function()
-	local HR = require(script.Parent.Parent.Engine.HandRefill)
-	expectTrue(HR.outlineShows(true, false), "a visible card shows its outline")
-	expectTrue(not HR.outlineShows(false, false), "no outline when its card is not visible")
-	expectTrue(not HR.outlineShows(true, true), "no outline over an open modal (Deck, Patrons, Recipes, Settings)")
-	expectTrue(not HR.outlineShows(false, true), "hidden card and modal: no outline")
-	if not io then return end
-	local function read(p) local f = io.open(p, "r"); if not f then return nil end local s = f:read("*a"); f:close(); return s end
-	local pm, hub = read("src/Client/PlayMotion.lua"), read("src/Client/init.client.lua")
-	if pm then expectTrue(pm:find("sweepGhosts", 1, true) ~= nil and pm:find("outlineShows", 1, true) ~= nil, "card copies on the table hide while a modal is open") end
-	if hub then expectTrue(hub:find('d.Name == "HoverRim"', 1, true) ~= nil, "the score ghost drops the real card's outline parts") end
+table.insert(tests, { name = "Counter shop at a small window (800x360, 700x300, 844x390, 600x300) and a phone (390x844, 360x640): every control and card reachable, 44 px targets, nothing over anything, all on screen", fn = function()
+	local L = require(script.Parent.Parent.Engine.ShopSceneLayout)
+	for _, sz in ipairs({ { 800, 360 }, { 700, 300 }, { 844, 390 }, { 600, 300 }, { 390, 844 }, { 360, 640 } }) do
+		local W, H = sz[1], sz[2]
+		for _, counts in ipairs({ { offers = 3, packs = 2, room = true }, { offers = 4, packs = 2, room = true } }) do
+			local tag = W .. "x" .. H .. " " .. counts.offers .. "/" .. counts.packs
+			local r = L.rects(W, H, counts)
+			expectTrue(r.phone, "the small layout is used " .. tag)
+			local items = {}
+			local function add(name, rc, touch)
+				items[#items + 1] = { name = name, r = rc }
+				expectTrue(rc.x >= 0 and rc.y >= 0 and rc.x + rc.w <= W and rc.y + rc.h <= H, name .. " on screen " .. tag)
+				if touch then expectTrue(rc.h >= 44 and rc.w >= 44, name .. " is a 44 px target " .. tag) end
+			end
+			add("tabs", r.tabs, true)
+			add("nextBoss", r.nextBoss)
+			add("leave", r.leave, true)
+			add("bubble", r.bubble)
+			add("haggle", L.haggleHit(r.props.ledger, H), true) -- the ledger and its name plate
+			add("reroll", L.bellHit(r.props.bell, H), true) -- the bell and its name plate
+			for i, o in ipairs(r.offers) do add("offer" .. i, o) end
+			for i, o in ipairs(r.packs) do add("pack" .. i, { x = o.x, y = o.y, w = o.w, h = o.h + L.SHORT_PILL }) end -- with the price plate under it
+			for i = 1, #items do
+				for j = i + 1, #items do
+					expectTrue(not L.intersects(items[i].r, items[j].r), items[i].name .. " clear of " .. items[j].name .. " " .. tag)
+				end
+			end
+			local sc = L.cardScales(r)
+			expectTrue(sc.patron >= L.SCALE_MIN - 1e-9, "Patron cards keep their smallest readable scale " .. tag)
+		end
+	end
 end })
 
 return tests

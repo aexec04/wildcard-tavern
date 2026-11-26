@@ -386,15 +386,20 @@ function ShopStage.new(deps)
 			local row = plate or bell
 			parts.rerollRow.Position = UDim2.fromOffset(row.x, row.y)
 			parts.rerollRow.Size = UDim2.fromOffset(row.w, row.h)
-			local tagW = 120
-			local extra = plate and 0 or math.max(0, (tagW - bell.w) / 2)
+			local tagW = Layout.REROLL_TAG_W
+			local _, frameH = size()
+			local bhit = Layout.bellHit(bell, frameH) -- the hit area (bell and name plate) stays on a short window's screen
+			local extra = plate and 0 or math.max(0, (bhit.w - bell.w) / 2)
 			parts.rerollButton.Position = UDim2.fromOffset(-extra, 0)
-			parts.rerollButton.Size = plate and UDim2.fromScale(1, 1) or UDim2.new(1, 2 * extra, 1, TAG_H + TAG_GAP)
+			parts.rerollButton.Size = plate and UDim2.fromScale(1, 1) or UDim2.fromOffset(bhit.w, bhit.h)
 			local text = parts.rerollButton.Text
 			if text ~= "" then parts.rerollButton:SetAttribute("Label", text) end -- "Reroll 3"; a relayout keeps it
 			quiet(parts.rerollButton)
 			parts.rerollButton.Text = ""
 			local bellTag = tag(parts.rerollRow, "BellTag", parts.rerollButton:GetAttribute("Label") or "Reroll", plate and plate.w or tagW)
+			if not plate and bhit.h < bell.h + TAG_H + TAG_GAP then -- no room under the bell: the plate lies over its lower part
+				bellTag.Position = UDim2.new(0.5, 0, 0, math.max(0, bhit.h - TAG_H))
+			end
 			if plate then
 				bellTag.AnchorPoint = Vector2.new(0, 0)
 				bellTag.Position = UDim2.fromOffset(0, 0)

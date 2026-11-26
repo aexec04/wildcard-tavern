@@ -32,6 +32,7 @@ ShopSceneLayout.CARD_RATIO = 0.72    -- width / height of an offer card
 ShopSceneLayout.MAX_AMBIENT = 14     -- cap on ambient objects (motes, glow, sway)
 ShopSceneLayout.HOVER_OVERLAP = 0.15 -- offers may overlap Marlo by this share of his width
 ShopSceneLayout.MIN_W, ShopSceneLayout.MIN_H = 320, 400
+ShopSceneLayout.TIGHT_BELOW = 380 -- under this height the Next boss plate shares the tabs' row
 ShopSceneLayout.SHORT_BELOW = 420 -- under this height a wide window uses the one row layout (800x360: the table cards were 77 px wide, the packs ran off the bottom)
 ShopSceneLayout.FACE_X0, ShopSceneLayout.FACE_X1, ShopSceneLayout.FACE_H = 0.25, 0.75, 0.35 -- Marlo's face: middle half of his rect, top 35 percent
 ShopSceneLayout.BOSS_MAX_W = 620
@@ -91,6 +92,17 @@ function ShopSceneLayout.haggleHit(l, frameH)
 		h = math.max(l.h, frameH - 4 - l.y)
 	end
 	return { x = l.x - (w - l.w) / 2, y = l.y, w = w, h = h }
+end
+
+-- The Reroll bell is a control like the ledger: its hit area is as wide as its name plate (REROLL_TAG_W) and as tall as the bell plus the
+-- plate. On a very short window the plate would hang below the screen, so the hit area stops 4 px above the foot (plate over the bell).
+ShopSceneLayout.REROLL_TAG_W, ShopSceneLayout.REROLL_TAG = 120, 40
+ShopSceneLayout.SHORT_PILL = 30 -- a price plate hangs about this far under a card: the card rows keep it clear of the strip below
+function ShopSceneLayout.bellHit(b, frameH)
+	local w = math.max(b.w, ShopSceneLayout.REROLL_TAG_W)
+	local h = b.h + ShopSceneLayout.REROLL_TAG
+	if frameH and b.y + h > frameH - 4 then h = math.max(b.h, frameH - 4 - b.y) end
+	return { x = b.x - (w - b.w) / 2, y = b.y, w = w, h = h }
 end
 
 function ShopSceneLayout.intersects(a, b)
@@ -571,17 +583,29 @@ function ShopSceneLayout.rects(W, H, counts)
 			out.shadows[i] = rect(r.x + r.w * 0.1, r.y + r.h - 6, r.w * 0.8, 12) -- a soft oval under each Patron card
 		end
 	elseif short then
-		-- SHORT window (phone landscape): ONE row of every Patron and pack on the full width between the Next boss plate and the
-		-- bottom strip, so the cards keep real size. Marlo, his speech plate, the ledger and the bell share that bottom strip, the
-		-- bell and ledger at the full 44 px touch size.
-		local T = ShopSceneLayout.MIN_TOUCH
-		local stripH = leaveH
-		local stripY = H - 12 - stripH
+		-- SHORT window (phone landscape, a minimised window): the tabs and the Next boss plate share the top row, ONE row of every
+		-- Patron and pack fills the middle (its price plates hang SHORT_PILL under the cards), and the bottom strip holds Marlo, his
+		-- speech plate, Reroll (the bell with its name plate), Haggle (the ledger with its plate) and Next Round, every control at
+		-- least 44 px, none over another.
+		local T, S = ShopSceneLayout.MIN_TOUCH, 56
+		-- (under TIGHT_BELOW high the Next boss plate stands beside the tabs; above it, under them with TAB_GAP between, as on a tablet)
+		if H < ShopSceneLayout.TIGHT_BELOW then
+			local gapTop = 8
+			local tabsW = clamp(math.floor((W - 16 - gapTop) * 0.5), 300, 420)
+			out.tabs = rect(8, 2, tabsW, T)
+			local bossX = 8 + tabsW + gapTop
+			out.nextBoss = rect(bossX, 2, math.max(W - 8 - bossX, 120), ShopSceneLayout.BOSS_H)
+		else
+			out.tabs = rect(8, 2, W - 16, T)
+		end
+		tabsBottom = out.nextBoss.y + out.nextBoss.h
+		local stripY = H - 8 - S
+		out.leave = rect(W - leaveW - 8, stripY, leaveW, S)
 		local total = nOffers + nPacks
 		local gap = 8
 		out.bandX0, out.bandX1 = 8, math.floor(W - 8)
 		local top = tabsBottom + 6
-		local bottom = stripY - 8
+		local bottom = stripY - 8 - ShopSceneLayout.SHORT_PILL
 		local cardH = math.min(bottom - top, ((W - 16 - gap * (total - 1)) / total) / ShopSceneLayout.CARD_RATIO)
 		local cardW = cardH * ShopSceneLayout.CARD_RATIO
 		local x0 = (W - (cardW * total + gap * (total - 1))) / 2
@@ -594,16 +618,17 @@ function ShopSceneLayout.rects(W, H, counts)
 				out.packs[k - nOffers] = r
 			end
 		end
-		local marloH = stripH
-		out.marlo = rect(8, stripY, marloH * ShopSceneLayout.MARLO_RATIO, marloH)
-		local bell = rect(out.leave.x - 8 - 48, stripY + (stripH - T) / 2, 48, T)
-		local ledger = rect(bell.x - 20 - 64, bell.y, 64, T) -- 20 apart: the Haggle hit area reaches 10 px past the book
+		out.marlo = rect(8, stripY, S * ShopSceneLayout.MARLO_RATIO, S)
+		local by = stripY + (S - T) / 2
+		local ledger = rect(out.leave.x - 8 - 10 - 64, by, 64, T) -- the Haggle hit area reaches 10 px past the book each side
+		local hitLeft = ShopSceneLayout.haggleHit(ledger).x
+		local extra = (ShopSceneLayout.REROLL_TAG_W - 48) / 2
+		local bell = rect(hitLeft - 8 - extra - 48, by, 48, T) -- the Reroll hit area reaches `extra` past the bell each side
 		out.props = { bell = bell, ledger = ledger }
 		out.light = rect(8, out.surfaceY, W - 16, counterH * 0.4)
 		local bx = out.marlo.x + out.marlo.w + 8
-		-- the Haggle hit area is wider than the book (HAGGLE_MIN_W) and carries its name plate, so the speech plate stops short of that
-		local hitLeft = ShopSceneLayout.haggleHit(ledger).x
-		out.bubble = rect(bx, stripY + (stripH - ShopSceneLayout.BUBBLE_H) / 2, math.max(80, hitLeft - 8 - bx), ShopSceneLayout.BUBBLE_H)
+		local bellLeft = ShopSceneLayout.bellHit(bell).x
+		out.bubble = rect(bx, stripY + (S - ShopSceneLayout.BUBBLE_H) / 2, math.max(80, bellLeft - 8 - bx), ShopSceneLayout.BUBBLE_H)
 	else
 		local marloH = H * 0.24
 		local marloW = marloH * ShopSceneLayout.MARLO_RATIO
@@ -614,8 +639,11 @@ function ShopSceneLayout.rects(W, H, counts)
 		local perRow = 3
 		local rows = math.max(1, math.ceil(total / perRow))
 		local top = out.surfaceY + 4
-		local bottom = out.leave.y - 8
+		local bottom = out.leave.y - 8 - ShopSceneLayout.SHORT_PILL -- the packs' price plates hang under them, clear of Next Round
 		local gap = 8
+		if nPacks > 0 and rows > 1 and (bottom - top - (8 + ShopSceneLayout.SHORT_PILL) * (rows - 1)) / rows >= 110 then
+			gap = 8 + ShopSceneLayout.SHORT_PILL -- the price plates hang clear of the row under them (when the rows stay big enough)
+		end
 		local rowH = (bottom - top - gap * (rows - 1)) / rows
 		local cardH = math.min(rowH, ((W - 16 - gap * (perRow - 1)) / perRow) / ShopSceneLayout.CARD_RATIO)
 		local cardW = cardH * ShopSceneLayout.CARD_RATIO
@@ -635,10 +663,16 @@ function ShopSceneLayout.rects(W, H, counts)
 			end
 		end
 		-- bell and ledger sit on the counter's back edge, right of Marlo
+		-- (each control's hit area is wider than its prop: the bell's as wide as its name plate, the ledger's HAGGLE_MIN_W: they sit
+		-- side by side 8 px apart and inside the screen)
 		local by = counterY - p * 0.9
+		local extra = math.max(0, (ShopSceneLayout.REROLL_TAG_W - p) / 2)
+		local bellX = W - 8 - extra - p
+		local lw = p * 1.25
+		local hitW = math.max(lw, ShopSceneLayout.HAGGLE_MIN_W)
 		out.props = {
-			bell = rect(W - 8 - p, by, p, p * 0.85),
-			ledger = rect(W - 8 - p - 8 - p * 1.25, by, p * 1.25, p * 0.8),
+			bell = rect(bellX, by, p, p * 0.85),
+			ledger = rect(bellX - extra - 8 - lw - (hitW - lw) / 2, by, lw, p * 0.8),
 		}
 		out.light = rect(8, out.surfaceY, W - 16, counterH * 0.4)
 		local bx = out.marlo.x + out.marlo.w + 8
