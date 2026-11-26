@@ -179,6 +179,17 @@ function Packs.tipLine(pack)
 	return holds and (line .. " " .. holds) or line
 end
 
+-- The pack card's hover tooltip body: the size word ("Jumbo size.", "Mega size.", nothing for a plain pack) then how many it shows and what
+-- it holds. The card's face carries only the pack's name and price, so the size and the contents live here. sizeTag is "JUMBO" or "MEGA".
+function Packs.tooltipLine(pack, sizeTag)
+	local line = Packs.tipLine(pack)
+	if not line then return nil end
+	if type(sizeTag) == "string" and sizeTag ~= "" then
+		line = sizeTag:sub(1, 1):upper() .. sizeTag:sub(2):lower() .. " size. " .. line
+	end
+	return line
+end
+
 -- Jumbo and Mega packs have no art of their own: they draw their family's base pack art with a size tag.
 -- Returns baseId, tag ("JUMBO", "MEGA" or nil) and the reveal rarity tier.
 function Packs.sizeInfo(packId)

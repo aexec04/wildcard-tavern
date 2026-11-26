@@ -309,14 +309,16 @@ function ShopCards.new(deps)
 		local tilt = frame(slot, { Name = "Tilt", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
 		card.tilt = tilt
 
-		-- Shadow stays put while the card lifts, so the gap reads as height.
-		local shadow = frame(tilt, { Position = UDim2.fromOffset(2, HEAD + 6), Size = UDim2.fromOffset(W - 4, shape.h),
+		-- Shadow stays put while the card lifts, so the gap reads as height. It hugs the card (3 px down, 2 px in) instead of showing as a
+		-- dark slab under it: the card lies on the felt, it does not float over it.
+		local shadow = frame(tilt, { Position = UDim2.fromOffset(3, HEAD + 3), Size = UDim2.fromOffset(W - 6, shape.h),
 			BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.7 })
 		corner(shadow, 12)
-		-- a soft oval on the felt under the card's lower edge: the card lies on the table
-		local contact = frame(tilt, { Name = "ContactShadow", Position = UDim2.fromOffset(math.floor(W * 0.08), HEAD + shape.h - 8),
-			Size = UDim2.fromOffset(math.floor(W * 0.84), 18), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.62 })
-		corner(contact, 9)
+		-- a soft oval ON the felt along the card's lower edge (centred on the edge, a little wider than half the card each side of it): the
+		-- card lies on the table and its contact shadow never reaches past the SHADOW_DROP the layout keeps on the felt
+		local contact = frame(tilt, { Name = "ContactShadow", Position = UDim2.fromOffset(math.floor(W * 0.02), HEAD + shape.h - 8),
+			Size = UDim2.fromOffset(math.floor(W * 0.96), 16), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.55 })
+		corner(contact, 8)
 
 		local body = frame(tilt, { Name = "Body", Position = UDim2.fromOffset(0, HEAD), Size = UDim2.fromOffset(W, shape.h),
 			BackgroundColor3 = WOOD_DARK })
@@ -567,8 +569,12 @@ function ShopCards.new(deps)
 		local enabled = spec.enabled ~= false
 		local button
 		if not spec.noAction then
-			local drawer = frame(body, { Name = "Drawer", Position = UDim2.fromOffset(0, (shape.bannerTop - 4) - 4 - BUTTON_H), Size = UDim2.fromOffset(W, BUTTON_H),
-				BackgroundTransparency = 1, ZIndex = Z + 4 }) -- over the art above the price tag; never clipped (clips fail under Tilt)
+			-- A pack's Buy plate replaces its price chip under the ribbon (it covers neither the art nor the pack's name); the price comes back
+			-- when the pointer leaves. Other cards keep it over the lower part of the art. Never clipped (clips fail under Tilt).
+			local underRibbon = spec.kind == "pack"
+			local drawerZ = underRibbon and (Z + 30) or (Z + 4) -- above the price chip (Z + 20 and up) when it stands on it
+			local drawer = frame(body, { Name = "Drawer", Position = UDim2.fromOffset(0, underRibbon and (shape.bannerTop + BANNER_H) or ((shape.bannerTop - 4) - 4 - BUTTON_H)),
+				Size = UDim2.fromOffset(W, BUTTON_H), BackgroundTransparency = 1, ZIndex = drawerZ })
 			button = Instance.new("TextButton")
 			button.Name = "Action"
 			-- Buy is a full plate over the art just above the price tag, shown on hover or selection (Visible, no slide)
@@ -581,7 +587,11 @@ function ShopCards.new(deps)
 			button.Text = enabled and ((spec.shortBy or 0) > 0 and string.format("Need %d more", math.floor(spec.shortBy)) or (spec.actionText or "Buy")) or (spec.disabledText or "Full")
 			button.TextColor3 = enabled and CREAM or Color3.fromRGB(180, 170, 160)
 			button.BackgroundColor3 = enabled and Color3.fromRGB(70, 130, 60) or Color3.fromRGB(70, 60, 55)
-			button.ZIndex = Z + 4
+			button.ZIndex = drawerZ
+			button.TextScaled = true -- "Need 12 more" shrinks to the plate on a narrow card instead of being cut off
+			local buttonFit = Instance.new("UITextSizeConstraint")
+			buttonFit.MinTextSize, buttonFit.MaxTextSize = 12, 16
+			buttonFit.Parent = button
 			button.Parent = drawer
 			corner(button, 8)
 			stroke(button, enabled and GOLD or Color3.fromRGB(110, 96, 84), 2, 0)

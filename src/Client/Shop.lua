@@ -1703,12 +1703,12 @@ return function(deps)
 				else
 					local baseId, sizeBadge, tierRarity = ShopCardsModule.packTier(pack.id)
 					local definition = Packs.getById(pack.id)
-					local line = definition and Packs.tipLine(definition) or pack.description -- "See 5, keep 2. Holds Patrons, Recipes and Cards."
+					local line = definition and Packs.tooltipLine(definition, sizeBadge) or pack.description -- "See 5, keep 2. Holds Patrons, Recipes and Cards."
 					local card = shopCards.card(row, {
 						kind = "pack", layoutOrder = index, name = pack.name, line = line, price = pack.price, tipAlign = packTip,
-						holds = definition and Packs.holdsWord(definition) or nil, -- a small pill on the art: Patrons, Recipes, Cards or Mixed
-						ribbon = Packs.shelfName(pack.name), -- the small plate shows a name that fits it; the tooltip keeps the full one
-						affordable = tips >= pack.price, shortBy = math.max(0, pack.price - tips), actionText = "Buy", emoji = pack.icon, badge = sizeBadge,
+						-- the face carries only the painted art, the name and the price: the size word and what the pack holds are in the tooltip
+						ribbon = Packs.shelfName(pack.name), -- the plate shows a name that fits it; the tooltip keeps the full one
+						affordable = tips >= pack.price, shortBy = math.max(0, pack.price - tips), actionText = "Buy", emoji = pack.icon,
 						artTab = "packs", artId = baseId, rarity = tierRarity,
 						glow = (sizeBadge == "MEGA" and 2) or (sizeBadge == "JUMBO" and 1) or 0,
 						onAction = function()

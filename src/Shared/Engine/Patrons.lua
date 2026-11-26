@@ -69,7 +69,7 @@ Patrons.Definitions = {
 		id = "lucky_dice",
 		name = "Lucky Dice",
 		icon = "🎲",
-		description = "+30 Chips if the hand contains a Pair.",
+		description = "+15 Chips if the hand contains a Pair.",
 		flavorText = "Rolls them for every decision, even soup or stew.",
 		price = 5,
 		effect = function(handResult, _context)
@@ -78,7 +78,7 @@ Patrons.Definitions = {
 				["Full House"] = true, ["Four of a Kind"] = true,
 			}
 			if pairLike[handResult.name] then
-				return { chips = 30 }
+				return { chips = 15 }
 			end
 			return nil
 		end,
@@ -136,60 +136,60 @@ Patrons.Definitions = {
 	-- ===== +MULT: rewards a specific hand type =====
 	{
 		id = "regulars_round", name = "Regulars' Round", icon = "💬", price = 5,
-		description = "+8 Mult, +3 per Level, if the hand contains a Pair.",
+		description = "+10 Mult if the hand contains a Pair.",
 		flavorText = "Two old friends who never sit apart.",
-		effect = function(handResult, context)
-			local lv = (context and context.handLevels and context.handLevels[handResult.name]) or 0
-			if handResult.name == "Pair" or handResult.name == "Two Pair" or handResult.name == "Three of a Kind" or handResult.name == "Full House" or handResult.name == "Four of a Kind" then
-				return { mult = 8 + 3 * lv }
+		effect = function(handResult, _context)
+			local pairLike = {
+				["Pair"] = true, ["Two Pair"] = true, ["Three of a Kind"] = true,
+				["Full House"] = true, ["Four of a Kind"] = true,
+			}
+			if pairLike[handResult.name] then
+				return { mult = 10 }
 			end
 			return nil
 		end,
 	},
 	{
 		id = "threes_company", name = "Three's Company", icon = "🎊", price = 5,
-		description = "+22 Mult, +8/Level if the hand contains a Three of a Kind.",
+		description = "+18 Mult if the hand contains a Three of a Kind.",
 		flavorText = "Arrive as a trio, leave as a trio, laugh as a trio.",
-		effect = function(handResult, context)
-			local lv = (context and context.handLevels and context.handLevels[handResult.name]) or 0
+		effect = function(handResult, _context)
+			-- "contains": a Full House and a Four of a Kind both hold three of a rank
 			if handResult.name == "Three of a Kind" or handResult.name == "Full House" or handResult.name == "Four of a Kind" then
-				return { mult = 22 + 8 * lv }
+				return { mult = 18 }
 			end
 			return nil
 		end,
 	},
 	{
 		id = "all_hands_in", name = "All Hands In", icon = "🙌", price = 7,
-		description = "+20 Mult, +6/Level if the hand contains a Four of a Kind.",
+		description = "+25 Mult if the hand contains a Four of a Kind.",
 		flavorText = "Four cousins, one table, zero quiet moments.",
-		effect = function(handResult, context)
-			local lv = (context and context.handLevels and context.handLevels[handResult.name]) or 0
+		effect = function(handResult, _context)
 			if handResult.name == "Four of a Kind" then
-				return { mult = 20 + 6 * lv }
+				return { mult = 25 }
 			end
 			return nil
 		end,
 	},
 	{
 		id = "straight_shooter", name = "Straight Shooter", icon = "🎯", price = 6,
-		description = "+24 Mult, +8 per Level, if the hand contains a Straight.",
+		description = "+18 Mult if the hand contains a Straight.",
 		flavorText = "Lines up the salt shakers by height. Every time.",
-		effect = function(handResult, context)
-			local lv = (context and context.handLevels and context.handLevels[handResult.name]) or 0
+		effect = function(handResult, _context)
 			if handResult.name == "Straight" or handResult.name == "Straight Flush" then
-				return { mult = 24 + 8 * lv }
+				return { mult = 18 }
 			end
 			return nil
 		end,
 	},
 	{
 		id = "all_matching", name = "All Matching", icon = "🃏", price = 6,
-		description = "+14 Mult, +5 per Level, if the hand contains a Flush.",
+		description = "+18 Mult if the hand contains a Flush.",
 		flavorText = "Their hat, scarf and mittens are all the same color.",
-		effect = function(handResult, context)
-			local lv = (context and context.handLevels and context.handLevels[handResult.name]) or 0
+		effect = function(handResult, _context)
 			if handResult.name == "Flush" or handResult.name == "Straight Flush" then
-				return { mult = 14 + 5 * lv }
+				return { mult = 18 }
 			end
 			return nil
 		end,
@@ -210,7 +210,7 @@ Patrons.Definitions = {
 	-- ===== +CHIPS =====
 	{
 		id = "big_portions", name = "Big Portions", icon = "🍖", price = 7,
-		description = "+38 Chips if the hand contains a Pair.",
+		description = "+25 Chips if the hand contains a Pair.",
 		flavorText = "Asks for seconds before the firsts arrive.",
 		effect = function(handResult, _context)
 			local pairLike = {
@@ -218,19 +218,19 @@ Patrons.Definitions = {
 				["Full House"] = true, ["Four of a Kind"] = true,
 			}
 			if pairLike[handResult.name] then
-				return { chips = 38 }
+				return { chips = 25 }
 			end
 			return nil
 		end,
 	},
 	{
 		id = "tab_regulars", name = "Tab Regulars", icon = "💰", price = 5,
-		description = "+2 Chips for every Tip you're currently holding.",
+		description = "+1 Chip for every Tip you're currently holding.",
 		flavorText = "Counts their coins out loud, slowly, with joy.",
 		effect = function(_handResult, context)
 			local tips = context.tips or 0
 			if tips >= 1 then
-				return { chips = 2 * tips }
+				return { chips = tips }
 			end
 			return nil
 		end,
@@ -299,12 +299,12 @@ Patrons.Definitions = {
 	},
 	{
 		id = "penny_pincher", name = "Penny Pincher", icon = "🪙", price = 7,
-		description = "+1 Mult for every 2 Tips you're currently holding.",
+		description = "+1 Mult for every 3 Tips you're currently holding.",
 		flavorText = "Every coin is saved, polished and named.",
 		effect = function(_handResult, context)
 			local tips = context.tips or 0
-			if tips >= 2 then
-				return { mult = math.floor(tips / 2) }
+			if tips >= 3 then
+				return { mult = math.floor(tips / 3) }
 			end
 			return nil
 		end,
@@ -367,24 +367,22 @@ Patrons.Definitions = {
 	-- ===== gaps left in the "+Mult for hand type" family) =====
 	{
 		id = "double_down", name = "Double Down", icon = "👯", price = 6,
-		description = "+10 Mult, +4 per Level, if the hand is exactly a Two Pair.",
+		description = "+10 Mult if the hand is exactly a Two Pair.",
 		flavorText = "Two pairs of socks, two pairs of gloves, two of everything.",
-		effect = function(handResult, context)
-			local lv = (context and context.handLevels and context.handLevels[handResult.name]) or 0
+		effect = function(handResult, _context)
 			if handResult.name == "Two Pair" then
-				return { mult = 10 + 4 * lv }
+				return { mult = 10 }
 			end
 			return nil
 		end,
 	},
 	{
 		id = "house_special", name = "House Special", icon = "🍱", price = 8,
-		description = "+20 Mult, +6 per Level, if the hand is a Full House.",
+		description = "+22 Mult if the hand is a Full House.",
 		flavorText = "Ordered one of everything on the menu, all at once.",
-		effect = function(handResult, context)
-			local lv = (context and context.handLevels and context.handLevels[handResult.name]) or 0
+		effect = function(handResult, _context)
 			if handResult.name == "Full House" then
-				return { mult = 20 + 6 * lv }
+				return { mult = 22 }
 			end
 			return nil
 		end,
@@ -685,12 +683,12 @@ Patrons.Definitions = {
 	-- ===== SCALING (grow over a run; every count lives on the run's state) =====
 	{
 		id = "slow_cooker", name = "Slow Cooker", icon = "🍲", price = 7,
-		description = "x0.02 more Mult per round cleared this run (up to x1.8).",
+		description = "x0.025 more Mult per round cleared this run (up to x2).",
 		flavorText = "Good things take time, and this stew takes all night.",
 		effect = function(_handResult, context)
 			local rounds = context.roundsCleared or 0
 			if rounds > 0 then
-				return { multMultiplier = math.min(1.8, 1 + 0.02 * rounds) }
+				return { multMultiplier = math.min(2, 1 + 0.025 * rounds) }
 			end
 			return nil
 		end,
@@ -749,23 +747,23 @@ Patrons.Definitions = {
 	},
 	{
 		id = "estate_sale", name = "Estate Sale", icon = "🏷️", price = 6,
-		description = "+2 Mult for every Patron you've sold this run (up to +16).",
+		description = "+2 Mult for every Patron you've sold this run (up to +20).",
 		flavorText = "Always knows someone who wants your old things.",
 		effect = function(_handResult, context)
 			local sold = context.patronsSold or 0
 			if sold > 0 then
-				return { mult = math.min(16, 2 * sold) }
+				return { mult = math.min(20, 2 * sold) }
 			end
 			return nil
 		end,
 	},
 	{
 		id = "pair_bonds", name = "Pair Bonds", icon = "💞", price = 6,
-		description = "+1 Mult per 2 Pairs or Two Pairs played this run (max +20).",
+		description = "+1 Mult per 4 Pairs or Two Pairs played this run (max +15).",
 		flavorText = "Introduces everyone to everyone else.",
 		effect = function(_handResult, context)
 			local stats = context.handStatsBefore or {}
-			local bonus = math.min(20, math.floor(((stats["Pair"] or 0) + (stats["Two Pair"] or 0)) / 2))
+			local bonus = math.min(15, math.floor(((stats["Pair"] or 0) + (stats["Two Pair"] or 0)) / 4))
 			if bonus > 0 then
 				return { mult = bonus }
 			end
@@ -894,14 +892,10 @@ end
 local depthPatrons = {
 	{
 		id = "flush_fan", name = "Flush Fan", icon = "🪭", price = 6,
-		description = "+80 Chips, +30 per Level, if the hand is a Flush.",
+		description = "+80 Chips if the hand is a Flush or Straight Flush.",
 		flavorText = "Fans the whole table in one color.",
 		effect = function(handResult, context)
-			local lv = (context and context.handLevels and context.handLevels[handResult.name]) or 0
-			if handResult.name == "Flush" then
-				return { chips = 80 + 30 * lv }
-			end
-			return nil
+			return (handResult.name == "Flush" or handResult.name == "Straight Flush") and { chips = 80 } or nil
 		end,
 	},
 	{
@@ -955,26 +949,18 @@ local depthPatrons = {
 	},
 	{
 		id = "twin_spoons", name = "Twin Spoons", icon = "🥄", price = 5,
-		description = "+10 Mult, +4 per Level, if the hand is a Two Pair.",
+		description = "+10 Mult if the hand is a Two Pair.",
 		flavorText = "Two of everything, always.",
 		effect = function(handResult, context)
-			local lv = (context and context.handLevels and context.handLevels[handResult.name]) or 0
-			if handResult.name == "Two Pair" then
-				return { mult = 10 + 4 * lv }
-			end
-			return nil
+			return handResult.name == "Two Pair" and { mult = 10 } or nil
 		end,
 	},
 	{
 		id = "triple_treat", name = "Triple Treat", icon = "🍰", price = 6,
-		description = "+30 Mult, +9 per Level, if the hand is a Three of a Kind.",
+		description = "+12 Mult if the hand is a Three of a Kind.",
 		flavorText = "Three slices, one happy guest.",
 		effect = function(handResult, context)
-			local lv = (context and context.handLevels and context.handLevels[handResult.name]) or 0
-			if handResult.name == "Three of a Kind" then
-				return { mult = 30 + 9 * lv }
-			end
-			return nil
+			return handResult.name == "Three of a Kind" and { mult = 12 } or nil
 		end,
 	},
 	{
@@ -987,56 +973,44 @@ local depthPatrons = {
 	},
 	{
 		id = "kitchen_duo", name = "Kitchen Duo", icon = "👩‍🍳", price = 6,
-		description = "+100 Chips, +35 per Level, if the hand is a Full House.",
+		description = "+110 Chips if the hand is a Full House.",
 		flavorText = "One chops, one stirs, nobody argues.",
 		effect = function(handResult, context)
-			local lv = (context and context.handLevels and context.handLevels[handResult.name]) or 0
-			if handResult.name == "Full House" then
-				return { chips = 100 + 35 * lv }
-			end
-			return nil
+			return handResult.name == "Full House" and { chips = 110 } or nil
 		end,
 	},
 	{
 		id = "pair_parade", name = "Pair Parade", icon = "🎺", price = 6,
-		description = "+3 Mult for each scoring card if the hand contains a Pair.",
+		description = "+2 Mult for each scoring card if the hand contains a Pair.",
 		flavorText = "Marches in twos, trumpets and all.",
 		effect = function(handResult, context)
 			if (handResult.name == "High Card" or handResult.name == "Straight" or handResult.name == "Flush" or handResult.name == "Straight Flush") then return nil end
-			return { mult = 3 * #handResult.scoringCards }
+			return { mult = 2 * #handResult.scoringCards }
 		end,
 	},
 	{
 		id = "stair_climber", name = "Stair Climber", icon = "🪜", price = 6,
-		description = "+100 Chips, +40 per Level, if the hand is a Straight.",
+		description = "+80 Chips if the hand is a Straight or Straight Flush.",
 		flavorText = "Takes the stairs, one rank at a time.",
 		effect = function(handResult, context)
-			local lv = (context and context.handLevels and context.handLevels[handResult.name]) or 0
-			if handResult.name == "Straight" then
-				return { chips = 100 + 40 * lv }
-			end
-			return nil
+			return (handResult.name == "Straight" or handResult.name == "Straight Flush") and { chips = 80 } or nil
 		end,
 	},
 	{
 		id = "long_road", name = "Long Road", icon = "🛤️", price = 6,
-		description = "+30 Mult, +9 per Level, if the hand is a Straight.",
+		description = "+12 Mult if the hand is a Straight.",
 		flavorText = "Has walked every road in order.",
 		effect = function(handResult, context)
-			local lv = (context and context.handLevels and context.handLevels[handResult.name]) or 0
-			if handResult.name == "Straight" then
-				return { mult = 30 + 9 * lv }
-			end
-			return nil
+			return handResult.name == "Straight" and { mult = 12 } or nil
 		end,
 	},
 	{
 		id = "ladder_builder", name = "Ladder Builder", icon = "🏗️", price = 6,
-		description = "+4 Mult for each scoring card in a Straight.",
+		description = "+2 Mult for each scoring card in a Straight.",
 		flavorText = "Adds one more rung every night.",
 		effect = function(handResult, context)
 			if handResult.name ~= "Straight" and handResult.name ~= "Straight Flush" then return nil end
-			return { mult = 4 * #handResult.scoringCards }
+			return { mult = 2 * #handResult.scoringCards }
 		end,
 	},
 	{
@@ -1087,29 +1061,29 @@ local depthPatrons = {
 	},
 	{
 		id = "rising_dough", name = "Rising Dough", icon = "🥖", price = 6,
-		description = "+1 Mult for every round cleared this run (up to +8).",
+		description = "+1 Mult for every round cleared this run (up to +10).",
 		flavorText = "Gets bigger the longer you wait.",
 		effect = function(handResult, context)
-			local bonus = math.min(8, context.roundsCleared or 0)
+			local bonus = math.min(10, context.roundsCleared or 0)
 			return bonus > 0 and { mult = bonus } or nil
 		end,
 	},
 	{
 		id = "stack_of_plates", name = "Stack of Plates", icon = "🥞", price = 6,
-		description = "+2 Chips for every hand played this run (up to +40).",
+		description = "+2 Chips for every hand played this run (up to +50).",
 		flavorText = "One more plate on the pile each time.",
 		effect = function(handResult, context)
-			local bonus = math.min(40, 2 * (context.handsPlayedTotal or 0))
+			local bonus = math.min(50, 2 * (context.handsPlayedTotal or 0))
 			return bonus > 0 and { chips = bonus } or nil
 		end,
 	},
 	{
 		id = "bread_starter", name = "Bread Starter", icon = "🫓", price = 8,
-		description = "x0.015 more Mult per hand played this run (up to x1.45).",
+		description = "x0.02 more Mult for every hand played this run (up to x1.6).",
 		flavorText = "Fed every night since the first.",
 		effect = function(handResult, context)
 			local hands = context.handsPlayedTotal or 0
-			return hands > 0 and { multMultiplier = 1 + math.min(0.45, 0.015 * hands) } or nil
+			return hands > 0 and { multMultiplier = 1 + math.min(0.6, 0.02 * hands) } or nil
 		end,
 	},
 	{
@@ -1136,14 +1110,10 @@ local depthPatrons = {
 	-- Roster additions.
 	{
 		id = "lone_wolf", name = "Lone Wolf", icon = "🐺", price = 5, rarity = "common",
-		description = "+20 Mult, +8 per Level, if the hand is a High Card.",
+		description = "+25 Mult if the hand is a High Card.",
 		flavorText = "Prefers a quiet corner table.",
-		effect = function(handResult, context)
-			local lv = (context and context.handLevels and context.handLevels[handResult.name]) or 0
-			if handResult.name == "High Card" then
-				return { mult = 20 + 8 * lv }
-			end
-			return nil
+		effect = function(handResult, _context)
+			return handResult.name == "High Card" and { mult = 25 } or nil
 		end,
 	},
 	{
@@ -1195,10 +1165,10 @@ local depthPatrons = {
 	},
 	{
 		id = "triple_scoop", name = "Triple Scoop", icon = "🍨", price = 7, rarity = "uncommon",
-		description = "+40 Mult if the hand is Three of a Kind or Full House.",
+		description = "+30 Mult if the hand is Three of a Kind or Full House.",
 		flavorText = "Always asks for one more of the same.",
 		effect = function(handResult, _context)
-			if handResult.name == "Three of a Kind" or handResult.name == "Full House" then return { mult = 40 } end
+			if handResult.name == "Three of a Kind" or handResult.name == "Full House" then return { mult = 30 } end
 			return nil
 		end,
 	},

@@ -24,7 +24,7 @@ CardShape.MAX_SCALE = 1.35
 local BASE = {
 	patron = { w = 220, artH = 250 },
 	voucher = { w = 220, artH = 250 },
-	pack = { w = 220, artH = 210 },
+	pack = { w = 220, artH = 250 }, -- a pack is as tall as a Patron card (bigger painted art, only its name and price on the face)
 	owned = { w = 176, artH = 176 },
 }
 
@@ -35,11 +35,11 @@ end
 
 -- Counter layout: the largest scale (never above scaleFor, never below FIT_MIN) at which the strip, two
 -- section labels, the Patron/Voucher row and the Pack row all fit availH, and the widest row fits availW.
--- 252 + 460 * s is the stacked height at scale s (strip 44 + labels 48 + 4 gaps of 8 = 124; rows add 64 each
--- on top of the art heights 250 and 210).
+-- 308 + 500 * s is the stacked height at scale s (strip 44 + labels 48 + 4 gaps of 8 = 124; rows add 64 + 28 each
+-- on top of the art heights 250 and 250: packs are as tall as Patron cards).
 CardShape.FIT_MIN = 0.6
 CardShape.FIT_FIXED_H = 308 -- 252 + 2 rows x 28 px price strip
-CardShape.FIT_PER_SCALE_H = 460
+CardShape.FIT_PER_SCALE_H = 500
 function CardShape.fitScale(availW, availH, vpX, vpY, widestRow)
 	local s = CardShape.scaleFor(vpX, vpY)
 	if availH and availH > 0 then

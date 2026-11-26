@@ -105,6 +105,33 @@ function ShopSceneLayout.bellHit(b, frameH)
 	return { x = b.x - (w - b.w) / 2, y = b.y, w = w, h = h }
 end
 
+-- The compact name plate under a prop: ONE rule for Reroll (the bell) and Haggle (the ledger), so the two always match. It shrinks to fit its
+-- words (PLATE_CHAR_W px per letter, an upper bound for the 16 px bold face, plus PLATE_PAD each side), never narrower than PLATE_MIN_W or
+-- wider than PLATE_MAX_W (a longer line, "Reroll 3, 2 short", is scaled down to fit, 11 px at the least), PLATE_H tall, centred under the prop with PLATE_GAP between them.
+ShopSceneLayout.PLATE_H, ShopSceneLayout.PLATE_GAP, ShopSceneLayout.PLATE_PAD = 28, 12, 12
+ShopSceneLayout.PLATE_MIN_W, ShopSceneLayout.PLATE_MAX_W, ShopSceneLayout.PLATE_CHAR_W = 72, 120, 9 -- 120 = REROLL_TAG_W: the phone layouts keep room for that much
+function ShopSceneLayout.plateWidth(text)
+	return clamp(#tostring(text or "") * ShopSceneLayout.PLATE_CHAR_W + 2 * ShopSceneLayout.PLATE_PAD, ShopSceneLayout.PLATE_MIN_W, ShopSceneLayout.PLATE_MAX_W)
+end
+
+-- Where the plate stands, in the same pixels as `prop` ({ x, y, w, h }). frameW and frameH (optional) keep it on screen: on a very short window the
+-- plate would hang below the screen, so it lies over the lower part of the prop instead (4 px above the foot), never cut off.
+function ShopSceneLayout.platePlace(prop, text, frameW, frameH)
+	local w, h = ShopSceneLayout.plateWidth(text), ShopSceneLayout.PLATE_H
+	local x = prop.x + (prop.w - w) / 2
+	local y = prop.y + prop.h + ShopSceneLayout.PLATE_GAP
+	if frameW then x = clamp(x, 4, math.max(4, frameW - w - 4)) end
+	if frameH and y + h > frameH - 4 then y = math.max(0, frameH - 4 - h) end
+	return rect(x, y, w, h)
+end
+
+-- The smallest rect holding both a and b: the hit area of a control that is a prop AND its plate (the plate is only a label).
+function ShopSceneLayout.union(a, b)
+	local x0, y0 = math.min(a.x, b.x), math.min(a.y, b.y)
+	local x1, y1 = math.max(a.x + a.w, b.x + b.w), math.max(a.y + a.h, b.y + b.h)
+	return { x = x0, y = y0, w = x1 - x0, h = y1 - y0 }
+end
+
 function ShopSceneLayout.intersects(a, b)
 	return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
 end
@@ -301,33 +328,43 @@ local function boundsOf(r, deg)
 	return { x = lo.x, y = lo.y, w = hi.x - lo.x, h = hi.y - lo.y }
 end
 
--- Deals the spread on the painted felt: the Patron row, then the smaller pack row under it, both centred on the region's middle, the
--- block resting on the region's bottom so the lower parts of the cards lie on the felt and the tops rise over the counter front. The
--- biggest cards (width up to wMax) for which every card, turned by its tilt, stays inside the region and clear of every keep-out rect.
-local function dealInRoom(region, keep, nOffers, nPacks, wMax, felt, minClear, rim)
-	local gapV = ShopSceneLayout.DEAL_GAP
-	-- Neighbours in a row keep minClear px between their turned outlines: the row gap grows with the card height (a tilt of up to 4
-	-- degrees swings a card's corners about 7 percent of its height sideways). Client/ShopCards lays the row out with this gap.
-	local function gapFor(h) return math.max(ShopSceneLayout.ROW_GAP, math.ceil(minClear + 0.07 * h + 2)) end
-	local cx = region.x + region.w / 2
+-- The real height of an offer or pack card of width w (Engine/CardShape: the art is 250 tall at scale 1 for both, plus 64 px of ribbon and
+-- price strip that do not scale). Packs are as tall as Patron cards now, so one function serves both.
+function ShopSceneLayout.cardH(w)
+	return math.floor(250 * (w / 220)) + 64
+end
+
+ShopSceneLayout.FELT_INSET = 4   -- a card's lower corners stay this far inside the felt's edge
+ShopSceneLayout.SHADOW_DROP = 8  -- the soft contact shadow reaches this far under a card's lower edge: it lies on the felt too
+ShopSceneLayout.GROUP_GAP = 20   -- between the last Patron and the first pack in the row
+
+-- Deals the spread on the painted table as ONE even row (the Patrons, then the packs, all the same size and on one baseline). The row rests
+-- on the felt: every card's lower corners, turned by its tilt, and the contact shadow under them stay above the felt's lower edge and
+-- inside the table's oval (`rim`, FELT_INSET to spare), so nothing hangs over the wood rim at the front. The upper part of a card rises over
+-- the counter front, never above `minTop` (the counter top surface). The biggest cards (width up to wMax) for which every card stays inside
+-- the region, on the table and clear of every keep-out rect win. Returns offers, packs, fitted, sideBySide (always true: one row), the row gap.
+local function dealInRoom(region, keepFull, nOffers, nPacks, wMax, felt, minTop, rim, keepLoose)
+	local base = felt or region
+	local cx = base.x + base.w / 2
 	local minW = ShopSceneLayout.SCALE_MIN * 220
-	local share = ShopSceneLayout.PACK_SHARE -- packs may shrink (down to PACK_SHARE_MIN) before the Patron cards fall under OFFER_GOAL_W
+	local inset, drop = ShopSceneLayout.FELT_INSET, ShopSceneLayout.SHADOW_DROP
+	-- Client/ShopCards lays the row out with this gap: it grows a little with the card height (a tilt swings the corners sideways)
+	local function gapFor(h) return math.max(ShopSceneLayout.ROW_GAP, math.ceil(0.03 * h + 12)) end
 	local function build(w)
-		local ho = nOffers > 0 and (250 * w / 220 + 36) or 0
-		local wp = math.max(w * share, minW)
-		local hp = nPacks > 0 and (210 * wp / 220 + 36) or 0
-		local gap = gapFor(math.max(ho, hp))
-		local total = ho + hp + ((nOffers > 0 and nPacks > 0) and gapV or 0)
-		local yTop = region.y + region.h - total - (0.06 * w + 2) -- a turned card reaches a little below its rect
+		local h = ShopSceneLayout.cardH(w)
+		local gap = gapFor(h)
+		local between = (nOffers > 0 and nPacks > 0) and ShopSceneLayout.GROUP_GAP or 0
+		local offW = w * nOffers + gap * math.max(nOffers - 1, 0)
+		local pkW = w * nPacks + gap * math.max(nPacks - 1, 0)
+		local x0 = cx - (offW + pkW + between) / 2
+		-- the baseline: the lower edge rests on the felt, a hand width above its bottom (room for the shadow and the tilt)
+		local bottom = base.y + base.h - inset - drop - (0.02 * w + 1)
 		local offers, packs = {}, {}
-		local rowW = w * nOffers + gap * math.max(nOffers - 1, 0)
-		for i = 1, nOffers do offers[i] = { x = cx - rowW / 2 + (i - 1) * (w + gap), y = yTop, w = w, h = ho } end
-		local py = yTop + (nOffers > 0 and ho + gapV or 0)
-		local packW = wp * nPacks + gap * math.max(nPacks - 1, 0)
-		for i = 1, nPacks do packs[i] = { x = cx - packW / 2 + (i - 1) * (wp + gap), y = py, w = wp, h = hp } end
+		for i = 1, nOffers do offers[i] = { x = x0 + (i - 1) * (w + gap), y = bottom - h, w = w, h = h } end
+		for i = 1, nPacks do packs[i] = { x = x0 + offW + between + (i - 1) * (w + gap), y = bottom - h, w = w, h = h } end
 		return offers, packs
 	end
-	local function fits(offers, packs)
+	local function fits(offers, packs, keep)
 		local index, boxes = 0, {}
 		for li, list in ipairs({ offers, packs }) do
 			for _, r in ipairs(list) do
@@ -335,79 +372,51 @@ local function dealInRoom(region, keep, nOffers, nPacks, wMax, felt, minClear, r
 				local deg = ShopSceneLayout.cardTilt(index)
 				local b = boundsOf(r, deg)
 				if b.x < region.x or b.y < region.y or b.x + b.w > region.x + region.w or b.y + b.h > region.y + region.h then return false end
+				if minTop and b.y < minTop then return false end
 				for _, k in ipairs(keep) do -- (3 px of slack: the rects are rounded after this check)
 					if ShopSceneLayout.intersects(b, { x = k.x - 3, y = k.y - 3, w = k.w + 6, h = k.h + 6 }) then return false end
 				end
-				-- on the felt: the whole card between its left and right rims, and its lower corners inside the oval
 				if felt then
-					if b.x < felt.x + minClear or b.x + b.w > felt.x + felt.w - minClear then return false end
-					local cs = ShopSceneLayout.corners(r, deg)
-					for c = 3, 4 do -- (the cards rest low on the felt, so their feet may reach the wood rim but not leave the table)
-						if not ShopSceneLayout.insideTable(rim, 0, cs[c].x, cs[c].y) then return false end
+					local table_ = rim or felt
+					if b.x < table_.x + inset or b.x + b.w > table_.x + table_.w - inset then return false end
+					for _, c in ipairs({ 3, 4 }) do -- the lower corners, and the shadow under them, are on the felt's depth and inside the table's oval
+						local pt = ShopSceneLayout.corners(r, deg)[c]
+						if pt.y + drop > felt.y + felt.h - inset then return false end
+						if not ShopSceneLayout.insideTable(table_, inset, pt.x, pt.y + drop) then return false end
 					end
 				end
 				for _, o in ipairs(boxes) do
-					local pad = (o.list == li) and minClear or 0
-					if ShopSceneLayout.intersects({ x = b.x - pad, y = b.y, w = b.w + 2 * pad, h = b.h }, o) then return false end
+					if ShopSceneLayout.intersects({ x = b.x - 2, y = b.y, w = b.w + 4, h = b.h }, o) then return false end
 				end
-				boxes[#boxes + 1] = { x = b.x, y = b.y, w = b.w, h = b.h, list = li }
+				boxes[#boxes + 1] = { x = b.x, y = b.y, w = b.w, h = b.h }
 			end
 		end
 		return true
 	end
-	local function done(offers, packs, fitted, sideBySide)
+	local function done(w, fitted)
+		local offers, packs = build(w)
 		local function rounded(list)
 			local out = {}
 			for i, r in ipairs(list) do out[i] = rect(r.x, r.y, r.w, r.h) end
 			return out
 		end
-		local hMax = math.max(offers[1] and offers[1].h or 0, packs[1] and packs[1].h or 0)
-		return rounded(offers), rounded(packs), fitted, sideBySide, gapFor(hMax)
+		return rounded(offers), rounded(packs), fitted, true, gapFor(ShopSceneLayout.cardH(w))
 	end
-	-- Stacked (Patrons, the smaller packs in a front row under them) is the look; on a small window its cards would be tiny, so the
-	-- packs then stand beside the Patrons in one row (bottom aligned, a gap between the groups) and the cards get bigger.
-	local function buildSide(w)
-		local wp = math.max(w * share, minW)
-		local ho = nOffers > 0 and (250 * w / 220 + 36) or 0
-		local hp = nPacks > 0 and (210 * wp / 220 + 36) or 0
-		local gap = gapFor(math.max(ho, hp))
-		local offW = w * nOffers + gap * math.max(nOffers - 1, 0)
-		local pkW = wp * nPacks + gap * math.max(nPacks - 1, 0)
-		local between = (nOffers > 0 and nPacks > 0) and 28 or 0
-		local x0 = cx - (offW + pkW + between) / 2
-		local bottom = region.y + region.h - (0.06 * w + 2)
-		local offers, packs = {}, {}
-		for i = 1, nOffers do offers[i] = { x = x0 + (i - 1) * (w + gap), y = bottom - ho, w = w, h = ho } end
-		for i = 1, nPacks do packs[i] = { x = x0 + offW + between + (i - 1) * (wp + gap), y = bottom - hp, w = wp, h = hp } end
-		return offers, packs
-	end
-	local stackW, stackShare
-	local goal = math.min(ShopSceneLayout.OFFER_GOAL_W, math.floor(wMax))
-	for _, sh in ipairs({ ShopSceneLayout.PACK_SHARE, 0.62, 0.5, ShopSceneLayout.PACK_SHARE_MIN }) do
-		share = sh
+	local function search(keep)
 		for w = math.floor(wMax), minW, -2 do
 			local offers, packs = build(w)
-			if fits(offers, packs) then
-				if not stackW or w > stackW then stackW, stackShare = w, sh end
-				if w >= goal then return done(offers, packs, true, false) end
-				break
-			end
+			if fits(offers, packs, keep) then return w end
 		end
-		if nPacks == 0 then break end
+		return nil
 	end
-	share = ShopSceneLayout.PACK_SHARE
-	for w = math.floor(wMax), minW, -2 do
-		if stackW and w <= stackW then break end
-		local offers, packs = buildSide(w)
-		if fits(offers, packs) then return done(offers, packs, true, true) end
-	end
-	if stackW then
-		share = stackShare
-		local offers, packs = build(stackW)
-		return done(offers, packs, true, false)
-	end
-	local offers, packs = build(minW) -- nothing fits (a tiny window): the smallest spread, resting on the felt anyway
-	return done(offers, packs, false, false)
+	-- keepFull also keeps the cards clear of the Reroll plate under the bell; on a small window that would make the cards tiny, so when the
+	-- looser list (the bell itself only) gives clearly bigger cards that list wins (the plate is drawn above the cards, still readable)
+	local wFull = search(keepFull)
+	local wLoose = keepLoose and search(keepLoose) or nil
+	local best = wFull
+	if wLoose and (not wFull or (wFull < ShopSceneLayout.READABLE_SCALE * 220 and wLoose > wFull + 4)) then best = wLoose end
+	if best then return done(best, true) end
+	return done(minW, false) -- nothing fits (a tiny window): the smallest row, resting on the felt anyway
 end
 
 local function roomRects(W, H, out, nOffers, nPacks)
@@ -461,17 +470,19 @@ local function roomRects(W, H, out, nOffers, nPacks)
 	local tagH = 28 + 12 + 4 -- the plate under a prop: ShopStage TAG_H + TAG_GAP + 4
 	local function withTag(r, padX) return { x = r.x - padX, y = r.y, w = r.w + 2 * padX, h = r.h + tagH } end
 	out.keepOut = {
-		-- (the Reroll plate stands under the offers now, so the bell carries no name plate: only the bell itself is kept clear)
-		{ x = out.props.bell.x - 30, y = out.props.bell.y, w = out.props.bell.w + 60, h = out.props.bell.h },
-		withTag(out.props.ledger, 0), out.arch, out.shopkeeper,
+		-- the bell and its Reroll name plate under it (the plate may be wider than the bell: "Reroll 3, 2 short")
+		{ x = out.props.bell.x + out.props.bell.w / 2 - 100, y = out.props.bell.y, w = 200, h = out.props.bell.h + tagH },
+		withTag(out.props.ledger, 0), out.arch, out.marlo, -- (Marlo himself, not his whole wall: the cards stand right of him)
 		out.leave, out.tabs, out.nextBoss,
 	}
+	local keepLoose = {}
+	for i, k in ipairs(out.keepOut) do keepLoose[i] = k end
+	keepLoose[1] = { x = out.props.bell.x - 30, y = out.props.bell.y, w = out.props.bell.w + 60, h = out.props.bell.h } -- the bell alone
 	local region = ShopSceneLayout.picRect(W, H, R.deal[1], R.deal[2], R.deal[3], R.deal[4])
-	local gap, pad = ShopSceneLayout.ROW_GAP + 0.02 * p.w, ShopSceneLayout.ROW_PAD
+	local pad = ShopSceneLayout.ROW_PAD
 	local n = math.max(nOffers, 1)
-	local wMax = math.min((region.w - 2 * pad - gap * (n - 1)) / n, H * 0.42 * ShopSceneLayout.CARD_RATIO, ShopSceneLayout.OFFER_MAX_W)
-	local minClear = math.max(0.02 * p.w, 8)
-	out.offers, out.packs, out.fitted, out.sideBySide, out.cardGap = dealInRoom(region, out.keepOut, nOffers, nPacks, wMax, out.felt, minClear, out.table)
+	local wMax = math.min((region.w - 2 * pad - ShopSceneLayout.ROW_GAP * (n - 1)) / n, H * 0.42 * ShopSceneLayout.CARD_RATIO, ShopSceneLayout.OFFER_MAX_W)
+	out.offers, out.packs, out.fitted, out.sideBySide, out.cardGap = dealInRoom(region, out.keepOut, nOffers, nPacks, wMax, out.felt, out.surfaceY, out.table, keepLoose)
 	out.deal = region
 	-- on a small screen an unfitted row can graze the Next Round plate: slide the plate down just clear of the cards it touches
 	for _, o in ipairs(out.offers) do
@@ -724,7 +735,7 @@ function ShopSceneLayout.cardScales(r)
 		return clamp(s, ShopSceneLayout.SCALE_MIN, ShopSceneLayout.SCALE_MAX)
 	end
 	local patron = fit(r.offers[1], 220, 250) or 1
-	local pack = fit(r.packs[1], 220, 210) or patron
+	local pack = fit(r.packs[1], 220, 250) or patron -- packs are as tall as Patron cards
 	return { patron = patron, pack = pack, gap = r.cardGap }
 end
 

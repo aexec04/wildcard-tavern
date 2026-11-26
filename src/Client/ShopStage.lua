@@ -64,7 +64,7 @@ local PLATE_HOVER = Color3.fromRGB(122, 84, 44)
 local CREAM = Color3.fromRGB(250, 235, 200)
 local BRASS = Color3.fromRGB(200, 165, 90)
 
-local REROLL_ON_BELL = true -- Reroll is the painted service bell itself: its name plate shows only while the pointer is on the bell
+local REROLL_ON_BELL = true -- Reroll is the painted service bell itself, with a compact name plate under it that is always visible
 
 -- A phone or tablet has no pointer to hover with, so the bell would never show its name: there the plate stays up.
 local function noPointer()
@@ -101,16 +101,25 @@ local function bindHover(button, tagLabel, glow, showOnHover)
 	end)
 end
 
-local function tag(parent, name, text, width, y)
+-- The ONE name plate Reroll and Haggle share: a compact label sized by Layout.plateWidth, painted the same way. r = { x, y, w, h } in the
+-- parent's own pixels (Layout.platePlace gives it).
+local function tag(parent, name, text, r)
 	local t = parent:FindFirstChild(name)
 	if not t then
 		t = Instance.new("TextLabel")
 		t.Name = name
-		t.AnchorPoint = Vector2.new(0.5, 0)
+		t.AnchorPoint = Vector2.new(0, 0)
 		t.BackgroundColor3 = PLATE
 		t.BorderSizePixel = 0
 		t.Font = Enum.Font.GothamBold
 		t.TextSize = 16
+		t.TextScaled = true -- a long line shrinks to the plate (never cut off); a short one stays at 16 px
+		local fit = Instance.new("UITextSizeConstraint")
+		fit.MinTextSize, fit.MaxTextSize = 11, 16
+		fit.Parent = t
+		local inner = Instance.new("UIPadding")
+		inner.PaddingLeft, inner.PaddingRight = UDim.new(0, 6), UDim.new(0, 6)
+		inner.Parent = t
 		t.TextColor3 = CREAM
 		t.TextTransparency = 0
 		t.TextStrokeColor3 = Color3.fromRGB(46, 30, 14)
@@ -133,10 +142,24 @@ local function tag(parent, name, text, width, y)
 		end)
 	end
 	t.Text = text
-	t.Size = UDim2.fromOffset(width or 110, TAG_H)
-	t.Position = UDim2.new(0.5, 0, 1, y or TAG_GAP)
+	t.AnchorPoint = Vector2.new(0, 0)
+	t.Size = UDim2.fromOffset(r.w, r.h)
+	t.Position = UDim2.fromOffset(r.x, r.y)
 	ShopPaint.plate(t, "tag") -- painted wood frame under the word; the flat plate stays if the picture does not load
 	return t
+end
+
+-- A control that is a painted prop AND its name plate (the bell with "Reroll 5", the ledger with "Haggle"). `host` carries the plate and sits
+-- at hostRect (play area pixels); `button` is the control to click (the host itself for Haggle) and gets a hit area that covers prop and
+-- plate, because the plate is only a label. Returns the plate. Same placing rule for both: Layout.platePlace.
+local function propPlate(host, hostRect, button, name, text, prop, W, H)
+	local p = Layout.platePlace(prop, text, W, H)
+	local cover = Layout.union(prop, p)
+	if button ~= host then
+		button.Position = UDim2.fromOffset(cover.x - hostRect.x, cover.y - hostRect.y)
+		button.Size = UDim2.fromOffset(cover.w, cover.h)
+	end
+	return tag(host, name, text, { x = p.x - hostRect.x, y = p.y - hostRect.y, w = p.w, h = p.h }), cover
 end
 
 function ShopStage.new(deps)
@@ -295,18 +318,18 @@ function ShopStage.new(deps)
 		end
 		local haggle = shopFrame:FindFirstChild("HaggleButton")
 		if haggle and r.props.ledger then
-			-- Haggle = the ledger AND its tag: one hit area, as wide as the tag and tall enough to include it
+			-- Haggle = the ledger AND its plate: one hit area covering both. ShopHaggle writes the state word ("Haggle" / "Haggled") into the
+			-- attribute; a relayout must not reset it. The plate is the same compact one Reroll wears (propPlate).
 			local l = r.props.ledger
-			local _, frameH = size()
-			local hit = Layout.haggleHit(l, frameH) -- the same rect the layout keeps Marlo's speech plate and the bell clear of
-			local w = hit.w
+			local W, H = size()
 			haggle.AnchorPoint = Vector2.new(0, 0)
-			haggle.Position = UDim2.fromOffset(hit.x, hit.y)
-			haggle.Size = UDim2.fromOffset(w, hit.h)
 			quiet(haggle)
 			haggle.Text = ""
-			-- ShopHaggle writes the state word ("Haggle" / "Haggled") into this attribute; a relayout must not reset it
-			bindHover(haggle, tag(haggle, "HaggleTag", haggle:GetAttribute("Label") or "Haggle", w, -TAG_H), propGlow("Haggle", l))
+			local label = haggle:GetAttribute("Label") or "Haggle"
+			local cover = Layout.union(l, Layout.platePlace(l, label, W, H))
+			place(haggle, cover)
+			local haggleTag = propPlate(haggle, cover, haggle, "HaggleTag", label, l, W, H)
+			bindHover(haggle, haggleTag, propGlow("Haggle", l))
 		end
 		local chip = shopFrame:FindFirstChild("BossScoutChip", true)
 		if chip and chip.Parent == shopFrame then
@@ -386,27 +409,22 @@ function ShopStage.new(deps)
 			local row = plate or bell
 			parts.rerollRow.Position = UDim2.fromOffset(row.x, row.y)
 			parts.rerollRow.Size = UDim2.fromOffset(row.w, row.h)
-			local tagW = Layout.REROLL_TAG_W
-			local _, frameH = size()
-			local bhit = Layout.bellHit(bell, frameH) -- the hit area (bell and name plate) stays on a short window's screen
-			local extra = plate and 0 or math.max(0, (bhit.w - bell.w) / 2)
-			parts.rerollButton.Position = UDim2.fromOffset(-extra, 0)
-			parts.rerollButton.Size = plate and UDim2.fromScale(1, 1) or UDim2.fromOffset(bhit.w, bhit.h)
 			local text = parts.rerollButton.Text
 			if text ~= "" then parts.rerollButton:SetAttribute("Label", text) end -- "Reroll 3"; a relayout keeps it
 			quiet(parts.rerollButton)
 			parts.rerollButton.Text = ""
-			local bellTag = tag(parts.rerollRow, "BellTag", parts.rerollButton:GetAttribute("Label") or "Reroll", plate and plate.w or tagW)
-			if not plate and bhit.h < bell.h + TAG_H + TAG_GAP then -- no room under the bell: the plate lies over its lower part
-				bellTag.Position = UDim2.new(0.5, 0, 0, math.max(0, bhit.h - TAG_H))
-			end
-			if plate then
-				bellTag.AnchorPoint = Vector2.new(0, 0)
-				bellTag.Position = UDim2.fromOffset(0, 0)
-				bellTag.Size = UDim2.fromOffset(plate.w, plate.h)
+			local label = parts.rerollButton:GetAttribute("Label") or "Reroll"
+			local bellTag
+			if plate then -- (the older long plate under the Patron row: off while REROLL_ON_BELL)
+				parts.rerollButton.Position = UDim2.fromOffset(0, 0)
+				parts.rerollButton.Size = UDim2.fromScale(1, 1)
+				bellTag = tag(parts.rerollRow, "BellTag", label, { x = 0, y = 0, w = plate.w, h = plate.h })
 				bellTag.TextSize = 18
+			else -- the bell with its always visible "Reroll 5" plate: the same compact plate Haggle wears, kept on screen
+				bellTag = propPlate(parts.rerollRow, bell, parts.rerollButton, "BellTag", label, bell, W, H)
 			end
-			bindHover(parts.rerollButton, bellTag, propGlow("Reroll", bell), REROLL_ON_BELL)
+			-- the plate is always readable (a touch screen has no hover); the pointer only brightens it and lights the glow
+			bindHover(parts.rerollButton, bellTag, propGlow("Reroll", bell), false)
 			if parts.tableLabel then
 				parts.tableLabel.Parent = buyList
 				parts.tableLabel.AnchorPoint = Vector2.new(0, 0)
@@ -486,7 +504,7 @@ function ShopStage.new(deps)
 		add(deps.nextRoundButton)
 		add(shopFrame:FindFirstChild("HaggleButton"))
 		add(shopFrame:FindFirstChild("BossScoutChip", true))
-		if last then add(last.rerollRow) end
+		if last then add(last.rerollRow); add(last.rerollButton) end -- the button covers the bell AND its plate
 		return out
 	end
 
