@@ -422,6 +422,8 @@ function ShopCards.new(deps)
 		local synergy = spec.synergy or {}
 		local chipWidths = {}
 		for i, tag in ipairs(synergy) do chipWidths[i] = SceneLayout.pillWidth(tag.word) end
+		local holdsSlot = #synergy + 1
+		if spec.holds then chipWidths[holdsSlot] = SceneLayout.pillWidth(spec.holds) end
 		local ov = SceneLayout.cardOverlays(W, shape.artTop, shape.artH, shape.bannerTop,
 			spec.badge and SceneLayout.pillWidth(spec.badge) or 0, chipWidths)
 		-- overlay rects are in body pixels; artClip starts at (6, artTop)
@@ -455,6 +457,20 @@ function ShopCards.new(deps)
 			if addTooltip then
 				addTooltip(pill, tag.line .. " " .. (tag.reason or ""))
 			end
+		end
+
+		-- ===== What a pack holds (Patrons, Recipes, Cards, Mixed): one plain pill under the badge, no gem =====
+		if spec.holds and ov.chips[holdsSlot] then
+			local r = ov.chips[holdsSlot]
+			local pill = frame(artClip, { Name = "HoldsPill", Position = inArt(r), Size = UDim2.fromOffset(r.w, r.h),
+				BackgroundColor3 = Color3.fromRGB(30, 20, 14), BackgroundTransparency = 0.05 })
+			corner(pill, 12)
+			stroke(pill, Color3.fromRGB(240, 228, 200), 1.5, 0)
+			local holdsText = label(pill, { Size = UDim2.fromScale(1, 1), Text = spec.holds, TextColor3 = Color3.fromRGB(240, 228, 200), TextSize = 15,
+				TextStrokeTransparency = 1, TextScaled = true })
+			local holdsFit = Instance.new("UITextSizeConstraint")
+			holdsFit.MinTextSize, holdsFit.MaxTextSize = 14, 15
+			holdsFit.Parent = holdsText
 		end
 
 		-- ===== Boss counter shield (Engine/BossCounters.lua): this item helps against the upcoming boss, bottom left =====

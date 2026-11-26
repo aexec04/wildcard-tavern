@@ -151,6 +151,34 @@ function Packs.shelfName(name)
 	return short
 end
 
+-- What a pack holds, in words, for its card, its tooltip and the pack screen. category is patron, house, menu, secret, standard or mixed.
+-- holdsWord is the short pill on the card ("Patrons", "Recipes", "Cards", "Mixed"); holdsLine says it in full; tipLine adds how many.
+local HOLDS = {
+	patron = { word = "Patrons", full = "Patrons" },
+	house = { word = "Recipes", full = "House Recipes" },
+	menu = { word = "Recipes", full = "Menu Recipes" },
+	secret = { word = "Recipes", full = "Secret Recipes" },
+	standard = { word = "Cards", full = "playing cards with a special look" },
+	mixed = { word = "Mixed", full = "Patrons, Recipes and Cards" },
+}
+
+function Packs.holdsWord(pack)
+	local h = pack and HOLDS[pack.category]
+	return h and h.word or nil
+end
+
+function Packs.holdsLine(pack)
+	local h = pack and HOLDS[pack.category]
+	return h and ("Holds " .. h.full .. ".") or nil
+end
+
+function Packs.tipLine(pack)
+	if not pack then return nil end
+	local line = string.format("See %d, keep %d.", pack.revealCount or 3, pack.pickCount or 1)
+	local holds = Packs.holdsLine(pack)
+	return holds and (line .. " " .. holds) or line
+end
+
 -- Jumbo and Mega packs have no art of their own: they draw their family's base pack art with a size tag.
 -- Returns baseId, tag ("JUMBO", "MEGA" or nil) and the reveal rarity tier.
 function Packs.sizeInfo(packId)

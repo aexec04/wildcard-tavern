@@ -16,6 +16,7 @@ local PackReveal = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild
 local ClientSettings = require(script.Parent.ClientSettings)
 
 local M = {}
+M.oneByOne = false -- Reveal one by one: off by default, the pack plays as it always did
 
 local GOLD = Color3.fromRGB(246, 196, 70)
 local CREAM = Color3.fromRGB(255, 240, 205)
@@ -72,8 +73,11 @@ end
 function M.attach(panel, row, cards, items, rarities, opts)
 	pcall(function() require(script.Parent.Cue).play("pack_open") end) -- the pack opens: its cards are laid out face down
 	local isCalm = calm()
-	local state = PackReveal.new(#items, isCalm)
-	local plan = PackReveal.plan(rarities, isCalm)
+	-- the kid friendly toggle (kept while the game is open, M.oneByOne): each card turns over on its own click. Calm mode and Reduce motion
+	-- open the pack at once with every card face up, as before: they get no overlay, so no toggle and no tween.
+	local oneByOne = M.oneByOne == true and not isCalm
+	local state = PackReveal.new(#items, isCalm, oneByOne)
+	local plan = PackReveal.plan(rarities, isCalm, oneByOne)
 	local z = opts.z or (panel.ZIndex + 20)
 	local setId = nil
 	pcall(function() setId = require(script.Parent.TavernKit).plateSetId() end)
@@ -181,7 +185,13 @@ function M.attach(panel, row, cards, items, rarities, opts)
 			crest.Text = "Patron"
 			crest.ZIndex = z + 1
 			crest.Parent = cover
-			cover.MouseButton1Click:Connect(function() if overlay then overlay:SetAttribute("Tap", true) end end)
+			cover.MouseButton1Click:Connect(function()
+				if oneByOne and ctl.flipOne then
+					ctl.flipOne(i)
+				elseif overlay then
+					overlay:SetAttribute("Tap", true)
+				end
+			end)
 			covers[i] = cover
 		end
 	end
@@ -217,13 +227,119 @@ function M.attach(panel, row, cards, items, rarities, opts)
 	local takeWord = PackReveal.takeAllWord(opts.pickCount, #items)
 	local skip = pill(overlay, "TakeAll", takeWord, UDim2.fromOffset(160, PackReveal.TAKE_ALL_HEIGHT), UDim2.new(0.5, 0, 0.5, 48), z + 6, edge)
 
+	-- one card turns over: a short squash and a sparkle ring for a Rare or better, nothing but the flip itself in calm mode
+	local function flipWithTween(index, dur, cueName, ring)
+		if state.isRevealed(index) then return end
+		local cover = covers[index]
+		if not (cover and cover.Parent) then return end
+		cue(cueName)
+		local half = dur / 2
+		local function finish()
+			faceUp(index)
+			ctl.refresh()
+			if ring and cards[index] and cards[index].slot.Parent then
+				local ringFrame = Instance.new("Frame")
+				ringFrame.Name = "SparkleRing"
+				ringFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+				ringFrame.Position = UDim2.fromScale(0.5, 0.45)
+				ringFrame.Size = UDim2.fromScale(0.9, 0.9)
+				ringFrame.BackgroundTransparency = 1
+				ringFrame.Active = false
+				ringFrame.ZIndex = z + 3
+				ringFrame.Parent = cards[index].slot
+				corner(ringFrame, 40)
+				local st = stroke(ringFrame, GOLD, 3)
+				TweenService:Create(ringFrame, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromScale(1.4, 1.4) }):Play()
+				TweenService:Create(st, TweenInfo.new(0.5), { Transparency = 1 }):Play()
+				task.delay(0.55, function() if ringFrame.Parent then ringFrame:Destroy() end end)
+			end
+		end
+		if dur <= 0 then
+			finish() -- calm mode and Reduce motion: no tween, no delay
+		else
+			TweenService:Create(cover, TweenInfo.new(half, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+				{ Size = UDim2.new(0, 0, 1, 0), Position = UDim2.fromScale(0.5, 0) }):Play()
+			task.delay(half, finish)
+		end
+	end
+
 	local started = false
+	local hint, revealAllPill, toggle
+	-- the kid friendly toggle under the plates: Reveal one by one, Off by default (PackRevealFX.oneByOne, kept while the game is open)
+	if not isCalm then
+		toggle = pill(overlay, "OneByOneToggle", PackReveal.oneByOneWord(oneByOne), UDim2.fromOffset(250, 44),
+			UDim2.new(0.5, 0, 0.5, 48 + PackReveal.TAKE_ALL_HEIGHT + 8), z + 6, edge)
+		toggle.MouseButton1Click:Connect(function()
+			if started then return end
+			oneByOne = not oneByOne
+			plan = PackReveal.plan(rarities, isCalm, oneByOne)
+			toggle.Text = PackReveal.oneByOneWord(oneByOne)
+			M.oneByOne = oneByOne -- the next pack remembers the choice
+		end)
+	end
+	-- One by one: the centre plates go away, a short hint and a Reveal all pill stay at the top, and every face down card turns over when clicked.
+	local function enterOneByOne()
+		if not overlay then return end
+		started = true
+		state.open()
+		tap.Visible = false
+		skip.Visible = false
+		if toggle then toggle.Visible = false end
+		if not hint then
+			hint = Instance.new("TextLabel")
+			hint.Name = "OneByOneHint"
+			hint.AnchorPoint = Vector2.new(0.5, 0)
+			hint.Position = UDim2.new(0.5, 0, 0, 84)
+			hint.Size = UDim2.fromOffset(300, 24)
+			hint.BackgroundTransparency = 1
+			hint.Font = Enum.Font.GothamBold
+			hint.TextSize = 16
+			hint.TextColor3 = CREAM
+			hint.TextStrokeColor3 = DARK
+			hint.TextStrokeTransparency = 0.4
+			hint.Text = PackReveal.ONE_HINT
+			hint.Active = false
+			hint.ZIndex = z + 6
+			hint.Parent = overlay
+			revealAllPill = pill(overlay, "RevealAllTop", PackReveal.REVEAL_WORD, UDim2.fromOffset(PackReveal.REVEAL_W, PackReveal.TAKE_ALL_HEIGHT), UDim2.new(1, -(PackReveal.REVEAL_MARGIN + PackReveal.REVEAL_W / 2), 0, 6), z + 6, edge)
+			revealAllPill.MouseButton1Click:Connect(function() revealAllNow() end)
+		end
+	end
+	function ctl.flipOne(i)
+		if not overlay then return end
+		if not started then enterOneByOne() end
+		local f = PackReveal.flipOf(rarities[i], isCalm)
+		state.open() -- the pack is open now; the card is marked face up when its flip lands (faceUp)
+		flipWithTween(i, f.dur, f.cue, f.ring)
+		if state.allRevealed() then ctl.destroy() end
+	end
+
 	local function open()
 		if started then return end
 		started = true
 		state.open()
 		tap.Visible = false
 		skip.Visible = false
+		if toggle then toggle.Visible = false end
+		if oneByOne then
+			-- the pack still shakes and flashes, then waits: the cards turn over one click at a time
+			cue("shuffle")
+			if not isCalm then
+				local home = row.Position
+				for k = 1, 6 do
+					task.delay((k - 1) * plan.shake / 6, function()
+						if row.Parent then
+							local dx = (k % 2 == 0 and 1 or -1) * PackReveal.SHAKE_PIXELS * (1 - k / 7)
+							row.Position = UDim2.new(home.X.Scale, home.X.Offset + dx, home.Y.Scale, home.Y.Offset)
+						end
+					end)
+				end
+				task.delay(plan.shake, function() if row.Parent then row.Position = home end end)
+			end
+			started = false
+			enterOneByOne()
+			return
+		end
 		cue("shuffle")
 		-- the shake: the cards row jitters 0.4 s, then a gold flash, then the flips in order
 		local home = row.Position
@@ -254,33 +370,7 @@ function M.attach(panel, row, cards, items, rarities, opts)
 		for _, f in ipairs(plan.flips) do
 			task.delay(f.at, function()
 				if state.isRevealed(f.index) then return end -- Skip all got there first
-				local cover = covers[f.index]
-				if not (cover and cover.Parent) then return end
-				cue(f.cue)
-				local half = f.dur / 2
-				local tw = TweenService:Create(cover, TweenInfo.new(half, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-					{ Size = UDim2.new(0, 0, 1, 0), Position = UDim2.fromScale(0.5, 0) })
-				tw:Play()
-				task.delay(half, function()
-					faceUp(f.index)
-					ctl.refresh()
-					if f.ring and cards[f.index] and cards[f.index].slot.Parent then
-						local ring = Instance.new("Frame")
-						ring.Name = "SparkleRing"
-						ring.AnchorPoint = Vector2.new(0.5, 0.5)
-						ring.Position = UDim2.fromScale(0.5, 0.45)
-						ring.Size = UDim2.fromScale(0.9, 0.9)
-						ring.BackgroundTransparency = 1
-						ring.Active = false
-						ring.ZIndex = z + 3
-						ring.Parent = cards[f.index].slot
-						corner(ring, 40)
-						local st = stroke(ring, GOLD, 3)
-						TweenService:Create(ring, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromScale(1.4, 1.4) }):Play()
-						TweenService:Create(st, TweenInfo.new(0.5), { Transparency = 1 }):Play()
-						task.delay(0.55, function() if ring.Parent then ring:Destroy() end end)
-					end
-				end)
+				flipWithTween(f.index, f.dur, f.cue, f.ring)
 			end)
 		end
 		task.delay(plan.flips[#plan.flips] and (plan.flips[#plan.flips].at + plan.flips[#plan.flips].dur) or plan.shake, function()

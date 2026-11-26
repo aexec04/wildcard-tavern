@@ -8,6 +8,10 @@
 	    after the 0.4 s shake and the gold flash. Rare and above add a sparkle ring and the stronger patron_trigger cue.
 	PackReveal.new(count, calm) -> state: open(), reveal(i), revealAll(), isOpen(), isRevealed(i), allRevealed(), canKeep(i)
 	    A card can be kept (picked) only once it is face up. Skip all reveals everything at once.
+	One by one (the kid friendly toggle on the pack screen, default off): PackReveal.new(count, calm, true) keeps every card face down after
+	    the pack opens, plan(rarities, calm, true) has no automatic flips, and flip(i) turns one card on the player's own click (flipOf(rarity,
+	    calm) gives its length, cue and ring; calm mode flips at once with no tween). Calm mode without the toggle still shows every card face up.
+	PackReveal.oneByOneWord(on) -> "Reveal one by one: Off" / "Reveal one by one: On"
 	PackReveal.keepWord(category, kept) -> "Seat" / "Seated" for Patrons, "Keep" / "Kept" for everything else
 ]]
 
@@ -35,8 +39,37 @@ function M.cueFor(rarity)
 	return M.isStrong(rarity) and "patron_trigger" or "card_flip"
 end
 
-function M.plan(rarities, calm)
-	if calm then return nil end
+-- How one card turns over on its own click (one by one): calm mode and Reduce motion flip at once, no tween.
+function M.flipOf(rarity, calm)
+	return { dur = calm and 0 or M.FLIP_SECONDS, cue = M.cueFor(rarity), ring = (not calm) and M.isStrong(rarity) }
+end
+
+-- The top row of the pack screen (panel coordinates): the Recipes plate at the left, the "Pick n of m" sign in the middle, the Reveal all
+-- pill at the right (only while cards are face down), and the hint sign under the sign. They never overlap, down to a 370 px phone panel.
+M.TITLE_W, M.TITLE_H, M.TITLE_Y = 150, 36, 14
+M.REVEAL_W, M.REVEAL_MARGIN = 100, 6
+M.HINT_Y, M.HINT_H, M.HINT_MAX_W = 50, 38, 520
+function M.topRects(panelW)
+	local RecipeTray = require(script.Parent.RecipeTray)
+	local b = RecipeTray.BUTTON
+	return {
+		recipes = { x = b.x, y = b.y, w = b.w, h = b.h },
+		title = { x = panelW / 2 - M.TITLE_W / 2, y = M.TITLE_Y, w = M.TITLE_W, h = M.TITLE_H },
+		revealAll = { x = panelW - M.REVEAL_MARGIN - M.REVEAL_W, y = 6, w = M.REVEAL_W, h = M.TAKE_ALL_HEIGHT },
+		hint = { x = panelW / 2 - math.min(M.HINT_MAX_W, panelW - 16) / 2, y = M.HINT_Y, w = math.min(M.HINT_MAX_W, panelW - 16), h = M.HINT_H },
+	}
+end
+
+function M.oneByOneWord(on)
+	return on and "Reveal one by one: On" or "Reveal one by one: Off"
+end
+M.ONE_HINT = "Click a card to turn it over."
+
+function M.plan(rarities, calm, oneByOne)
+	if calm and not oneByOne then return nil end
+	if oneByOne then
+		return { shake = calm and 0 or M.SHAKE_SECONDS, flash = calm and 0 or M.FLASH_SECONDS, flips = {}, oneByOne = true }
+	end
 	local flips = {}
 	local t = M.SHAKE_SECONDS + M.FLASH_SECONDS
 	for i = 1, #rarities do
@@ -46,12 +79,16 @@ function M.plan(rarities, calm)
 	return { shake = M.SHAKE_SECONDS, flash = M.FLASH_SECONDS, flips = flips }
 end
 
-function M.new(count, calm)
+function M.new(count, calm, oneByOne)
 	count = math.max(0, math.floor(tonumber(count) or 0))
 	local self = { count = count, opened = false, face = {} }
 	function self.open()
 		self.opened = true
-		if calm then self.revealAll() end
+		if calm and not oneByOne then self.revealAll() end
+	end
+	function self.flip(i) -- one by one: the player turned this card over (opens the pack if it was still shut)
+		self.opened = true
+		self.reveal(i)
 	end
 	function self.reveal(i)
 		if i >= 1 and i <= count then self.face[i] = true end
@@ -67,7 +104,7 @@ function M.new(count, calm)
 		return true
 	end
 	function self.canKeep(i) return self.opened and self.face[i] == true end
-	if calm then self.revealAll() end
+	if calm and not oneByOne then self.revealAll() end
 	return self
 end
 

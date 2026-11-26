@@ -738,6 +738,7 @@ local function serializeState(session, player)
 		houseRecipeInventory = state.houseRecipeInventory,
 		menuRecipeInventory = state.menuRecipeInventory,
 		secretRecipeInventory = state.secretRecipeInventory,
+		lastRecipeUsed = require(Engine.RecipeTray).lastUsed(state), -- { category, id, name } or nil: shown on My Recipes and the pack screen's tray
 		-- Deck.remainingCounts is [suit] = { [rank] = count } -- RemoteEvents
 		-- serialize nested tables fine, so this ships as-is.
 		deckCounts = Deck.remainingCounts(state.deck),

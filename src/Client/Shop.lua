@@ -243,6 +243,7 @@ return function(deps)
 	local packItemsRow
 	local packConfirmButton
 	local packSkipButton
+	local packRecipeTray -- the Recipes plate and read only list on the pack screen (Client/PackRecipeTray)
 	local packMakeRoom -- the "Make room" step (Client/PackMakeRoom): a pick that does not fit the table or the recipe box
 
 	do
@@ -702,10 +703,18 @@ return function(deps)
 			return l
 		end
 		-- "Pick 1 of 3": a small parchment sign top centre (dark ink on paper)
-		packPanelTitleLabel = packSign("PackTitleSign", UDim2.fromOffset(220, 36), UDim2.new(0.5, 0, 0, 14),
+		packPanelTitleLabel = packSign("PackTitleSign", UDim2.fromOffset(150, 36), UDim2.new(0.5, 0, 0, 14), -- narrow: the Recipes plate (left) and Reveal all (right) share this row
 			Color3.fromRGB(226, 208, 168), Color3.fromRGB(46, 32, 20), 20, Enum.Font.GothamBold)
-		packPanelHintLabel = packSign("PackHintSign", UDim2.fromOffset(420, 24), UDim2.new(0.5, 0, 0, 56),
+		packPanelHintLabel = packSign("PackHintSign", UDim2.fromOffset(520, 38), UDim2.new(0.5, 0, 0, 50), -- PackReveal.topRects
 			Color3.fromRGB(30, 22, 16), Color3.fromRGB(240, 228, 200), 14, Enum.Font.Gotham)
+		packPanelHintLabel.Size = UDim2.new(1, -16, 0, 38) -- as wide as the panel allows, up to 520 (PackReveal.topRects)
+		do
+			local cap = Instance.new("UISizeConstraint")
+			cap.MaxSize = Vector2.new(520, 38)
+			cap.Parent = packPanelHintLabel
+		end
+		packPanelHintLabel.TextWrapped = true -- two lines: what the pack holds, then how many to pick
+		packPanelHintLabel.TextTruncate = Enum.TextTruncate.None
 
 		packItemsRow = Instance.new("Frame")
 		packItemsRow.Name = "PackItemsRow"
@@ -751,6 +760,7 @@ return function(deps)
 		packConfirmButton = packPlate("PackConfirm", "Confirm", -104, Color3.fromRGB(110, 72, 34)) -- the pair spans -179..180 around the centre, so it fits a 390 px phone
 		packSkipButton = packPlate("PackSkip", "Skip Pack", 80, Color3.fromRGB(70, 52, 40))
 		packSkipButton.Size = UDim2.fromOffset(200, 44) -- room for "Skip Pack (+12 Tips)"
+		packRecipeTray = require(script.Parent.PackRecipeTray).new({ parent = shopPackPanel, z = PANEL_ZINDEX + 40, playClick = playClickSfx, polishButton = polishButton })
 		packMakeRoom = require(script.Parent.PackMakeRoom).new({ parent = shopPackPanel, z = PANEL_ZINDEX + 12, playClick = playClickSfx, polishButton = polishButton })
 	end -- do (Shop overlay)
 
@@ -977,6 +987,7 @@ return function(deps)
 		local pending = state and state.pendingPack
 		setCounterHiddenForPack(pending ~= nil)
 		if not pending then
+			if packRecipeTray then packRecipeTray.setShown(false) end
 			shopPackPanel.Visible = false
 			pendingPackSelected = {}
 			packPanelWasOpen = false
@@ -990,6 +1001,10 @@ return function(deps)
 		end
 		packPanelWasOpen = true
 		shopPackPanel.Visible = true
+		if packRecipeTray then
+			packRecipeTray.setShown(true)
+			packRecipeTray.update(state)
+		end
 
 		-- Large painted pick cards across the screen: art, name on a ribbon, the effect in the hover tooltip.
 		-- The cards are built once per reveal; a click only updates which are marked.
@@ -1159,7 +1174,11 @@ return function(deps)
 
 		local count = selectedPackCount()
 		packPanelTitleLabel.Text = string.format("Pick %d of %d", pending.pickCount, #pending.items)
-		packPanelHintLabel.Text = string.format("Click an item to pick it (%d/%d), or Skip Pack.", count, pending.pickCount)
+		do -- the hint names the pack and says what it holds (Patrons, Recipes or cards), then how many are picked
+			local def = Packs.getById(pending.packId)
+			local holds = def and Packs.holdsLine(def)
+			packPanelHintLabel.Text = string.format("%s%s Picked %d of %d, or Skip Pack.", def and (def.name .. ". ") or "", holds or "", count, pending.pickCount)
+		end
 		packConfirmButton.BackgroundColor3 = (count == pending.pickCount) and Color3.fromRGB(90, 60, 30) or Color3.fromRGB(70, 60, 55)
 		-- Skip Pack gives about half of what was paid back (Engine/Packs.skipRefund, applied by the server): the button says how much
 		local refund = require(Engine:WaitForChild("Packs")).skipRefund(pending.paidPrice)
@@ -1684,9 +1703,10 @@ return function(deps)
 				else
 					local baseId, sizeBadge, tierRarity = ShopCardsModule.packTier(pack.id)
 					local definition = Packs.getById(pack.id)
-					local line = definition and string.format("See %d, keep %d", definition.revealCount or 3, definition.pickCount or 1) or pack.description
+					local line = definition and Packs.tipLine(definition) or pack.description -- "See 5, keep 2. Holds Patrons, Recipes and Cards."
 					local card = shopCards.card(row, {
 						kind = "pack", layoutOrder = index, name = pack.name, line = line, price = pack.price, tipAlign = packTip,
+						holds = definition and Packs.holdsWord(definition) or nil, -- a small pill on the art: Patrons, Recipes, Cards or Mixed
 						ribbon = Packs.shelfName(pack.name), -- the small plate shows a name that fits it; the tooltip keeps the full one
 						affordable = tips >= pack.price, shortBy = math.max(0, pack.price - tips), actionText = "Buy", emoji = pack.icon, badge = sizeBadge,
 						artTab = "packs", artId = baseId, rarity = tierRarity,
@@ -1831,20 +1851,16 @@ return function(deps)
 		-- ----- House Passes (Vouchers): permanent for the run, nothing to click -----
 		local passesFrom = nextOrder + 1
 		addSectionHeader(shopMyPatronsListFrame, order(), "House Passes")
-		local passes = {}
-		for _, passId in ipairs(housePassIds) do
-			local pass = HousePasses.getById(passId)
-			if pass then
-				table.insert(passes, pass)
-			end
-		end
+		local passes = HousePasses.listOwned(housePassIds) -- still working ones first, spent ones (Grand Opening Special) after, marked USED
 		if #passes == 0 then
 			shopCards.emptyScene(shopMyPatronsListFrame, order(), "housePasses")
 		else
 			local row = shopCards.row(shopMyPatronsListFrame, order(), ShopCardsModule.rowHeight("owned", true))
 			for index, pass in ipairs(passes) do
+				local spent = HousePasses.isSpent(pass)
 				shopCards.card(row, {
-					kind = "owned", noAction = true, layoutOrder = index, name = pass.name, description = pass.description,
+					kind = "owned", noAction = true, layoutOrder = index, name = pass.name, description = spent and HousePasses.usedLine(pass) or pass.description,
+					badge = spent and HousePasses.USED_BADGE or nil,
 					emoji = pass.icon, artTab = "house_passes", artId = pass.id, rarityTab = "housePasses", rarityId = pass.id,
 				})
 			end
@@ -1875,6 +1891,25 @@ return function(deps)
 		if chip then
 			chip.Text = string.format("Recipe box: %d/%d%s", heldCount, recipeSlotLimit, boxIsFull and " (full)" or "")
 			chip.TextColor3 = boxIsFull and Color3.fromRGB(255, 150, 120) or Color3.fromRGB(255, 214, 130)
+		end
+
+		-- The last Recipe used, so Second Helping is never a mystery (Engine/RecipeTray.lastUsedLine)
+		do
+			local RT = require(Engine:WaitForChild("RecipeTray"))
+			local lastLine = Instance.new("TextLabel")
+			lastLine.Name = "LastUsedLine"
+			lastLine.LayoutOrder = 0
+			lastLine.Size = UDim2.new(1, -16, 0, 40)
+			lastLine.BackgroundTransparency = 1
+			lastLine.Font = Enum.Font.GothamBold
+			lastLine.TextSize = 15
+			lastLine.TextColor3 = Color3.fromRGB(255, 232, 170)
+			lastLine.TextTransparency = 0
+			lastLine.TextStrokeTransparency = 1
+			lastLine.TextWrapped = true
+			lastLine.TextXAlignment = Enum.TextXAlignment.Left
+			lastLine.Text = RT.lastUsedLine(state and state.lastRecipeUsed)
+			lastLine.Parent = shopMyRecipesListFrame
 		end
 
 		-- If the recipe we're mid-targeting is gone from its inventory, close the stale picker.

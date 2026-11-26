@@ -105,4 +105,30 @@ function HousePasses.getById(id)
 	return nil
 end
 
+-- A pass with a one time payout (Grand Opening Special, 15 Tips) is spent the moment it is bought: it stays in the list of what you own,
+-- but the Counter marks it USED and says so, so nobody waits for it to do something more.
+function HousePasses.isSpent(pass)
+	return type(pass) == "table" and type(pass.onBuy) == "function"
+end
+
+HousePasses.USED_BADGE = "USED"
+
+function HousePasses.usedLine(pass)
+	if not HousePasses.isSpent(pass) then return nil end
+	return "Used up. " .. tostring(pass.description or "") .. " It was paid out when you bought it."
+end
+
+-- Owned pass ids to show, the ones still working first and the spent ones after them.
+function HousePasses.listOwned(ids)
+	local live, spent = {}, {}
+	for _, id in ipairs(ids or {}) do
+		local pass = HousePasses.getById(id)
+		if pass then
+			table.insert(HousePasses.isSpent(pass) and spent or live, pass)
+		end
+	end
+	for _, pass in ipairs(spent) do table.insert(live, pass) end
+	return live
+end
+
 return HousePasses

@@ -55979,4 +55979,122 @@ table.insert(tests, { name = "Feel pass: discard flight eases smoothly and write
 	end
 end })
 
+-- ===== Packs and Recipes usability (tester Donny, 2026-11-25) =====
+
+table.insert(tests, { name = "Packs: every pack says what it holds (Patrons, Recipes, Cards or all three) in a pill word, a full line and the tip line; no dashes", fn = function()
+	local Packs = require(script.Parent.Parent.Engine.Packs)
+	for _, pack in ipairs(Packs.Definitions) do
+		local word, line, tip = Packs.holdsWord(pack), Packs.holdsLine(pack), Packs.tipLine(pack)
+		expectTrue(word ~= nil and line ~= nil and tip ~= nil, pack.id .. " has holds words")
+		expectTrue(tip:find(string.format("See %d, keep %d.", pack.revealCount, pack.pickCount), 1, true) ~= nil, pack.id .. " tip keeps the counts")
+		expectTrue(tip:find(line, 1, true) ~= nil, pack.id .. " tip carries the holds line")
+		expectFalse(tip:find("--", 1, true) or tip:find("\226\128\148", 1, true), pack.id .. " no dashes")
+		expectTrue(#word * 9 + 28 <= 120, pack.id .. " the pill word is short")
+	end
+	local mega = Packs.getById("mixed_pack_mega")
+	expectEqual(Packs.holdsWord(mega), "Mixed")
+	expectEqual(Packs.holdsLine(mega), "Holds Patrons, Recipes and Cards.", "Mega Grab Bag names all three")
+	expectEqual(Packs.holdsWord(Packs.getById("buffoon_pack")), "Patrons")
+	expectEqual(Packs.holdsWord(Packs.getById("secret_pack_jumbo")), "Recipes")
+	expectEqual(Packs.holdsLine(Packs.getById("menu_pack")), "Holds Menu Recipes.")
+	expectEqual(Packs.holdsWord(Packs.getById("standard_pack_mega")), "Cards")
+end })
+
+table.insert(tests, { name = "PackReveal one by one: default unchanged, the toggle keeps cards face down until clicked, calm mode flips at once with no tween", fn = function()
+	local PR = require(script.Parent.Parent.Engine.PackReveal)
+	-- default (off): the plan flips every card in a row, calm shows them all face up
+	local plan = PR.plan({ "common", "rare", "common" }, false)
+	expectEqual(#plan.flips, 3, "default still flips each card in a row")
+	expectEqual(PR.plan({ "common" }, true), nil, "calm default has no plan")
+	local calmState = PR.new(3, true)
+	expectTrue(calmState.allRevealed(), "calm default: all face up")
+	-- on: no automatic flips, cards stay face down after the pack opens
+	local p1 = PR.plan({ "common", "rare", "common" }, false, true)
+	expectEqual(#p1.flips, 0, "one by one has no automatic flips")
+	expectTrue(p1.oneByOne)
+	local st = PR.new(3, false, true)
+	st.open()
+	expectFalse(st.isRevealed(1) or st.isRevealed(2) or st.isRevealed(3), "opened but every card still face down")
+	expectFalse(st.canKeep(1), "a face down card cannot be picked")
+	st.flip(2)
+	expectTrue(st.isRevealed(2)); expectFalse(st.isRevealed(1)); expectFalse(st.allRevealed())
+	expectTrue(st.canKeep(2), "the turned card can be picked")
+	expectFalse(st.canKeep(3))
+	st.flip(1); st.flip(3)
+	expectTrue(st.allRevealed())
+	-- calm plus one by one: face down until clicked, and the flip is instant
+	local cs = PR.new(3, true, true)
+	cs.open()
+	expectFalse(cs.allRevealed(), "calm with the toggle still waits for clicks")
+	local f = PR.flipOf("legendary", true)
+	expectEqual(f.dur, 0, "calm flip has no length, so no tween")
+	expectFalse(f.ring, "calm flip adds no sparkle ring")
+	local f2 = PR.flipOf("legendary", false)
+	expectTrue(f2.dur > 0 and f2.ring and f2.cue == "patron_trigger")
+	expectEqual(PR.oneByOneWord(false), "Reveal one by one: Off")
+	expectEqual(PR.oneByOneWord(true), "Reveal one by one: On")
+	-- Reveal all still turns everything over
+	local s2 = PR.new(5, false, true); s2.revealAll()
+	expectTrue(s2.allRevealed() and s2.canKeep(5))
+end })
+
+table.insert(tests, { name = "Pack screen top row: Recipes plate, Pick sign, Reveal all pill and hint never overlap from a 370 px phone panel to 1900 px; every plate 44 px", fn = function()
+	local PR = require(script.Parent.Parent.Engine.PackReveal)
+	local function hit(a, b) return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h end
+	for _, W in ipairs({ 370, 600, 1020, 1260, 1900 }) do
+		local r = PR.topRects(W)
+		expectTrue(r.recipes.h >= 44 and r.recipes.w >= 44 and r.revealAll.h >= 44 and r.revealAll.w >= 44, "44 px plates at " .. W)
+		for _, pair in ipairs({ { "recipes", "title" }, { "recipes", "revealAll" }, { "title", "revealAll" }, { "recipes", "hint" }, { "revealAll", "hint" }, { "title", "hint" } }) do
+			expectFalse(hit(r[pair[1]], r[pair[2]]), pair[1] .. " and " .. pair[2] .. " overlap at " .. W)
+		end
+		for name, rc in pairs(r) do expectTrue(rc.x >= 0 and rc.x + rc.w <= W, name .. " stays inside the panel at " .. W) end
+		expectTrue(r.hint.y + r.hint.h <= 90, "the hint ends above the card row (y 90) at " .. W)
+	end
+end })
+
+table.insert(tests, { name = "RecipeTray: the pack screen lists every held Recipe with its kind, the box count, and the last used Recipe with what Second Helping does", fn = function()
+	local RT = require(script.Parent.Parent.Engine.RecipeTray)
+	local Recipes = require(script.Parent.Parent.Engine.Recipes)
+	local h1, h2 = Recipes.HouseRecipes[1], Recipes.HouseRecipes[2]
+	local state = { houseRecipeInventory = { h1.id, h2.id }, menuRecipeInventory = {}, secretRecipeInventory = { Recipes.SecretRecipes[1].id }, recipeSlotLimit = 3 }
+	local rows = RT.rows(state)
+	expectEqual(#rows, 3)
+	expectEqual(rows[1].name, h1.name); expectEqual(rows[1].kindWord, "House Recipe"); expectEqual(rows[3].kindWord, "Secret Recipe")
+	expectEqual(RT.boxLine(state), "Recipe box: 3/3 (full)")
+	expectEqual(RT.boxLine({ houseRecipeInventory = { h1.id }, recipeSlotLimit = 4 }), "Recipe box: 1/4")
+	expectEqual(#RT.rows({}), 0)
+	expectEqual(RT.lastUsed({}), nil, "nothing used yet")
+	local last = RT.lastUsed({ lastRecipeUsedId = h1.id, lastRecipeUsedCategory = "house" })
+	expectEqual(last.name, h1.name); expectEqual(last.category, "house")
+	expectEqual(RT.lastUsed({ lastRecipeUsedId = "nope", lastRecipeUsedCategory = "house" }), nil, "an unknown id is ignored")
+	expectEqual(RT.lastUsedLine(last), string.format("Last used: %s (House Recipe). Second Helping would copy it.", h1.name))
+	expectTrue(RT.lastUsedLine({ category = "secret", id = "x", name = "Y" }):find("cannot copy a Secret Recipe", 1, true) ~= nil)
+	expectEqual(RT.lastUsedLine(nil), RT.LAST_NONE)
+	for _, line in ipairs({ RT.emptyLine, RT.LAST_NONE, RT.lastUsedLine(last), RT.boxLine(state) }) do
+		expectFalse(line:find("--", 1, true) or line:find("\226\128\148", 1, true), "no dashes: " .. line)
+	end
+end })
+
+table.insert(tests, { name = "House Passes: the Grand Opening Special is marked USED and listed after the passes that still work; permanent passes are never spent", fn = function()
+	local HP = require(script.Parent.Parent.Engine.HousePasses)
+	local go = HP.getById("grand_opening")
+	expectTrue(HP.isSpent(go), "the 15 Tip pass is spent at purchase")
+	local spentCount = 0
+	for _, pass in ipairs(HP.Definitions) do
+		if HP.isSpent(pass) then spentCount = spentCount + 1 end
+	end
+	expectEqual(spentCount, 1, "only the one time payout is spent")
+	expectFalse(HP.isSpent(HP.getById("extra_seating")))
+	local list = HP.listOwned({ "grand_opening", "extra_seating", "tip_stand", "nope" })
+	expectEqual(#list, 3, "unknown ids are skipped")
+	expectEqual(list[3].id, "grand_opening", "spent pass last")
+	expectEqual(list[1].id, "extra_seating")
+	local line = HP.usedLine(go)
+	expectTrue(line:find("Used up", 1, true) ~= nil and line:find("15 Tips", 1, true) ~= nil)
+	expectFalse(line:find("--", 1, true) or line:find("\226\128\148", 1, true))
+	expectEqual(HP.usedLine(HP.getById("extra_seating")), nil)
+	expectEqual(HP.USED_BADGE, "USED")
+end })
+
+
 return tests
