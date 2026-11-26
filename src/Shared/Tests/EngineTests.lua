@@ -33901,7 +33901,7 @@ table.insert(tests, { name = "Menu notes: text reads 18 px or more on screen, pl
 	end
 	if not io then return end
 	local f = assert(io.open("src/Client/MenuBoard.lua", "r")); local c = f:read("a"); f:close()
-	assert(c:find("RoomLayout.MIN_TEXT / scale0", 1, true) and c:find("RoomLayout.minNoteH(note.Name)", 1, true), "the board uses them")
+	assert(c:find("RoomLayout.minText(scale0) / scale0", 1, true) and c:find("RoomLayout.minNoteH(note.Name)", 1, true), "the board uses them")
 end })
 
 table.insert(tests, { name = "Menu notes: News, Rank, Goal and Daily share the painted gold plate and one width, 12 px gaps, words 30 px clear of the gold ends, the XP bar sits inside the plate under its text", fn = function()
