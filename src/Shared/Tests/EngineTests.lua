@@ -435,7 +435,7 @@ table.insert(tests, { name = "RunState.targetScoreFor increases each round/night
 	local r2 = RunState.targetScoreFor(1, 2)
 	local r3 = RunState.targetScoreFor(2, 1)
 	expectTrue(r2 > r1, "round 2 target should exceed round 1")
-	expectTrue(r3 > r1, "night 2 round 1 target should exceed night 1 round 1 (the gentler curve can sit under the Night 1 boss)")
+	expectTrue(r3 > r2, "night 2 round 1 target should exceed night 1 round 3")
 end })
 
 table.insert(tests, { name = "RunState.new deals a full starting hand", fn = function()
@@ -1584,25 +1584,26 @@ table.insert(tests, { name = "RunState.nightBaseScoreFor grows every Night, unbo
 	expectTrue(b20 > b8, "Night 20's base score should exceed Night 8's -- no plateau, unlike the Boss multiplier")
 end })
 
-table.insert(tests, { name = "Night base scores: Night 1 is 100, step ratios never rise through Night 8 (steep early, flattening), Night 8 to 9 matches the Endless ratio", fn = function()
-	expectEqual(RunState.nightBaseScoreFor(1), 100)
-	local prev = math.huge
-	for n = 2, 8 do
-		local r = RunState.nightBaseScoreFor(n) / RunState.nightBaseScoreFor(n - 1)
-		expectTrue(r > 1, "Night " .. n .. " step ratio " .. r)
-		expectTrue(r <= prev + 1e-9, "Night " .. n .. " step ratio " .. r .. " must not rise above " .. prev)
-		prev = r
+table.insert(tests, { name = "Endless Nights past 8 grow 1.5x per Night, Nights 1 to 8 keep the 2.15x curve", fn = function()
+	expectEqual(RunState.nightBaseScoreFor(8), 65 * 2.15 ^ 7)
+	expectEqual(RunState.nightBaseScoreFor(9), 65 * 2.15 ^ 7 * 1.5)
+	expectEqual(RunState.nightBaseScoreFor(12), 65 * 2.15 ^ 7 * 1.5 ^ 4)
+	for n = 9, 30 do
+		expectTrue(RunState.nightBaseScoreFor(n) > RunState.nightBaseScoreFor(n - 1), "targets climb at Night " .. n)
 	end
-	local r89 = RunState.nightBaseScoreFor(9) / RunState.nightBaseScoreFor(8)
-	expectTrue(math.abs(r89 - 1.5) <= 0.15 + 1e-9, "Night 8 to 9 step " .. r89 .. " stays within 0.15 of the Endless ratio 1.5")
 end })
 
-table.insert(tests, { name = "Endless Nights past 8 grow a steady 1.5x per Night with no jump at Night 9", fn = function()
-	local r8 = RunState.nightBaseScoreFor(8) / RunState.nightBaseScoreFor(7)
-	for n = 9, 30 do
-		local r = RunState.nightBaseScoreFor(n) / RunState.nightBaseScoreFor(n - 1)
-		expectTrue(math.abs(r - 1.5) < 1e-6, "Night " .. n .. " grows 1.5x, got " .. r)
-		expectTrue(math.abs(r - r8) <= 0.15 + 1e-9, "no spike at Night " .. n)
+table.insert(tests, { name = "Night 2 and 3 targets are lifted modestly, Night 1 and 4 keep the plain curve", fn = function()
+	local function plain(n) return 65 * 2.15 ^ (n - 1) end
+	expectEqual(RunState.nightBaseScoreFor(1), plain(1))
+	expectTrue(RunState.nightBaseScoreFor(2) > plain(2) and RunState.nightBaseScoreFor(2) <= plain(2) * 1.25, "Night 2 lift")
+	expectTrue(RunState.nightBaseScoreFor(3) > plain(3) and RunState.nightBaseScoreFor(3) <= plain(3) * 1.25, "Night 3 lift")
+	expectEqual(RunState.nightBaseScoreFor(4), plain(4) * 1.1)
+	expectEqual(RunState.nightBaseScoreFor(5), plain(5) * 1.25, "Night 5 second step after boons and marks")
+	expectEqual(RunState.nightBaseScoreFor(6), plain(6) * 1.1, "Night 6 first step after boons and marks")
+	expectEqual(RunState.nightBaseScoreFor(7), plain(7))
+	for n = 2, 10 do
+		expectTrue(RunState.nightBaseScoreFor(n) > RunState.nightBaseScoreFor(n - 1), "targets climb at Night " .. n)
 	end
 end })
 
@@ -4414,11 +4415,11 @@ end })
 -- ===== Balance pass (docs/BALANCE_NOTES.md) =====
 
 table.insert(tests, { name = "Balance: the target curve matches the tuned numbers", fn = function()
-	expectEqual(RunState.nightBaseScoreFor(1), 100)
-	expectEqual(RunState.targetScoreFor(1, 1, 3), 100)
-	expectEqual(RunState.targetScoreFor(1, 2, 3), 150)
-	expectEqual(RunState.targetScoreFor(1, 3, 3), 200)
-	expectEqual(RunState.targetScoreFor(8, 3, 3), math.floor(RunState.nightBaseScoreFor(8) * 2.5))
+	expectEqual(RunState.nightBaseScoreFor(1), 65)
+	expectEqual(RunState.targetScoreFor(1, 1, 3), 65)
+	expectEqual(RunState.targetScoreFor(1, 2, 3), 97)
+	expectEqual(RunState.targetScoreFor(1, 3, 3), 130)
+	expectEqual(RunState.targetScoreFor(8, 3, 3), math.floor(65 * 2.15 ^ 7 * 2.5))
 	-- Targets keep rising Night over Night on the same blind.
 	for night = 1, 12 do
 		for round = 1, 3 do
@@ -7057,8 +7058,7 @@ table.insert(tests, { name = "World map balance: every one of the 18 routes has 
 		local lastBoss = 0
 		for _, row in ipairs(rows) do
 			if row.boss then
-				-- a boss rule that eases its target (a x0.5 rule on Night 8) may sit under the plain climb, never far under
-				expectTrue(row.target > lastBoss * 0.7, "boss targets climb on " .. key .. " night " .. row.night .. " " .. row.target .. " vs " .. lastBoss)
+				expectTrue(row.target > lastBoss, "boss targets climb on " .. key)
 				lastBoss = row.target
 			end
 		end
@@ -39705,11 +39705,11 @@ table.insert(tests, { name = "MapSelectRules.targetFor: the current Night shows 
 	local R = require(script.Parent.Parent.Engine.MapSelectRules)
 	local RS = require(script.Parent.Parent.Engine.RunState)
 	local calc = RS.targetScoreFor
-	expectEqual(R.targetFor(1, 1, 1, { 100, 150, 200 }, calc), 100, "Night 1 round 1 is 100")
-	expectEqual(R.targetFor(1, 1, 3, { 100, 150, 200 }, calc), 200, "the live round 3 target")
-	expectEqual(R.targetFor(3, 1, 1, { 100, 150, 200 }, calc), calc(3, 1, 3), "another Night uses its first round")
+	expectEqual(R.targetFor(1, 1, 1, { 65, 98, 130 }, calc), 65, "Night 1 round 1 is 65")
+	expectEqual(R.targetFor(1, 1, 3, { 65, 98, 130 }, calc), 130, "the live round 3 target")
+	expectEqual(R.targetFor(3, 1, 1, { 65, 98, 130 }, calc), calc(3, 1, 3), "another Night uses its first round")
 	expectEqual(R.targetFor(1, 1, 1, nil, calc), calc(1, 1, 3), "no server numbers: the first round formula")
-	expectEqual(calc(1, 1, 3), 100, "Night 1 first round is 100, not the boss round's 200")
+	expectEqual(calc(1, 1, 3), 65, "Night 1 first round is 65, not the boss round's 130")
 end })
 
 table.insert(tests, { name = "MapSelectRules.rects: art, name, type, description and Continue keep 16 px clear of the panel sides at the four sizes", fn = function()
@@ -41888,7 +41888,7 @@ table.insert(tests, { name = "Daily twists: Patron power twists never leave frac
 end })
 
 -- claude/sim-endless.md: nobody got past Night 18 in 1500 runs; this keeps the wall in place out to Night 30.
-table.insert(tests, { name = "Endless curve Night 13 to 30: the boss target grows 1.5x a Night, stays far under the cap, and Night 15 asks for over 100,000", fn = function()
+table.insert(tests, { name = "Endless curve Night 13 to 30: the boss target grows 1.5x a Night, stays far under the cap, and Night 15 asks for over 500,000", fn = function()
 	local ER = require(script.Parent.Parent.Engine.EndlessRules)
 	local last = RunState.targetScoreFor(12, 3, 3, 8)
 	for night = 13, 30 do
@@ -41897,7 +41897,7 @@ table.insert(tests, { name = "Endless curve Night 13 to 30: the boss target grow
 		expectTrue(t < ER.TARGET_CAP / 1e6, "Night " .. night .. " stays far below the cap")
 		last = t
 	end
-	expectTrue(RunState.targetScoreFor(15, 3, 3, 8) > 100000, "Night 15 is a wall")
+	expectTrue(RunState.targetScoreFor(15, 3, 3, 8) > 500000, "Night 15 is a wall")
 	expectTrue(RunState.targetScoreFor(30, 3, 3, 8) > 1e8, "Night 30 is out of reach")
 end })
 
@@ -44419,9 +44419,7 @@ table.insert(tests, { name = "New player first run: a beginner who plays the fir
 		end
 	end
 	expectTrue(clears[1] >= seeds * 0.7, "Night 1 clears: " .. clears[1] .. " of " .. seeds)
-	-- Night 2 is a real step up on the steep early curve (Small 267, Boss 553 before the welcome ease); a blind first-five-cards bot
-	-- clears it about a third of the time, so its floor is 25 percent, while Night 1 stays at 70
-	expectTrue(clears[2] >= seeds * 0.25, "Night 2 clears: " .. clears[2] .. " of " .. seeds)
+	expectTrue(clears[2] >= seeds * 0.7, "Night 2 clears: " .. clears[2] .. " of " .. seeds)
 end })
 
 -- SYNERGY AUDIT (claude/synergy-audit.md, tools/synergy_audit.lua): every Patron shares a real tag with at least one other Patron.
@@ -47868,10 +47866,10 @@ end
 -- hand size and the Tips paid for a win (4, double on the boss round) in one table, read from real RunState rounds.
 table.insert(tests, { name = "Night table: Nights 1 to 8 targets, hands, discards, hand size and Tips payout match the pinned table", fn = function()
 	local want = { -- { Small, Big, Boss } target per Night
-		{ 100, 150, 200 }, { 267, 400, 553 }, { 667, 1001, 1430 }, { 1668, 2503, 3695 },
-		{ 3671, 5506, 8391 }, { 6681, 10022, 15749 }, { 11692, 17539, 28397 }, { 16720, 25081, 41802 },
+		{ 65, 97, 130 }, { 156, 234, 324 }, { 360, 540, 772 }, { 710, 1065, 1573 },
+		{ 1736, 2604, 3968 }, { 3284, 4927, 7742 }, { 6420, 9630, 15591 }, { 13803, 20704, 34508 },
 	}
-	local steps = { [2] = 2.67, [3] = 2.5, [4] = 2.5, [5] = 2.2, [6] = 1.82, [7] = 1.75, [8] = 1.43 }
+	local nightTune = { [2] = 1.12, [3] = 1.2, [4] = 1.1, [5] = 1.25, [6] = 1.1 }
 	local function roundAt(night, round)
 		local state = RunState.new(nil, SeededRng.new(5))
 		state.bossRoundsEnabled = false
@@ -47888,17 +47886,16 @@ table.insert(tests, { name = "Night table: Nights 1 to 8 targets, hands, discard
 		return state
 	end
 	for night = 1, 8 do
-		-- the documented curve, worked out here from its parts (100, times the Night step ratios, then the Blind)
-		local base = 100
-		for n = 2, night do base = base * steps[n] end
+		-- the documented curve, worked out here from its parts (65 x 2.15 per Night, Night tune, then the Blind)
+		local base = 65 * 2.15 ^ (night - 1) * (nightTune[night] or 1)
 		local bossMult = 2 + (night - 1) / 7 * 0.5
 		expectEqual(math.floor(base * 1), want[night][1], "Night " .. night .. " Small target follows the curve")
 		expectEqual(math.floor(base * 1.5), want[night][2], "Night " .. night .. " Big target follows the curve")
 		expectEqual(math.floor(base * bossMult), want[night][3], "Night " .. night .. " Boss target follows the curve")
 		expectTrue(want[night][1] < want[night][2] and want[night][2] < want[night][3], "Night " .. night .. " rounds get harder")
-		-- a new Night always starts well above the last Small round; from Night 5 (and at Night 8 even under the last Big round) the
-		-- Small round sits under the last Boss, so the Boss is a spike, not a ceiling
-		if night > 1 then expectTrue(want[night][1] > want[night - 1][1] * 1.4, "Night " .. night .. " starts well above the last Small round") end
+		-- a new Night always starts above the last Big round; from Night 4 the Small round sits under the last Boss (2.5x boss vs 2.15x
+		-- Night growth, noted in claude/BALANCE.md), so the Boss is a spike, not a ceiling
+		if night > 1 then expectTrue(want[night][1] > want[night - 1][2], "Night " .. night .. " starts above the last Big round") end
 		for round = 1, 3 do
 			local state = roundAt(night, round)
 			expectEqual(state.targetScore, want[night][round], "Night " .. night .. " round " .. round .. " target in a real round")
