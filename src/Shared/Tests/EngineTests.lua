@@ -55935,4 +55935,48 @@ table.insert(tests, { name = "BossRoom: crimson room change, calm mode has no fa
 	end
 end })
 
+table.insert(tests, { name = "Feel pass: discard flight eases smoothly and writes its fade in steps, jukebox rows share one inset, stray fonts moved to the house fonts", fn = function()
+	local PM = require(script.Parent.Parent.Engine.PlayMotion)
+	assert(PM.ease(0) == 0 and PM.ease(1) == 1 and math.abs(PM.ease(0.5) - 0.5) < 1e-9, "ease runs from 0 to 1 through the middle")
+	local prev = -1
+	for i = 0, 100 do
+		local e = PM.ease(i / 100)
+		assert(e >= prev, "ease never goes backwards")
+		prev = e
+	end
+	assert(PM.ease(0.1) < 0.1 and PM.ease(0.9) > 0.9, "a short ease in and a soft landing")
+	assert(PM.ease(-1) == 0 and PM.ease(2) == 1, "ease is clamped")
+	assert(PM.fadeStep(0) == 0 and PM.fadeStep(1) == PM.FADE_STEPS and PM.FADE_STEPS <= 8, "the fade is written in a few steps")
+	local writes, last = 0, 0
+	for i = 0, 18 do -- a 0.3 s flight at 60 frames a second: 18 frames, the fade only runs in the second half
+		local a = math.clamp((i / 18 - 0.5) * 2, 0, 1)
+		local s = PM.fadeStep(a)
+		if s > last then last = s; writes = writes + 1 end
+	end
+	assert(writes <= PM.FADE_STEPS, "at most one write per step, not one per frame")
+	local flight = PM.flight(1, 3, false, false)
+	assert(PM.flight(2, 3, false, false).delay > flight.delay, "cards leave the hand in order")
+	local MP = require(script.Parent.Parent.Engine.MusicPicker)
+	assert(MP.SHOP_INSET == 8, "one inset for both jukebox lists")
+	local function read(path)
+		local f = io and io.open and io.open(path, "r")
+		if not f then return nil end
+		local s = f:read("*a"); f:close(); return s
+	end
+	local panel = read("src/Client/MusicPanel.lua")
+	if panel then
+		assert(panel:find("Picker.SHOP_INSET", 1, true) and panel:find("RowInset", 1, true), "track rows use the shop inset")
+	end
+	local flights = read("src/Client/CardFlights.lua")
+	if flights then
+		assert(flights:find("PM.ease(t)", 1, true) and flights:find("PM.fadeStep", 1, true), "the flight uses the eased curve and stepped fade")
+		assert(not flights:find("local e = t * t", 1, true), "the standstill start curve is gone")
+		assert(flights:find('"reduceShake"', 1, true), "Calm mode still makes no ghosts or tweens")
+	end
+	for _, file in ipairs({ "PatronCalloutFX", "ScreenFadeFX", "MenuLifeFX", "LedgerBook" }) do
+		local src = read("src/Client/" .. file .. ".lua")
+		if src then assert(not src:find("Enum.Font.Garamond", 1, true) and not src:find("Enum.Font.Antique", 1, true), file .. " uses the house fonts") end
+	end
+end })
+
 return tests

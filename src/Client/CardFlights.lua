@@ -67,18 +67,22 @@ function M.discard(root, buttons, deckFrame, point)
 			started += 1
 			task.delay(p.delay, function()
 				local t0 = os.clock()
+				local lastStep = 0
 				require(script.Parent.FxLoop).add(function()
 					local t = (os.clock() - t0) / p.dur
 					if t >= 1 or not ghost.Parent then
 						ghost:Destroy()
 						return true
 					end
-					local e = t * t -- accelerate toward the pile
+					local e = PM.ease(t) -- a short ease in and a soft landing at the pile
 					local x, y = PM.arc(sx, sy, ex, ey, e, p.arc)
 					ghost.Position = UDim2.fromOffset(x, y)
 					sc.Scale = 1 - (1 - p.endScale) * e
 					local a = math.clamp((t - 0.5) * 2, 0, 1) -- 0 until halfway, then to 1
-					if a > 0 then
+					local step = PM.fadeStep(a) -- the fade is written in a few steps, not on every frame for every part of every ghost
+					if step > lastStep then
+						lastStep = step
+						a = step / PM.FADE_STEPS
 						ghost.BackgroundTransparency = ghostBg + (1 - ghostBg) * a
 						if ghostEdge then ghostEdge.Transparency = a end
 						for _, f in ipairs(fades) do

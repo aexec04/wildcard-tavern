@@ -100,6 +100,7 @@ end
 -- Panel rectangles for a viewport (pure, tested at 1920x957, 1280x720, 1024x768, 800x450). The panel is at most 360 wide and the
 -- viewport height minus a 16 px margin; the body between the title bar and the panel bottom scrolls when it does not fit.
 -- Returns { panel = {x,y,w,h}, closeX = {x,y,w,h} (screen coords), body = {h = visible, content = full height}, contentH }.
+M.SHOP_INSET = 8 -- side inset of the shop rows inside their plate; the track rows use the same inset so both lists line up
 M.ROW_H, M.ROW_GAP, M.TITLE_H = 44, 8, 84 -- title bar 56 plus a 28 px Now playing line
 function M.shopHeight() -- plate pad, title, line, rows (each with its gap), button, pad
 	return 12 + 28 + 2 + 22 + M.PACK_LINE_H + 6 + #M.SHOP_TRACKS * (M.ROW_H - 4 + M.ROW_GAP) + 44 + 12

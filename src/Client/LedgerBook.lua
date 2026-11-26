@@ -362,7 +362,7 @@ function LedgerBook.build(deps, desk)
 
 	local function emptyNote(side)
 		local b = band(side, 4, 6)
-		text(b, { Size = UDim2.fromScale(1, 1), Rotation = -3, Font = Enum.Font.Antique, TextSize = metrics().head, TextWrapped = true, Text = Pages.EMPTY_NOTE, TextColor3 = INK_DIM })
+		text(b, { Size = UDim2.fromScale(1, 1), Rotation = -3, Font = Enum.Font.Fondamento, TextSize = metrics().head, TextWrapped = true, Text = Pages.EMPTY_NOTE, TextColor3 = INK_DIM })
 	end
 
 	-- one ledger stat: its label on one ruled line, the inked number on the next
@@ -426,7 +426,7 @@ function LedgerBook.build(deps, desk)
 			piece(note, { Size = UDim2.fromOffset(8, 8), Position = UDim2.fromOffset(6, 5), BackgroundColor3 = BRASS, ZIndex = Z + 4 }, 4)
 			local stakeDef = Stakes.get(e.stake)
 			local stampSize = math.max(36, math.floor(sz.spacing * 2 - 22))
-			text(note, { Size = UDim2.new(1, -(stampSize + 28), 0, sz.body + 4), Position = UDim2.fromOffset(20, 4), Text = string.format("Night %d", e.night), Font = Enum.Font.Antique, TextSize = sz.body + 2, TextXAlignment = Enum.TextXAlignment.Left })
+			text(note, { Size = UDim2.new(1, -(stampSize + 28), 0, sz.body + 4), Position = UDim2.fromOffset(20, 4), Text = string.format("Night %d", e.night), Font = Enum.Font.Fondamento, TextSize = sz.body + 2, TextXAlignment = Enum.TextXAlignment.Left })
 			text(note, {
 				Size = UDim2.new(1, -(stampSize + 28), 1, -(sz.body + 12)), Position = UDim2.fromOffset(20, sz.body + 8), TextSize = 14, Font = Enum.Font.GothamMedium, TextColor3 = INK_DIM, TextWrapped = true,
 				TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextTruncate = Enum.TextTruncate.AtEnd,

@@ -44,6 +44,20 @@ function PlayMotion.dealTiming(order, count)
 	return delay, math.max(0.15, math.min(dur, 0.6 - delay))
 end
 
+-- discard flight easing: a short ease in, then a soft landing (smoothstep), so the card lifts off gently instead of snapping
+-- (the old t*t curve started at a standstill and arrived at full speed, which read as a hitch). 0 at 0, 1 at 1, never decreasing.
+function PlayMotion.ease(t)
+	t = PlayMotion.clamp(t, 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+-- the ghost fade is written in FADE_STEPS steps (not every frame): a five card discard touched every part of every ghost on every
+-- frame; stepping keeps the same look with a handful of writes. Returns the step index 0..FADE_STEPS for a 0..1 amount.
+PlayMotion.FADE_STEPS = 6
+function PlayMotion.fadeStep(a)
+	return math.floor(PlayMotion.clamp(a, 0, 1) * PlayMotion.FADE_STEPS + 0.5)
+end
+
 -- discard flight: each discarded card arcs to the deck pile, 0.05 s apart, shrinking to endScale; calm and Fast speed skip it
 function PlayMotion.flight(order, count, calm, fast)
 	if calm or fast then return nil end

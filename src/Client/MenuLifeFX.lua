@@ -24,7 +24,7 @@ function M.new(menuFrame, calm)
 	tip.AnchorPoint = Vector2.new(0, 0)
 	tip.BackgroundColor3 = Color3.fromRGB(58, 38, 22) -- dark wood plate (cream text is over 10:1), like All actions
 	tip.BackgroundTransparency = 0
-	tip.Font = Enum.Font.Garamond
+	tip.Font = Enum.Font.Merriweather
 	tip.TextSize = 18
 	tip.TextColor3 = Color3.fromRGB(255, 244, 214)
 	tip.TextTransparency = 0

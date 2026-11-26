@@ -65,7 +65,7 @@ local function ensure()
 	plateText.Name = "Text"
 	plateText.Size = UDim2.fromScale(1, 1)
 	plateText.BackgroundTransparency = 1
-	plateText.Font = Enum.Font.Garamond
+	plateText.Font = Enum.Font.Merriweather
 	plateText.TextSize = SF.TEXT_SIZE
 	plateText.Text = SF.DEALING_TEXT
 	plateText.TextColor3 = rgb(SF.TEXT)

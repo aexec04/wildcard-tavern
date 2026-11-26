@@ -258,6 +258,13 @@ function M.install(root)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Padding = UDim.new(0, Picker.ROW_GAP)
 	list.Parent = rowsHost
+	do -- track rows take the same 8 px side inset as the rows inside the Music shop plate, so every note, name and tag lines up
+		local inset = Instance.new("UIPadding")
+		inset.Name = "RowInset"
+		inset.PaddingLeft = UDim.new(0, Picker.SHOP_INSET)
+		inset.PaddingRight = UDim.new(0, Picker.SHOP_INSET)
+		inset.Parent = rowsHost
+	end
 
 	for i, t in ipairs(Picker.list(false)) do
 		local row = woodPlate(rowsHost, "TextButton", Picker.ROW_H, Z + 3)
@@ -318,8 +325,8 @@ function M.install(root)
 	local shopRowsHost = Instance.new("Frame")
 	shopRowsHost.Name = "ShopRows"
 	shopRowsHost.BackgroundTransparency = 1
-	shopRowsHost.Position = UDim2.fromOffset(8, 70 + Picker.PACK_LINE_H)
-	shopRowsHost.Size = UDim2.new(1, -16, 0, #Picker.SHOP_TRACKS * (shopRowH + Picker.ROW_GAP))
+	shopRowsHost.Position = UDim2.fromOffset(Picker.SHOP_INSET, 70 + Picker.PACK_LINE_H)
+	shopRowsHost.Size = UDim2.new(1, -2 * Picker.SHOP_INSET, 0, #Picker.SHOP_TRACKS * (shopRowH + Picker.ROW_GAP))
 	shopRowsHost.ZIndex = Z + 3
 	shopRowsHost.Parent = shopPlate
 	local sl = Instance.new("UIListLayout")

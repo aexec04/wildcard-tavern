@@ -35,7 +35,7 @@ function M.show(parent, key, text, kind, x, topY)
 	label.AutomaticSize = Enum.AutomaticSize.X
 	label.Size = UDim2.fromOffset(0, 26)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.Garamond
+	label.Font = Enum.Font.Merriweather
 	label.TextSize = 22
 	label.TextColor3 = Color3.fromRGB(c[1], c[2], c[3])
 	label.TextTransparency = 1
