@@ -2193,13 +2193,19 @@ local function rebuildHand(handData, phase)
 		-- above), so kept cards after a Play/Discard don't re-deal too.
 		if isNewHand and index >= dealFromIndex then
 			if not require(script.PlayMotion).deal(button, visualPosition, #handData) then -- calm arc from the deck; else the old fly-in
-				button.Position = UDim2.new(0.5, 380, 0.5, 50)
-				button.Rotation = 14
-				task.delay((visualPosition - 1) * 0.05, function()
-					if button.Parent then
-						VisualHelpersModule.tweenTo(button, { Position = UDim2.new(0.5, button.Parent:GetAttribute("FanX") or 0, 0.5, button.Parent:GetAttribute("FanY") or 0), Rotation = button.Parent:GetAttribute("FanRot") or 0 }, 0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-					end
-				end)
+				-- Calm mode and Fast speed: no tween, the card is simply in its place; the 0.04 s stagger is Engine/HandRefill's
+				if require(script.ClientSettings).get("reduceShake") == true or require(script.ClientSettings).get("animSpeed") == "fast" then
+					slot:SetAttribute("Dealing", nil)
+				else
+					button.Position = UDim2.new(0.5, 380, 0.5, 50)
+					button.Rotation = 14
+					local plan = require(ReplicatedStorage.Shared.Engine.HandRefill).schedule(#handData, false)[visualPosition]
+					task.delay(plan and plan.delay or 0, function()
+						if button.Parent then
+							VisualHelpersModule.tweenTo(button, { Position = UDim2.new(0.5, button.Parent:GetAttribute("FanX") or 0, 0.5, button.Parent:GetAttribute("FanY") or 0), Rotation = button.Parent:GetAttribute("FanRot") or 0 }, plan and plan.dur or 0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+						end
+					end)
+				end
 			end
 			-- Cosmetic back-to-face flip (overlay child of the button; no input/state effect).
 			pcall(function()

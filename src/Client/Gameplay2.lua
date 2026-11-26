@@ -729,6 +729,14 @@ function M.install(deps)
 	-- as they were), so nothing stands under or over the played cards; the played cards are ghost copies on the root, not these
 	local hiddenHand = {}
 	function self.hideHand(on)
+		if on and active then -- the played row only stands over the hand row when it reaches deep into it (Engine/HandRefill): otherwise the hand, and the cards dealt in to replace the played ones, stay up during the tally
+			local ok, hide = pcall(function()
+				local r = self.rects()
+				local band = Layout.playedBand(r, math.max(20, PreviewRules.H), 22)
+				return require(Engine:WaitForChild("HandRefill")).mustHideHand(band and band.bottom, r.hand.y)
+			end)
+			if ok and hide == false then on = nil end
+		end
 		if on then
 			for _, c in ipairs(deps.handFrame:GetChildren()) do
 				if c:IsA("GuiObject") and c.Visible and not c:IsA("ScrollingFrame") then hiddenHand[c] = true; c.Visible = false end

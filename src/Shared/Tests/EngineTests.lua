@@ -56348,4 +56348,31 @@ table.insert(tests, { name = "AdminJumpPanel cockpit: every key sits under exact
 	end
 end })
 
+tests[#tests + 1] = ({ name = "Hand refill: an empty slot draws nothing (no fill, no stroke, no shadow), the refill of 8 cards lands within 0.8 s at 0.04 s apart, Calm mode is instant, and the tally never hides a hand the played row does not overlap", fn = function()
+	local HR = require(script.Parent.Parent.Engine.HandRefill)
+	local look = HR.emptyLook()
+	expectEqual(look.backgroundTransparency, 1, "an empty slot has no fill")
+	expectEqual(look.strokes, false, "an empty slot has no stroke")
+	expectEqual(look.shadow, false, "an empty slot has no contact shadow")
+	expectTrue(not HR.slotDraws(false, false) and not HR.slotDraws(true, false) and HR.slotDraws(true, true), "only a slot with a visible card draws")
+	for _, n in ipairs({ 1, 3, 5, 8 }) do
+		local plan = HR.schedule(n, false)
+		expectEqual(#plan, n, n .. " cards, " .. n .. " entries")
+		expectTrue(HR.total(n, false) <= HR.BUDGET, n .. " cards land within 0.8 s, got " .. HR.total(n, false))
+		for i = 2, n do expectTrue(math.abs(plan[i].delay - plan[i - 1].delay - 0.04) < 1e-9, "0.04 s apart") end
+		for i = 1, n do expectTrue(math.abs(plan[i].dur - 0.25) < 1e-9, "0.25 s deal tween") end
+		for _, c in ipairs(HR.schedule(n, true)) do expectTrue(c.delay == 0 and c.dur == 0, "Calm mode: instant, no tween") end
+		expectEqual(HR.total(n, true), 0, "Calm mode total is 0")
+	end
+	expectTrue(not HR.mustHideHand(300, 412) and not HR.mustHideHand(430, 412) and HR.mustHideHand(460, 412), "a played row that only grazes the hand row leaves the hand up")
+	if not io then return end -- the client wiring is read from source only where io exists (not in the Studio run)
+	local function read(p) local f = io.open(p, "r"); if not f then return nil end local s = f:read("*a"); f:close(); return s end
+	local pm, g2 = read("src/Client/PlayMotion.lua"), read("src/Client/Gameplay2.lua")
+	if pm then
+		expectTrue(pm:find("drawEmptySlot(slot,", 1, true) ~= nil and pm:find("HandRefill", 1, true) ~= nil, "the hand depth pass clears empty slots and deals on the HandRefill schedule")
+		expectTrue(not pm:find("PM.dealTiming(order, count)", 1, true), "the deal no longer uses the old 0.06 s stagger")
+	end
+	if g2 then expectTrue(g2:find("mustHideHand", 1, true) ~= nil, "the scoring tally asks Engine/HandRefill before hiding the hand") end
+end })
+
 return tests

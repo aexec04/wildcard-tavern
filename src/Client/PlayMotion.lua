@@ -63,6 +63,21 @@ function M.install(deps)
 		{ name = "PlayRailFront", px = PM.LAYER_PX.rail, leanPx = PM.LEAN_PX.rail },
 	}
 	local fanChecked = false
+	-- an empty hand slot (no visible card: the played ones leave before the new hand arrives) draws nothing: no contact
+	-- shadow, no fill, no stroke. Its size stays, so the row does not jump (Engine/HandRefill)
+	local function drawEmptySlot(slot, draws)
+		local look = require(Engine:WaitForChild("HandRefill")).emptyLook()
+		local sh = slot:FindFirstChild("ContactShadow")
+		if sh then
+			if not draws and sh.Visible then sh.Visible = look.shadow; slot:SetAttribute("ShadowHid", true)
+			elseif draws and slot:GetAttribute("ShadowHid") then sh.Visible = true; slot:SetAttribute("ShadowHid", nil) end
+		end
+		if draws then return end
+		if slot.BackgroundTransparency ~= look.backgroundTransparency then slot.BackgroundTransparency = look.backgroundTransparency end
+		for _, d in ipairs(slot:GetChildren()) do
+			if d:IsA("UIStroke") and d.Enabled then d.Enabled = look.strokes end
+		end
+	end
 	local function applyDepth()
 		local slots = {}
 		for _, c in ipairs(handFrame:GetChildren()) do
@@ -80,6 +95,7 @@ function M.install(deps)
 			slot.Rotation = 0
 			slot:SetAttribute("FanRot", tilt)
 			local tbtn = slot:FindFirstChildOfClass("TextButton")
+			drawEmptySlot(slot, require(Engine:WaitForChild("HandRefill")).slotDraws(tbtn ~= nil, tbtn ~= nil and tbtn.Visible))
 			if tbtn and not slot:GetAttribute("Dealing") and tbtn.Rotation ~= tilt then tbtn.Rotation = tilt end
 			-- fan offset (tuck and dip) lives in slot attributes; the hub's lift tween adds it to its own target
 			local fx, fy = PM.cardOffset(i, #slots)
@@ -174,7 +190,8 @@ function M.install(deps)
 		local slot = button.Parent
 		local fromX = deck.AbsolutePosition.X + deck.AbsoluteSize.X / 2 - (slot.AbsolutePosition.X + slot.AbsoluteSize.X / 2)
 		local fromY = deck.AbsolutePosition.Y + deck.AbsoluteSize.Y / 2 - (slot.AbsolutePosition.Y + slot.AbsoluteSize.Y / 2)
-		local delay, dur = PM.dealTiming(order, count)
+		local plan = require(Engine:WaitForChild("HandRefill")).schedule(count, false)[order] or { delay = 0, dur = 0.25 } -- 0.04 s apart, 0.25 s each
+		local delay, dur = plan.delay, plan.dur
 		local landX, landY = slot:GetAttribute("FanX") or 0, slot:GetAttribute("FanY") or 0
 		slot:SetAttribute("Dealing", true)
 		slot:SetAttribute("DealAt", os.clock())
