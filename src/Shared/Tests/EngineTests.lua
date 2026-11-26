@@ -57134,6 +57134,114 @@ table.insert(tests, { name = "ScoreSnapFX: Calm mode creates no tween, no spark 
 	expectTrue(labels <= 4, "float labels are reused, at most 4 (" .. labels .. ")")
 end })
 
+table.insert(tests, { name = "Recipe cards: one card per Recipe with icon, name, effect and 44 px Use and Sell, Recipes 2/2, what Recipes are, disabled buttons say why, 4.5:1 text, 14 px, fits 1920x1080, 1280x720, 800x360 and a phone", fn = function()
+	local RT = require(script.Parent.Parent.Engine.RecipeTray)
+	local Recipes = require(script.Parent.Parent.Engine.Recipes)
+	local Style = require(script.Parent.Parent.Engine.TavernStyle)
+	local SL = require(script.Parent.Parent.Engine.ShopSceneLayout)
+	-- a Recipe that needs cards, and one that does not
+	local needs, plain
+	for _, r in ipairs(Recipes.HouseRecipes) do
+		if r.cardCount and not needs then needs = r end
+		if not r.cardCount and not plain then plain = r end
+	end
+	expectTrue(needs ~= nil and plain ~= nil, "both kinds exist")
+	local state = { houseRecipeInventory = { needs.id, plain.id }, menuRecipeInventory = {}, secretRecipeInventory = {}, recipeSlotLimit = 2 }
+	expectEqual(RT.title(state), "Recipes 2/2", "the box count")
+	expectEqual(RT.title({ houseRecipeInventory = {}, recipeSlotLimit = 5 }), "Recipes 0/5")
+	expectTrue(RT.WHAT_ARE:find("Recipes are", 1, true) ~= nil and #RT.WHAT_ARE <= 80, "one short line on what Recipes are")
+	local view = RT.view(state, { mode = "shop" })
+	expectEqual(#view.cards, 2, "one card per Recipe")
+	expectEqual(view.title, "Recipes 2/2")
+	local c1 = view.cards[1]
+	expectTrue(c1.name == needs.name and c1.effect == needs.description and c1.effect ~= "", "name and the plain effect")
+	expectTrue(c1.use.enabled and c1.use.text:find("Choose", 1, true) and c1.use.text:find("card", 1, true), "a Recipe that needs cards says how many to choose")
+	expectTrue(view.cards[2].use.enabled and view.cards[2].use.text == "Use", "a plain Recipe says Use")
+	expectTrue(c1.sellBtn.enabled and c1.sellBtn.text:find("Sell for", 1, true) and c1.sell >= 1, "Sell says what it pays")
+	local pack = RT.view(state, { mode = "pack" })
+	for _, c in ipairs(pack.cards) do
+		expectFalse(c.use.enabled or c.sellBtn.enabled, "nothing is pressable while a pack is open")
+		expectEqual(c.use.reason, "Finish the pack first", "the Use button says why")
+		expectEqual(c.use.text, c.use.reason, "the reason is written on the button")
+	end
+	local table2 = RT.view(state, { mode = "shop", selected = 0 })
+	expectEqual(table2.cards[1].use.text, "Pick " .. RT.cardsWord(needs.cardCount) .. " first", "wrong number of cards picked: Pick N cards first")
+	expectFalse(table2.cards[1].use.enabled)
+	expectEqual(RT.view({ houseRecipeInventory = {}, recipeSlotLimit = 2 }, { mode = "shop" }).empty, RT.emptyLine, "empty box says where Recipes come from")
+	-- colours: every text and fill pair reads at 4.5 to 1 or better
+	local L = RT.LOOK
+	for _, pair in ipairs({ { "panelText", "panel" }, { "cardText", "card" }, { "cardDim", "card" }, { "useText", "useFill" }, { "waitText", "waitFill" }, { "sellText", "sellFill" }, { "panelText", "card" } }) do
+		expectTrue(Style.contrast(L[pair[1]], L[pair[2]]) >= 4.5, pair[1] .. " on " .. pair[2] .. " is 4.5 to 1")
+	end
+	expectTrue(RT.MIN_TEXT >= 14, "14 px text")
+	-- layout: inside the card, buttons 44 px, nothing over anything, at the lists of four sizes and a phone beside Marlo
+	local function contains(o, i) return i.x >= o.x and i.y >= o.y and i.x + i.w <= o.x + o.w and i.y + i.h <= o.y + o.h end
+	for _, sz in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 800, 360 }, { 390, 844 } }) do
+		local zone = SL.tabZone(sz[1], sz[2], false, true)
+		local listW = zone.w - 28
+		for _, effect in ipairs({ "", needs.description, string.rep("Trade a card for a better one. ", 4) }) do
+			local lay = RT.cardLayout(listW, effect)
+			local tag = sz[1] .. "x" .. sz[2] .. " list " .. listW
+			local whole = { x = 0, y = 0, w = lay.w, h = lay.h }
+			expectTrue(lay.w <= RT.CARD_MAX_W and lay.w >= 188, "card width " .. tag)
+			for name, rc in pairs({ icon = lay.icon, name = lay.name, kind = lay.kind, effect = lay.effect, use = lay.use, sell = lay.sell }) do
+				expectTrue(contains(whole, rc), name .. " inside the card " .. tag)
+			end
+			expectTrue(lay.use.h >= 44 and lay.sell.h >= 44 and lay.use.w >= 44 and lay.sell.w >= 44, "Use and Sell are 44 px targets " .. tag)
+			expectTrue(not SL.intersects(lay.use, lay.sell), "Use and Sell apart " .. tag)
+			for _, upper in ipairs({ lay.icon, lay.name, lay.kind, lay.effect }) do
+				expectTrue(not SL.intersects(upper, lay.use) and not SL.intersects(upper, lay.sell), "text clear of the buttons " .. tag)
+			end
+			expectTrue(not SL.intersects(lay.name, lay.kind) and not SL.intersects(lay.kind, lay.effect) and not SL.intersects(lay.icon, lay.name), "text rows apart " .. tag)
+		end
+	end
+	if not (io and io.open) then return end
+	local f = io.open("src/Client/RecipeCards.lua", "r")
+	if not f then return end
+	f:close()
+	local FakeGui = require(script.Parent.FakeGui)
+	local env = FakeGui.env({})
+	local RecipeCards = FakeGui.load("src/Client/RecipeCards.lua", env)
+	local host = FakeGui.new("Frame")
+	local used, sold = {}, {}
+	local box = RecipeCards.build(host, RT.view(state, { mode = "shop" }), {
+		Rules = RT, width = 700, z = 7, onUse = function(c) used[#used + 1] = c.id end, onSell = function(c) sold[#sold + 1] = c.id end,
+	})
+	local buttons, labels = {}, {}
+	for _, d in ipairs(box:GetDescendants()) do
+		if d.ClassName == "TextButton" then buttons[#buttons + 1] = d elseif d.ClassName == "TextLabel" then labels[#labels + 1] = d end
+	end
+	expectEqual(#buttons, 4, "a Use and a Sell button on each of two cards")
+	for _, b in ipairs(buttons) do
+		expectTrue(b.Size.Y.Offset >= 44 and b.TextSize >= 14, b.Name .. " is 44 px tall with 14 px text")
+	end
+	for _, l in ipairs(labels) do expectTrue(l.TextSize >= 14, l.Name .. " is at least 14 px") end
+	expectTrue(box:FindFirstChild("Header") ~= nil and box.Header:FindFirstChild("Title").Text == "Recipes 2/2", "the header shows the box count")
+	for _, b in ipairs(buttons) do if b.Name == "Use" then b.MouseButton1Click:Fire() end end
+	for _, b in ipairs(buttons) do if b.Name == "Sell" then b.MouseButton1Click:Fire() end end
+	expectEqual(#used, 2, "Use fires for each card")
+	expectEqual(#sold, 2, "Sell fires for each card")
+	local packBox = RecipeCards.build(FakeGui.new("Frame"), RT.view(state, { mode = "pack" }), { Rules = RT, width = 400, z = 7, onUse = function() used[#used + 1] = "x" end })
+	for _, d in ipairs(packBox:GetDescendants()) do
+		if d.ClassName == "TextButton" then
+			expectEqual(d:GetAttribute("Enabled"), false, "pack mode buttons are off")
+			d.MouseButton1Click:Fire()
+		end
+	end
+	expectEqual(#used, 2, "a disabled button does nothing")
+	local g = io.open("src/Client/Shop.lua", "r")
+	if g then
+		local src = g:read("*a"); g:close()
+		expectTrue(src:find("require(script.Parent.RecipeCards).build(shopMyRecipesListFrame", 1, true) ~= nil, "My Recipes draws the cards")
+		expectTrue(src:find("SellRecipeRemote:FireServer(card.category, card.id)", 1, true) ~= nil, "My Recipes sells")
+	end
+	local h = io.open("src/Client/PackRecipeTray.lua", "r")
+	if h then
+		local src = h:read("*a"); h:close()
+		expectTrue(src:find("RecipeCards", 1, true) ~= nil and src:find('mode = "pack"', 1, true) ~= nil, "the pack tray draws the same cards")
+	end
+end })
+
 table.insert(tests, { name = "Tavern Map: the final Night's node says when a Key is earned, in the same words family as Round Select", fn = function()
 	local M = require(script.Parent.Parent.Engine.MapSelectRules)
 	expectEqual(M.keyLine(8), "Clear Night 8 to win and earn a Key.", "the line names the final Night")
@@ -57284,3 +57392,10 @@ table.insert(tests, { name = "Set plates: Play Hand and Discard words read 4.5:1
 end })
 
 return tests
+
+
+
+
+
+
+
