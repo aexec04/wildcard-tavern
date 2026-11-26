@@ -311,6 +311,9 @@ function StorePanel.init(deps)
 end
 
 function StorePanel.update(state)
+	if not ui and type(state) == "table" and type(state.storePrompt) == "number" and state.storePrompt > lastPromptSeq and StorePanel.lazyBuild then
+		StorePanel.lazyBuild() -- the one-time Starter Pack prompt needs the panel: build it now (Client/LazyPanel)
+	end
 	if not ui or type(state) ~= "table" then
 		return
 	end

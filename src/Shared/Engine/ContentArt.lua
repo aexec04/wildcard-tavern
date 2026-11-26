@@ -102,8 +102,8 @@ ContentArt.PreloadPlan = {
 	{ name = "menu",     delay = 0, items = { { "backgrounds", "menu_bg" }, { "menu_icons" } } },
 	{ name = "gameplay", delay = 2, items = { { "hud" }, { "backgrounds" } } },
 	{ name = "cosmetics", delay = 3, items = { { "card_backs" }, { "packs" }, { "tutorial_icons" } } },
-	{ name = "collection", delay = 2, items = { { "patrons" }, { "recipes" }, { "boss_rounds" }, { "house_passes" }, { "titles" } } },
-	{ name = "account", delay = 5, items = { { "rank_medals" }, { "quests" }, { "stakes" }, { "challenges" }, { "store_bundles" }, { "events" }, { "discoveries" }, { "endless_rules" }, { "seasons" }, { "legend" }, { "spectate" } } },
+	{ name = "collection", delay = 2, deferred = true, items = { { "patrons" }, { "recipes" }, { "boss_rounds" }, { "house_passes" }, { "titles" } } },
+	{ name = "account", delay = 5, deferred = true, items = { { "rank_medals" }, { "quests" }, { "stakes" }, { "challenges" }, { "store_bundles" }, { "events" }, { "discoveries" }, { "endless_rules" }, { "seasons" }, { "legend" }, { "spectate" } } },
 }
 -- Categories left out of the plan on purpose: scenes (39 large images), map_* and fx
 -- (Journey map), rooms. They load on demand through ContentArt.preload.
@@ -181,15 +181,35 @@ function ContentArt.preload(items, label, opts)
 	return #fresh
 end
 
--- Background loader: runs the plan once, in order, never blocking whatever is on screen.
+-- Background loader: runs the eager phases once, in order, never blocking whatever is on screen.
+-- Phases marked deferred (the Collection and the account screens, about 400 images) wait for
+-- ContentArt.releaseDeferred(): the first Play press (the table is already drawn), or an idle fallback.
+-- The Collection loads its own open tab, so deferring it never leaves a tab empty.
 local preloadStarted = false
+local deferredReleased = false
+local function runPhase(phase, batch, pause)
+	if phase.delay > 0 then task.wait(phase.delay) end
+	ContentArt.preload(phase.items, phase.name, { batch = batch, pause = pause })
+end
 function ContentArt.preloadAll()
 	if preloadStarted or not getProvider() then return end
 	preloadStarted = true
 	for _, phase in ipairs(ContentArt.PreloadPlan) do
-		if phase.delay > 0 then task.wait(phase.delay) end
-		ContentArt.preload(phase.items, phase.name, { batch = 8, pause = 0.15 })
+		if not phase.deferred then runPhase(phase, 8, 0.15) end
 	end
+	task.delay(45, ContentArt.releaseDeferred) -- idle fallback: still in small batches, never all at once
+end
+
+-- Start the deferred phases (once). `wait` seconds first so the table's first frames are not competing.
+function ContentArt.releaseDeferred(wait)
+	if deferredReleased or not getProvider() then return end
+	deferredReleased = true
+	task.spawn(function()
+		task.wait(tonumber(wait) or 0)
+		for _, phase in ipairs(ContentArt.PreloadPlan) do
+			if phase.deferred then runPhase(phase, 6, 0.25) end
+		end
+	end)
 end
 
 return ContentArt

@@ -225,6 +225,7 @@ function DailyRewardsPanel.init(deps)
 end
 
 function DailyRewardsPanel.open()
+	if not ui and DailyRewardsPanel.lazyBuild then DailyRewardsPanel.lazyBuild() end -- built on the first open (Client/LazyPanel)
 	if not ui then return end
 	ui.playClickSfx()
 	OverlayManager.closeAllExcept("dailyRewards")

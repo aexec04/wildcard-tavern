@@ -106,6 +106,31 @@ function ButtonLabelTop.doubled(root, fix)
 	return found
 end
 
+-- The safety net as one time sliced pass (sweep + doubled fix together): reads the tree once and yields every `chunk` instances so a
+-- big PlayerGui (thousands of objects) never costs one long frame. Yields: call inside task.spawn. Returns buttons fixed.
+function ButtonLabelTop.sweepSliced(root, chunk)
+	local fixed = 0
+	if not root then return fixed end
+	chunk = chunk or 250
+	local list = root:GetDescendants()
+	for i, b in ipairs(list) do
+		if i % chunk == 0 then task.wait() end
+		if b.Parent and b:IsA("TextButton") and b.Text ~= "" then
+			local label = b:FindFirstChild("KitLabel")
+			if not label then
+				local zs = {}
+				for _, c in ipairs(b:GetChildren()) do
+					if c:IsA("GuiObject") then zs[#zs + 1] = c.ZIndex end
+				end
+				if ButtonLabelTop.needs(b.ZIndex, b.Text, zs) and ButtonLabelTop.attach(b) then fixed = fixed + 1 end
+			elseif (b.TextTransparency or 0) < 1 or (b.TextStrokeTransparency or 1) < 1 then
+				b.TextTransparency, b.TextStrokeTransparency = 1, 1
+			end
+		end
+	end
+	return fixed
+end
+
 function ButtonLabelTop.attach(button)
 	if not button or not button:IsA("TextButton") then return nil end
 	local existing = button:FindFirstChild("KitLabel")

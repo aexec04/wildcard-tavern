@@ -889,7 +889,7 @@ do -- Start-of-run draft and between-Nights event cards (Client/ChoicePanel.lua)
 end
 do -- Daily Quests panel (Client/QuestsPanel.lua), opened from the Quests tile on the main menu
 	local ok, err = pcall(function()
-		require(script.QuestsPanel).init({
+		require(script.LazyPanel).wrap("quests", require(script.QuestsPanel).init, "openButton", nil, nil, true)({
 			screenGui = screenGui, openButton = MenuScreen.menuQuestsButton, polishPanel = VisualHelpersModule.polishPanel, polishButton = VisualHelpersModule.polishButton,
 			roundCorner = VisualHelpersModule.roundCorner, playClickSfx = SoundModule.playClickSfx, popIn = VisualHelpersModule.popIn, popOut = VisualHelpersModule.popOut,
 			getLatestState = function() return latestState end,
@@ -899,17 +899,17 @@ do -- Daily Quests panel (Client/QuestsPanel.lua), opened from the Quests tile o
 end
 do -- Daily Rewards ladder (Client/DailyRewardsPanel.lua), opened from the Menu tile and from Settings
 	local ok, err = pcall(function()
-		require(script.DailyRewardsPanel).init({
+		require(script.DailyRewardsPanel).lazyBuild = require(script.LazyPanel).wrap("dailyRewards", require(script.DailyRewardsPanel).init, {}, nil, nil, true)({
 			screenGui = screenGui, polishPanel = VisualHelpersModule.polishPanel, polishButton = VisualHelpersModule.polishButton,
 			roundCorner = VisualHelpersModule.roundCorner, playClickSfx = SoundModule.playClickSfx, popIn = VisualHelpersModule.popIn, popOut = VisualHelpersModule.popOut,
 			getLatestState = function() return latestState end,
-		})
+		}).build
 	end)
 	if not ok then warn("[Client] DailyRewardsPanel failed: " .. tostring(err)) end
 end
 do -- Tavern Season panel (Client/SeasonPanel.lua): the 30 day reward ladder, opened from the Season tile on the main menu
 	local ok, err = pcall(function()
-		require(script.SeasonPanel).init({
+		require(script.LazyPanel).wrap("season", require(script.SeasonPanel).init, "openButton", nil, nil, true)({
 			screenGui = screenGui, openButton = MenuScreen.menuSeasonButton, polishPanel = VisualHelpersModule.polishPanel, polishButton = VisualHelpersModule.polishButton,
 			roundCorner = VisualHelpersModule.roundCorner, addSoftShadow = VisualHelpersModule.addSoftShadow, playClickSfx = SoundModule.playClickSfx, addTooltip = addTooltip,
 			popIn = VisualHelpersModule.popIn, popOut = VisualHelpersModule.popOut, addButtonHoverScale = VisualHelpersModule.addButtonHoverScale,
@@ -938,11 +938,11 @@ do -- What's new plate (Client/WhatsNewPlate.lua): once per update, only over th
 end
 do -- The Tavern Store (Client/StorePanel.lua): opened from the menu tile and once after the second run
 	local ok, err = pcall(function()
-		require(script.StorePanel).init({
+		require(script.StorePanel).lazyBuild = require(script.LazyPanel).wrap("store", require(script.StorePanel).init, "openButton", nil, nil, true)({
 			screenGui = screenGui, openButton = MenuScreen.menuStoreButton, polishPanel = VisualHelpersModule.polishPanel, polishButton = VisualHelpersModule.polishButton,
 			roundCorner = VisualHelpersModule.roundCorner, playClickSfx = SoundModule.playClickSfx, popIn = VisualHelpersModule.popIn, popOut = VisualHelpersModule.popOut,
 			purchaseRemote = remotes:WaitForChild("StorePurchase"), getLatestState = function() return latestState end,
-		})
+		}).build
 	end)
 	if not ok then warn("[Client] StorePanel failed: " .. tostring(err)) end
 end
@@ -966,6 +966,8 @@ do -- Daily login streak popup and Next unlock strip (Client/LoginStreakUI.lua);
 	if not ok then warn("[Client] LoginStreakUI failed: " .. tostring(err)) end
 end
 pcall(function() require(script.DebugGoto).init({ menuFrame = MenuScreen.menuFrame, root = root }) end) -- Studio-only jump hook
+pcall(function() require(script.PerfReport).start() end) -- Studio only: GUI weight owners and the wrong-type asset scan
+pcall(function() require(script.LazyPanel).startPrefetch(8) end) -- idle only: the small panels build one at a time while the player is not touching anything
 do -- the menu eases in when it shows (nothing in Calm mode, Client/AnimPassFX)
 	MenuScreen.menuFrame:GetPropertyChangedSignal("Visible"):Connect(function()
 		if MenuScreen.menuFrame.Visible then pcall(require(script.AnimPassFX).menuFade, MenuScreen.menuFrame) end
@@ -2947,6 +2949,7 @@ do -- STATE RESYNC: the push sent at join can land before this listener exists, 
 end
 do -- Studio trace: Play pressed but the run never showed (prints the open popup stack so the blocker can be named)
 	MenuScreen.menuPlayButton.MouseButton1Click:Connect(function()
+		pcall(function() require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ContentArt")).releaseDeferred(4) end) -- Collection and account art load after the table is up
 		task.delay(2, function()
 			if latestState == nil then
 				warn("[Play trace] no table state received 2 s after Play (asking the server again)")

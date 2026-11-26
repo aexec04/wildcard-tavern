@@ -18,7 +18,38 @@ local OverlayManager = require(script.Parent.OverlayManager)
 
 local LazyPanel = {}
 
-function LazyPanel.wrap(id, init, buttons, alsoIds, onHover)
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local pending = {} -- builders not built yet, in registration order (idle prefetch)
+local lastInput = 0
+pcall(function() UserInputService.InputBegan:Connect(function() lastInput = os.clock() end) end)
+
+-- Idle prefetch of the small panels (Store, Quests, Daily Rewards, Season) so their first open is instant: starts `after` seconds
+-- after the call, builds ONE panel at a time, and only when the player has not touched anything for 1.5 s; the next waits 0.5 s.
+-- A big tree (the Collection) is never prefetched here. Calling it twice does nothing.
+local prefetching = false
+function LazyPanel.startPrefetch(after)
+	if prefetching then return end
+	prefetching = true
+	task.spawn(function()
+		task.wait(after or 8)
+		while #pending > 0 do
+			if os.clock() - lastInput >= 1.5 then
+				local entry = table.remove(pending, 1)
+				if not entry.built() then
+					local t0 = os.clock()
+					pcall(entry.build)
+					if RunService:IsStudio() then print(string.format("[LazyPanel] prefetched %s in %d ms", entry.id, math.floor((os.clock() - t0) * 1000 + 0.5))) end
+				end
+				task.wait(0.5)
+			else
+				task.wait(0.5)
+			end
+		end
+	end)
+end
+
+function LazyPanel.wrap(id, init, buttons, alsoIds, onHover, prefetch)
 	local keys = type(buttons) == "table" and buttons or { buttons or "openButton" }
 	return function(deps)
 		local built, handler, api = false, nil, nil
@@ -34,9 +65,12 @@ function LazyPanel.wrap(id, init, buttons, alsoIds, onHover)
 			api = init(proxy)
 		end
 		local function open()
+			local t0, was = os.clock(), built
 			build()
 			if handler then handler() end
+			if not was and RunService:IsStudio() then print(string.format("[LazyPanel] %s first open: built and shown in %d ms", id, math.floor((os.clock() - t0) * 1000 + 0.5))) end
 		end
+		if prefetch then pending[#pending + 1] = { id = id, build = build, built = function() return built end } end
 		OverlayManager.registerOpener(id, open)
 		for key in pairs(over) do
 			deps[key].MouseButton1Click:Connect(open)
