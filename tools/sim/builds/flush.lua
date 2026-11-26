@@ -35,6 +35,7 @@ local PROFILE = {
 	hands = { ["Flush"] = 1.0, ["Straight Flush"] = 1.1 },
 	playBias = 0.0,
 	recipeHand = "Flush",
+	drawFirst = false,
 
 	patronBonus = function(def, owned)
 		local id = def.id

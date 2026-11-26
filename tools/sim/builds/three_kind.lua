@@ -62,6 +62,7 @@ local PROFILE = {
 	},
 	playBias = 0.0,
 	recipeHand = "Three of a Kind",
+	drawFirst = false,
 
 	patronBonus = function(def, owned)
 		local id = def.id

@@ -1413,7 +1413,7 @@ table.insert(tests, { name = "'House Special' rewards Full House only", fn = fun
 	local houseSpecial = Patrons.getById("house_special")
 	local fullHouse = HandEvaluator.evaluate({ C(9, "Hearts"), C(9, "Clubs"), C(9, "Spades"), C(4, "Diamonds"), C(4, "Hearts") })
 	local _, _, mult = Scoring.calculate(fullHouse, { houseSpecial }, {})
-	expectEqual(mult, 4 + 20) -- base Full House mult (4) + patron (20 at level 0)
+	expectEqual(mult, 4 + 28) -- base Full House mult (4) + patron (28 at level 0)
 end })
 
 table.insert(tests, { name = "'Ace of the House' adds +8 Mult for each scoring Ace", fn = function()
@@ -4530,9 +4530,9 @@ table.insert(tests, { name = "Balance: Patron descriptions and prices match thei
 	end
 
 	local handRows = {
-		{ "all_matching", { C(2, "Hearts"), C(5, "Hearts"), C(7, "Hearts"), C(9, "Hearts"), C(13, "Hearts") }, 14 },
+		{ "all_matching", { C(2, "Hearts"), C(5, "Hearts"), C(7, "Hearts"), C(9, "Hearts"), C(13, "Hearts") }, 22 },
 		{ "straight_shooter", { C(5, "Hearts"), C(6, "Clubs"), C(7, "Spades"), C(8, "Hearts"), C(9, "Clubs") }, 24 },
-		{ "threes_company", { C(5, "Hearts"), C(5, "Clubs"), C(5, "Spades") }, 22 },
+		{ "threes_company", { C(5, "Hearts"), C(5, "Clubs"), C(5, "Spades") }, 28 },
 		{ "all_hands_in", { C(5, "Hearts"), C(5, "Clubs"), C(5, "Spades"), C(5, "Diamonds") }, 20 },
 		{ "double_down", { C(5, "Hearts"), C(5, "Clubs"), C(6, "Spades"), C(6, "Diamonds") }, 10 },
 	}
@@ -29081,27 +29081,29 @@ table.insert(tests, { name = "Build pieces: Flush Fan, Stair Climber, Kitchen Du
 	local function pays(id, result)
 		return Patrons.getById(id).effect(result, {})
 	end
-	expectEqual(pays("flush_fan", flush).mult, 12)
-	expectEqual(pays("flush_fan", straightFlush), nil)
+	expectEqual(pays("flush_fan", flush).mult, 16)
+	expectEqual(pays("flush_fan", straightFlush).mult, 16, "a Straight Flush has 4 of a suit too")
 	expectEqual(pays("flush_fan", straight), nil)
 	expectEqual(pays("stair_climber", straight).chips, 70)
-	expectEqual(pays("stair_climber", straightFlush), nil)
+	expectEqual(pays("stair_climber", straightFlush).chips, 70, "a Straight Flush holds a run of 4 too")
 	expectEqual(pays("stair_climber", flush), nil)
-	expectEqual(pays("kitchen_duo", house).chips, 100)
+	expectEqual(pays("kitchen_duo", house).chips, 130)
 	expectEqual(pays("kitchen_duo", pair), nil)
-	expectEqual(pays("long_road", straight).mult, 24)
-	expectEqual(pays("long_road", straightFlush), nil)
+	expectEqual(pays("long_road", straight).mult, 20)
+	expectEqual(pays("long_road", straightFlush).mult, 20, "a Straight Flush holds a run of 4 too")
+	local near = { Card.new(5, H), Card.new(6, S), Card.new(7, C), Card.new(8, D), Card.new(13, H) }
+	expectEqual(Patrons.getById("long_road").effect(HE.evaluate(near), { allPlayedCards = near }).mult, 20, "a run of 4 pays: the near miss is not a dead hand")
 	expectEqual(pays("royal_road", aceHigh).multMultiplier, 2)
 	expectEqual(pays("royal_road", wheel).multMultiplier, 2, "Ace low counts")
 	expectEqual(pays("royal_road", straight), nil)
 	-- the card text names the number the effect pays
-	for id, text in pairs({ flush_fan = "+12 Mult", stair_climber = "+70 Chips", kitchen_duo = "+100 Chips", long_road = "+24 Mult", royal_road = "x2 Mult" }) do
+	for id, text in pairs({ flush_fan = "+16 Mult", stair_climber = "+70 Chips", kitchen_duo = "+130 Chips", long_road = "+20 Mult", royal_road = "x2 Mult" }) do
 		expectTrue(Patrons.getById(id).description:find(text, 1, true) ~= nil, id .. " says " .. text)
 	end
 	-- and it reaches the score: Chips land in Chips, Royal Road doubles the whole Mult
 	local _, plainChips, plainMult = Scoring.calculate(flush, {}, {})
 	local _, fanChips, fanMult = Scoring.calculate(flush, { Patrons.getById("flush_fan") }, {})
-	expectEqual(fanChips, plainChips); expectEqual(fanMult - plainMult, 12)
+	expectEqual(fanChips, plainChips); expectEqual(fanMult - plainMult, 16)
 	local _, _, aceMult = Scoring.calculate(aceHigh, {}, {})
 	local _, _, royalMult = Scoring.calculate(aceHigh, { Patrons.getById("royal_road") }, {})
 	expectEqual(royalMult, aceMult * 2)
@@ -44597,7 +44599,7 @@ table.insert(tests, { name = "Patron lift 2: Rainy Day Fund and Big Spender are 
 	local function hand(name) return { name = name, scoringCards = {}, cards = {} } end
 	expectEqual(get("lone_wolf").effect(hand("High Card"), {}).mult, 30)
 	expectEqual(get("twin_spoons").effect(hand("Two Pair"), {}).mult, 8)
-	expectEqual(get("kitchen_duo").effect(hand("Full House"), {}).chips, 100)
+	expectEqual(get("kitchen_duo").effect(hand("Full House"), {}).chips, 130)
 	expectEqual(get("triple_scoop").effect(hand("Full House"), {}).mult, 6)
 	expectEqual(get("regulars_round").effect(hand("Pair"), {}).mult, 8)
 end })

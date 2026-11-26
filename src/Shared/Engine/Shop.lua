@@ -64,6 +64,9 @@ end
 -- Patron made for the hand played most this run (when one is still unseated). It replaces a random offer, so the shelf never
 -- grows and prices stay the same. Fixed boards (Daily, Weekly, Seed) skip it so everyone still sees the same shop.
 Shop.SPECIALIST_MIN_PLAYS = 3
+Shop.SPECIALIST_SLOTS = 1
+-- High Card is what every hand falls back to, so it takes longer to count as a build than a hand you have to chase.
+Shop.SPECIALIST_MIN_PLAYS_BY_HAND = { ["High Card"] = 8 }
 Shop.SPECIALISTS = {
 	["High Card"] = { "lone_wolf", "idle_hands" },
 	["Three of a Kind"] = { "threes_company", "triple_treat", "triple_scoop", "all_hands_in" },
@@ -90,7 +93,7 @@ function Shop.mostPlayedHand(state)
 	local best, bestCount
 	for _, name in ipairs(HandEvaluator.HandOrder) do
 		local count = (state.handStats and state.handStats[name]) or 0
-		if count >= Shop.SPECIALIST_MIN_PLAYS and (not best or count >= bestCount) then
+		if count >= (Shop.SPECIALIST_MIN_PLAYS_BY_HAND[name] or Shop.SPECIALIST_MIN_PLAYS) and (not best or count >= bestCount) then
 			best, bestCount = name, count
 		end
 	end
@@ -120,18 +123,29 @@ local function applySpecialist(state, offers, available)
 			end
 		end
 	end
+	-- the shelf shows up to SPECIALIST_SLOTS of them: a build for a rare hand needs its Patrons to turn up
+	local shown, isSpecialist = 0, {}
 	for _, id in ipairs(ids) do
+		isSpecialist[id] = true
 		if seen[id] then
-			return -- the shelf already shows one
+			shown = shown + 1
 		end
 	end
-	if #options == 0 then
+	if shown >= math.min(Shop.SPECIALIST_SLOTS, #offers) or #options == 0 then
 		return
 	end
 	local rng = state.rng or math.random
 	local pick = options[rng(#options)]
-	local slot = #offers > 1 and rng(#offers) or 1
-	offers[slot] = table.remove(available, pick)
+	local open = {}
+	for i, patron in ipairs(offers) do
+		if not isSpecialist[patron.id] then
+			open[#open + 1] = i
+		end
+	end
+	if #open == 0 then
+		return
+	end
+	offers[open[rng(#open)]] = table.remove(available, pick)
 end
 
 local function rollPatronOffers(state, avoid, noSpecialist)
@@ -177,7 +191,9 @@ local function rollPatronOffers(state, avoid, noSpecialist)
 		table.insert(offers, table.remove(available, i))
 	end
 	if not noSpecialist then
-		applySpecialist(state, offers, available)
+		for _ = 1, Shop.SPECIALIST_SLOTS do
+			applySpecialist(state, offers, available)
+		end
 	end
 	-- Never a dead pick: if nothing offered fits the Tips on hand but some other Patron does, the last offer becomes one
 	-- that does (a free seat only; a full table has nothing to buy anyway). Price still decides, nothing is hidden or paid for.

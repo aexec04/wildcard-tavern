@@ -68,6 +68,7 @@ local PROFILE = {
 	},
 	playBias = 0.0,
 	recipeHand = "Full House",
+	drawFirst = false,
 	patronBonus = function(def, owned)
 		local id = def.id
 		if FH_PATRONS[id] then return FH_PATRONS[id] end

@@ -50,6 +50,7 @@ local PROFILE = {
 	hands = { ["Straight"] = 1.0, ["Straight Flush"] = 1.1 },
 	playBias = 0.0, -- a straight is the plan: play it unless something else scores 40% better
 	recipeHand = "Straight",
+	drawFirst = false,
 
 	patronBonus = function(def, owned)
 		local id = def.id

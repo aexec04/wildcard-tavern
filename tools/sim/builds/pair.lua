@@ -58,9 +58,12 @@ local PROFILE = {
 	hands = {
 		["Pair"] = 1.0,
 		["Two Pair"] = 1.1,
-		["Three of a Kind"] = 0.4, -- trips still count as "contains a Pair" for most Pair Patrons
+		["Three of a Kind"] = 1.0, -- trips still count as "contains a Pair" for most Pair Patrons
+		["Full House"] = 1.0,
+		["Four of a Kind"] = 1.0,
 	},
 	playBias = 0.0,
+	drawFirst = false,
 	recipeHand = "Pair",
 	patronBonus = function(def, owned)
 		local id = def.id
