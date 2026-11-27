@@ -183,6 +183,11 @@ local KEEPER_OF = {
 ThemeScenes.OWN_KEEPER_SETS = { golden_gala = true }
 function ThemeScenes.defaultKeeperIds()
 	local ContentArt = require(script.Parent.ContentArt)
+	-- Roblox avatar innkeeper (Patron style) first, then the flat painted innkeeper, then old Marlo
+	local k = ContentArt.getImageId("shop_scene", "shop_keeper_behind")
+	if k then
+		return k, ContentArt.getImageId("shop_scene", "shop_keeper_wave") or ContentArt.getImageId("shop_scene", "shop_innkeeper_wave")
+	end
 	local b = ContentArt.getImageId("shop_scene", "shop_innkeeper_behind")
 	if b then
 		return b, ContentArt.getImageId("shop_scene", "shop_innkeeper_wave") or ContentArt.getImageId("shop_scene", "shop_marlo_wave")

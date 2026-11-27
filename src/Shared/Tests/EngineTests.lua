@@ -17187,7 +17187,7 @@ table.insert(tests, { name = "ShopSceneLayout: bob is gentle, staggered and off 
 	-- the Counter v2 art map exists, is registered and every key it holds is a known scene piece
 	local Art = require(script.Parent.Parent.Engine.ShopSceneArt)
 	expectTrue(type(Art) == "table", "ShopSceneArt hook exists")
-	local known = { shop_wall = true, shop_marlo_behind = true, shop_marlo_wave = true, shop_innkeeper_behind = true, shop_innkeeper_wave = true, shop_counter_top = true, shop_counter_props = true, shop_light_pool = true, shop_table = true, shop_room_a = true, shop_room_b = true, shop_room_c = true, shop_room_gala = true, shop_marlo_gala_behind = true, shop_marlo_gala_wave = true,
+	local known = { shop_wall = true, shop_marlo_behind = true, shop_marlo_wave = true, shop_innkeeper_behind = true, shop_innkeeper_wave = true, shop_keeper_behind = true, shop_keeper_wave = true, shop_counter_top = true, shop_counter_props = true, shop_light_pool = true, shop_table = true, shop_room_a = true, shop_room_b = true, shop_room_c = true, shop_room_gala = true, shop_marlo_gala_behind = true, shop_marlo_gala_wave = true,
 		shop_room_frost = true, shop_room_fest = true, shop_room_close = true, shop_marlo_frost_behind = true, shop_marlo_frost_wave = true, shop_marlo_fest_behind = true,
 		shop_marlo_fest_wave = true, shop_marlo_close_behind = true, shop_marlo_close_wave = true,
 		shop_room_dune = true, shop_room_marsh = true, shop_room_hearth = true, shop_room_harbor = true, shop_room_feast = true, shop_room_harvest = true, shop_room_wtable = true, shop_room_meadow = true, shop_room_river = true, shop_room_summit = true,
@@ -36254,6 +36254,19 @@ table.insert(tests, { name = "Run Over: the old deck widget and its corner brack
 	end
 end })
 
+table.insert(tests, { name = "Rank | Suit toggle shows only on the play screen, never on the Counter or other phases", fn = function()
+	local L = require(script.Parent.Parent.Engine.Gameplay2Layout)
+	expectTrue(L.sortToggleShown("playing") == true, "shown while playing")
+	for _, ph in ipairs({ "shop", "roundSelect", "menu", "gameover" }) do expectTrue(L.sortToggleShown(ph) == false, ph .. " hides it") end
+	expectTrue(L.sortToggleShown(nil) == false, "no state hides it")
+	if not io then return end
+	local f = io.open("src/Client/Gameplay2.lua", "r")
+	if f then
+		local src = f:read("*a"); f:close()
+		expectTrue(src:find("sortToggleShown", 1, true) ~= nil, "Gameplay2.update applies the rule")
+	end
+end })
+
 table.insert(tests, { name = "SelfCheck: dim text, low contrast, a plate over its label, a label outside its parent and two overlapping labels are each found, a clean screen is not", fn = function()
 	local S = require(script.Parent.Parent.Engine.SelfCheck)
 	local cream, green = { 0.98, 0.94, 0.86 }, { 0.30, 0.62, 0.30 }
@@ -40700,12 +40713,13 @@ table.insert(tests, { name = "ThemeScenes: golden_gala palace has a well formed 
 			expectEqual(gb, SSA.shop_marlo_gala_behind, "golden_gala keeper is the courtier")
 			expectEqual(gw, SSA.shop_marlo_gala_wave, "golden_gala keeper wave piece is the courtier")
 			expectTrue(good(gb) and good(gw) and gown == true and cown == false, "own keeper flag and valid ids")
-			expectEqual(cb, SSA.shop_innkeeper_behind, "classic keeper is the flat painted innkeeper")
-			expectEqual(cw, SSA.shop_innkeeper_wave, "classic keeper wave is the innkeeper")
+			expectEqual(cb, SSA.shop_keeper_behind, "classic keeper is the flat painted innkeeper")
+			expectEqual(cw, SSA.shop_keeper_wave, "classic keeper wave is the innkeeper")
 			expectTrue(SSA.shop_marlo_behind ~= nil and SSA.shop_marlo_behind ~= cb, "old Marlo ids stay as the fallback")
+			expectTrue(SSA.shop_innkeeper_behind ~= nil and SSA.shop_innkeeper_behind ~= cb and SSA.shop_innkeeper_wave ~= nil, "the flat painted innkeeper ids stay as the fallback")
 			expectTrue(gb ~= cb and gw ~= cw, "gala and classic keepers differ")
-			expectEqual(select(1, TS.shopKeeperIds("classic_tavern")), SSA.shop_innkeeper_behind, "classic gets the innkeeper")
-			expectEqual(select(1, TS.shopKeeperIds(nil)), SSA.shop_innkeeper_behind, "no set means the innkeeper")
+			expectEqual(select(1, TS.shopKeeperIds("classic_tavern")), SSA.shop_keeper_behind, "classic gets the innkeeper")
+			expectEqual(select(1, TS.shopKeeperIds(nil)), SSA.shop_keeper_behind, "no set means the innkeeper")
 		end
 		local full = { 240, 235, 215 }
 		local lit = TS.shopRoomTint(true, full)
@@ -44070,8 +44084,8 @@ table.insert(tests, { name = "Card set identity: Frosted Garden, Mountain Festiv
 		expectTrue(good(rid) and own == true, setId .. " own room flag")
 		expectEqual(TS.shopTableShown(own, true, false), false, setId .. " hides the drawn green table")
 		local b, w, kown = TS.shopKeeperIds(setId)
-		expectEqual(b, SSA.shop_innkeeper_behind, setId .. " keeper is the flat painted innkeeper")
-		expectEqual(w, SSA.shop_innkeeper_wave, setId .. " keeper wave piece")
+		expectEqual(b, SSA.shop_keeper_behind, setId .. " keeper is the flat painted innkeeper")
+		expectEqual(w, SSA.shop_keeper_wave, setId .. " keeper wave piece")
 		expectTrue(good(b) and good(w) and kown == false and b ~= SSA.shop_marlo_behind and w ~= SSA.shop_marlo_wave, setId .. " keeper is not the old Marlo")
 		expectEqual(Style.buttonPiece("primary", 310, 80, setId), c.key .. "_wh_btn_green", setId .. " primary plate")
 		expectEqual(Style.buttonPiece("secondary", 310, 80, setId), c.key .. "_wh_btn_dark", setId .. " secondary plate")
@@ -44088,7 +44102,7 @@ table.insert(tests, { name = "Card set identity: Frosted Garden, Mountain Festiv
 	end
 	for _, setId in ipairs({ nil, "classic_tavern", "no_such_set" }) do
 		expectEqual(select(1, TS.shopRoomId(setId)), SSA.shop_room_a, tostring(setId) .. " keeps the classic room")
-		expectEqual(select(1, TS.shopKeeperIds(setId)), SSA.shop_innkeeper_behind, tostring(setId) .. " gets the innkeeper")
+		expectEqual(select(1, TS.shopKeeperIds(setId)), SSA.shop_keeper_behind, tostring(setId) .. " gets the innkeeper")
 		expectEqual(Style.buttonPiece("primary", 310, 80, setId), "wh_btn_green", tostring(setId) .. " keeps the classic plate")
 	end
 end })
@@ -44158,8 +44172,8 @@ table.insert(tests, { name = "Card set identity: the ten biome and seasonal sets
 		expectEqual(TS.shopTableShown(own, true, false), false, setId .. " hides the drawn green table")
 		unique(rid, setId .. " room")
 		local b, w, kown = TS.shopKeeperIds(setId)
-		expectEqual(b, SSA.shop_innkeeper_behind, setId .. " keeper is the flat painted innkeeper")
-		expectEqual(w, SSA.shop_innkeeper_wave, setId .. " keeper wave piece")
+		expectEqual(b, SSA.shop_keeper_behind, setId .. " keeper is the flat painted innkeeper")
+		expectEqual(w, SSA.shop_keeper_wave, setId .. " keeper wave piece")
 		expectTrue(kown == false and b ~= SSA.shop_marlo_behind and w ~= SSA.shop_marlo_wave, setId .. " keeper is not the old Marlo")
 		expectEqual(Style.buttonPiece("primary", 310, 80, setId), key .. "_wh_btn_green", setId .. " primary plate")
 		expectEqual(Style.buttonPiece("secondary", 310, 80, setId), key .. "_wh_btn_dark", setId .. " secondary plate")
@@ -45329,7 +45343,7 @@ tests[#tests + 1] = ({ name = "Set switching over all 14 sets: each set resolves
 			expectTrue(shopOwn == true and shopId ~= nil, setId .. " has its own shop room")
 			claim("bg", room.bg, setId); claim("front", room.front, setId)
 			claim("live", liveN, setId); claim("shop", shopId, setId)
-			if setId == "golden_gala" then claim("keeper", behind, setId) else expectEqual(behind, require(script.Parent.Parent.Engine.ShopSceneArt).shop_innkeeper_behind,setId .. " uses the painted innkeeper") end
+			if setId == "golden_gala" then claim("keeper", behind, setId) else expectEqual(behind, require(script.Parent.Parent.Engine.ShopSceneArt).shop_keeper_behind,setId .. " uses the painted innkeeper") end
 			if src == "room" then expectEqual(key, PRA.keys(setId).bg, setId .. " boss fallback is its own room") end
 		end
 	end
@@ -57391,6 +57405,34 @@ table.insert(tests, { name = "Set plates: Play Hand and Discard words read 4.5:1
 	end
 end })
 
+table.insert(tests, { name = "CollectionTileWindow: lazy grid range covers the visible rows plus overscan, clamps at both ends, never builds nothing", fn = function()
+	local W = require(script.Parent.Parent.Engine.CollectionTileWindow)
+	expectEqual(W.cols(714, 92, 10, 0), 7, "714 px holds seven 92 px cells with 10 px gaps")
+	expectEqual(W.cols(50, 92, 10, 0), 1, "never below one column")
+	expectEqual(W.cols(0, 92, 10, 0), W.FALLBACK_COLS, "before layout the generous fallback stands in")
+	local base = { canvasY = 0, windowH = 400, cellH = 108, gapY = 10, padTop = 4, cols = 6, count = 60, overscan = 1 }
+	local f, l = W.range(base)
+	expectEqual(f, 1, "top of the list starts at entry 1")
+	expectEqual(l, 6 * 5, "rows 0..4 (3.4 rows visible + 1 overscan) = 30 entries")
+	local moved = {}
+	for k, v in pairs(base) do moved[k] = v end
+	moved.canvasY = 118 * 10 + 4
+	local f2, l2 = W.range(moved)
+	expectEqual(f2, 6 * 9 + 1, "scrolled to row 10: row 9 (overscan) is the first built")
+	expectEqual(l2, 60, "the last row clamps to the entry count")
+	moved.canvasY = 99999
+	local f3, l3 = W.range(moved)
+	expectTrue(f3 <= l3 and l3 == 60, "scrolled past the end still builds the last row")
+	moved.count = 0
+	local f4, l4 = W.range(moved)
+	expectTrue(l4 < f4, "no entries: empty range")
+	local one = W.range({ canvasY = 0, windowH = 0, cellH = 108, gapY = 10, padTop = 4, cols = 6, count = 7 })
+	expectEqual(one, 1, "an unmeasured window (height 0) still builds the first rows")
+	local built = { [1] = true, [3] = true }
+	local miss = W.missing(built, 1, 4)
+	expectEqual(#miss, 2); expectEqual(miss[1], 2); expectEqual(miss[2], 4)
+end })
+
 -- LAUNCH AUDIT (Nov 26): the engine side of every remote that takes a free form argument must shrug off hostile values, never throw.
 table.insert(tests, { name = "Launch audit: road, key, compass, side stop and Season claims refuse hostile arguments without throwing", fn = function()
 	local W = require(script.Parent.Parent.Engine.WorldMap)
@@ -57420,32 +57462,60 @@ table.insert(tests, { name = "Launch audit: road, key, compass, side stop and Se
 	try("SeasonTrack.claimPremium", function(a) return ST.claimPremium(PlayerProfile.new(), a, 20000) end)
 end })
 
-table.insert(tests, { name = "CollectionTileWindow: lazy grid range covers the visible rows plus overscan, clamps at both ends, never builds nothing", fn = function()
-	local W = require(script.Parent.Parent.Engine.CollectionTileWindow)
-	expectEqual(W.cols(714, 92, 10, 0), 7, "714 px holds seven 92 px cells with 10 px gaps")
-	expectEqual(W.cols(50, 92, 10, 0), 1, "never below one column")
-	expectEqual(W.cols(0, 92, 10, 0), W.FALLBACK_COLS, "before layout the generous fallback stands in")
-	local base = { canvasY = 0, windowH = 400, cellH = 108, gapY = 10, padTop = 4, cols = 6, count = 60, overscan = 1 }
-	local f, l = W.range(base)
-	expectEqual(f, 1, "top of the list starts at entry 1")
-	expectEqual(l, 6 * 5, "rows 0..4 (3.4 rows visible + 1 overscan) = 30 entries")
-	local moved = {}
-	for k, v in pairs(base) do moved[k] = v end
-	moved.canvasY = 118 * 10 + 4
-	local f2, l2 = W.range(moved)
-	expectEqual(f2, 6 * 9 + 1, "scrolled to row 10: row 9 (overscan) is the first built")
-	expectEqual(l2, 60, "the last row clamps to the entry count")
-	moved.canvasY = 99999
-	local f3, l3 = W.range(moved)
-	expectTrue(f3 <= l3 and l3 == 60, "scrolled past the end still builds the last row")
-	moved.count = 0
-	local f4, l4 = W.range(moved)
-	expectTrue(l4 < f4, "no entries: empty range")
-	local one = W.range({ canvasY = 0, windowH = 0, cellH = 108, gapY = 10, padTop = 4, cols = 6, count = 7 })
-	expectEqual(one, 1, "an unmeasured window (height 0) still builds the first rows")
-	local built = { [1] = true, [3] = true }
-	local miss = W.missing(built, 1, 4)
-	expectEqual(#miss, 2); expectEqual(miss[1], 2); expectEqual(miss[2], 4)
+table.insert(tests, { name = "Build Patrons: every build has an early payoff, a mid run scaler and a late x Mult Patron that grow from its own tally, with a live counter", fn = function()
+	local function C(r, s) return Card.new(r, s) end
+	local function pay(id, hand, context)
+		local def = Patrons.getById(id)
+		local cards = hand.cards or hand.scoringCards
+		context.allPlayedCards = context.allPlayedCards or cards
+		return def.effect(hand, context), def
+	end
+	local pairHand = HandEvaluator.evaluate({ C(8, "Hearts"), C(8, "Spades") })
+	local twoPair = HandEvaluator.evaluate({ C(8, "Hearts"), C(8, "Spades"), C(3, "Clubs"), C(3, "Hearts") })
+	local trips = HandEvaluator.evaluate({ C(8, "Hearts"), C(8, "Spades"), C(8, "Clubs") })
+	local runCards = { C(5, "Hearts"), C(6, "Spades"), C(7, "Clubs"), C(8, "Hearts"), C(13, "Hearts") }
+	local run4 = HandEvaluator.evaluate(runCards)
+	run4.cards = runCards
+	local flush = HandEvaluator.evaluate({ C(2, "Hearts"), C(5, "Hearts"), C(7, "Hearts"), C(9, "Hearts"), C(13, "Hearts") })
+	local fullHouse = HandEvaluator.evaluate({ C(8, "Hearts"), C(8, "Spades"), C(8, "Clubs"), C(3, "Clubs"), C(3, "Hearts") })
+	local high = HandEvaluator.evaluate({ C(2, "Hearts"), C(5, "Spades"), C(7, "Clubs"), C(9, "Diamonds"), C(13, "Hearts") })
+	local function near(a, b) return math.abs(a - b) < 1e-9 end
+	-- each tally: nothing at zero, grows with the build's own count, stops at the stated cap
+	local cases = {
+		{ "matchmaker", pairHand, "multMultiplier", { handStatsBefore = { Pair = 10 } }, 1.5, { handStatsBefore = { Pair = 500 } }, 2 },
+		{ "twin_tally", twoPair, "mult", { handStatsBefore = { ["Two Pair"] = 5 } }, 5, { handStatsBefore = { ["Two Pair"] = 99 } }, 20 },
+		{ "double_feature", twoPair, "multMultiplier", { handStatsBefore = { ["Two Pair"] = 10 } }, 1.5, { handStatsBefore = { ["Two Pair"] = 99 } }, 2 },
+		{ "trio_tally", trips, "mult", { handStatsBefore = { ["Three of a Kind"] = 2, ["Full House"] = 1 } }, 6, { handStatsBefore = { ["Three of a Kind"] = 99 } }, 30 },
+		{ "triple_crown", trips, "multMultiplier", { handLevels = { ["Three of a Kind"] = 2 } }, 2, { handLevels = { ["Three of a Kind"] = 30 } }, 4 },
+		{ "express_line", run4, "multMultiplier", { handLevels = { Straight = 2 } }, 2, { handLevels = { Straight = 30 } }, 4 },
+		{ "pantry_shelf", flush, "mult", { handStatsBefore = { Flush = 4 } }, 12, { handStatsBefore = { Flush = 99 } }, 30 },
+		{ "grand_larder", flush, "multMultiplier", { handLevels = { Flush = 2 } }, 2, { handLevels = { Flush = 30 } }, 4 },
+		{ "second_course", fullHouse, "mult", { handStatsBefore = { ["Full House"] = 3 } }, 6, { handStatsBefore = { ["Full House"] = 99 } }, 30 },
+		{ "banquet_hall", fullHouse, "multMultiplier", { handLevels = { ["Full House"] = 2 } }, 2, { handLevels = { ["Full House"] = 30 } }, 4 },
+		{ "solo_act", high, "multMultiplier", { handStatsBefore = { ["High Card"] = 10 } }, 1.5, { handStatsBefore = { ["High Card"] = 500 } }, 2.5 },
+		{ "gold_standard", high, "multMultiplier", { tips = 10 }, 1.4, { tips = 500 }, 2 },
+	}
+	for _, c in ipairs(cases) do
+		local id, hand, key = c[1], c[2], c[3]
+		expectTrue(Patrons.getById(id) ~= nil, id .. " exists")
+		expectEqual(pay(id, hand, {}), nil, id .. " pays nothing at zero")
+		local mid = pay(id, hand, c[4])
+		expectTrue(mid ~= nil and near(mid[key], c[5]), id .. " pays " .. tostring(c[5]) .. " but " .. tostring(mid and mid[key]))
+		local top = pay(id, hand, c[6])
+		expectTrue(top ~= nil and near(top[key], c[7]), id .. " stops at " .. tostring(c[7]))
+		local def = Patrons.getById(id)
+		local figure, tallyText = def.live(c[4])
+		expectTrue(type(figure) == "string" and type(tallyText) == "string" and figure ~= "", id .. " has a live counter")
+		expectTrue(#def.description <= 60 and not def.description:find("[%-\226]"), id .. " text is short and has no dashes")
+	end
+	-- a Patron for another hand stays quiet
+	expectEqual(pay("matchmaker", twoPair, { handStatsBefore = { Pair = 10 } }), nil)
+	expectEqual(pay("express_line", high, { handLevels = { Straight = 4 } }), nil)
+	-- the older scalers show a counter too
+	for _, id in ipairs({ "pair_bonds", "idle_hands", "trail_boss", "cobweb_shelf", "penny_pincher", "tab_regulars", "regulars_chair", "full_house_crowd" }) do
+		local figure = Patrons.getById(id).live({ tips = 6, discardsUsedTotal = 9, handsPlayedTotal = 18, handStatsBefore = { Pair = 3 }, ownedPatrons = { {}, {} } })
+		expectTrue(type(figure) == "string", id .. " has a live counter")
+	end
 end })
 
 -- ===== Boss room, Key notes, shop floor, fonts, discard cost (tester Donny, 2026-11-25) =====
@@ -57515,63 +57585,9 @@ table.insert(tests, { name = "House fonts: no Garamond or Antique on player scre
 	expectEqual(require(script.Parent.Parent.Engine.ConceptTSkin).TITLE_FONT, "Merriweather", "title plates use the house serif")
 end })
 
-table.insert(tests, { name = "Build Patrons: every build has an early payoff, a mid run scaler and a late x Mult Patron that grow from its own tally, with a live counter", fn = function()
-	local function C(r, s) return Card.new(r, s) end
-	local function pay(id, hand, context)
-		local def = Patrons.getById(id)
-		local cards = hand.cards or hand.scoringCards
-		context.allPlayedCards = context.allPlayedCards or cards
-		return def.effect(hand, context), def
-	end
-	local pairHand = HandEvaluator.evaluate({ C(8, "Hearts"), C(8, "Spades") })
-	local twoPair = HandEvaluator.evaluate({ C(8, "Hearts"), C(8, "Spades"), C(3, "Clubs"), C(3, "Hearts") })
-	local trips = HandEvaluator.evaluate({ C(8, "Hearts"), C(8, "Spades"), C(8, "Clubs") })
-	local runCards = { C(5, "Hearts"), C(6, "Spades"), C(7, "Clubs"), C(8, "Hearts"), C(13, "Hearts") }
-	local run4 = HandEvaluator.evaluate(runCards)
-	run4.cards = runCards
-	local flush = HandEvaluator.evaluate({ C(2, "Hearts"), C(5, "Hearts"), C(7, "Hearts"), C(9, "Hearts"), C(13, "Hearts") })
-	local fullHouse = HandEvaluator.evaluate({ C(8, "Hearts"), C(8, "Spades"), C(8, "Clubs"), C(3, "Clubs"), C(3, "Hearts") })
-	local high = HandEvaluator.evaluate({ C(2, "Hearts"), C(5, "Spades"), C(7, "Clubs"), C(9, "Diamonds"), C(13, "Hearts") })
-	local function near(a, b) return math.abs(a - b) < 1e-9 end
-	-- each tally: nothing at zero, grows with the build's own count, stops at the stated cap
-	local cases = {
-		{ "matchmaker", pairHand, "multMultiplier", { handStatsBefore = { Pair = 10 } }, 1.5, { handStatsBefore = { Pair = 500 } }, 2 },
-		{ "twin_tally", twoPair, "mult", { handStatsBefore = { ["Two Pair"] = 5 } }, 5, { handStatsBefore = { ["Two Pair"] = 99 } }, 20 },
-		{ "double_feature", twoPair, "multMultiplier", { handStatsBefore = { ["Two Pair"] = 10 } }, 1.5, { handStatsBefore = { ["Two Pair"] = 99 } }, 2 },
-		{ "trio_tally", trips, "mult", { handStatsBefore = { ["Three of a Kind"] = 2, ["Full House"] = 1 } }, 6, { handStatsBefore = { ["Three of a Kind"] = 99 } }, 30 },
-		{ "triple_crown", trips, "multMultiplier", { handLevels = { ["Three of a Kind"] = 2 } }, 2, { handLevels = { ["Three of a Kind"] = 30 } }, 4 },
-		{ "express_line", run4, "multMultiplier", { handLevels = { Straight = 2 } }, 2, { handLevels = { Straight = 30 } }, 4 },
-		{ "pantry_shelf", flush, "mult", { handStatsBefore = { Flush = 4 } }, 12, { handStatsBefore = { Flush = 99 } }, 30 },
-		{ "grand_larder", flush, "multMultiplier", { handLevels = { Flush = 2 } }, 2, { handLevels = { Flush = 30 } }, 4 },
-		{ "second_course", fullHouse, "mult", { handStatsBefore = { ["Full House"] = 3 } }, 6, { handStatsBefore = { ["Full House"] = 99 } }, 30 },
-		{ "banquet_hall", fullHouse, "multMultiplier", { handLevels = { ["Full House"] = 2 } }, 2, { handLevels = { ["Full House"] = 30 } }, 4 },
-		{ "solo_act", high, "multMultiplier", { handStatsBefore = { ["High Card"] = 10 } }, 1.5, { handStatsBefore = { ["High Card"] = 500 } }, 2.5 },
-		{ "gold_standard", high, "multMultiplier", { tips = 10 }, 1.4, { tips = 500 }, 2 },
-	}
-	for _, c in ipairs(cases) do
-		local id, hand, key = c[1], c[2], c[3]
-		expectTrue(Patrons.getById(id) ~= nil, id .. " exists")
-		expectEqual(pay(id, hand, {}), nil, id .. " pays nothing at zero")
-		local mid = pay(id, hand, c[4])
-		expectTrue(mid ~= nil and near(mid[key], c[5]), id .. " pays " .. tostring(c[5]) .. " but " .. tostring(mid and mid[key]))
-		local top = pay(id, hand, c[6])
-		expectTrue(top ~= nil and near(top[key], c[7]), id .. " stops at " .. tostring(c[7]))
-		local def = Patrons.getById(id)
-		local figure, tallyText = def.live(c[4])
-		expectTrue(type(figure) == "string" and type(tallyText) == "string" and figure ~= "", id .. " has a live counter")
-		expectTrue(#def.description <= 60 and not def.description:find("[%-\226]"), id .. " text is short and has no dashes")
-	end
-	-- a Patron for another hand stays quiet
-	expectEqual(pay("matchmaker", twoPair, { handStatsBefore = { Pair = 10 } }), nil)
-	expectEqual(pay("express_line", high, { handLevels = { Straight = 4 } }), nil)
-	-- the older scalers show a counter too
-	for _, id in ipairs({ "pair_bonds", "idle_hands", "trail_boss", "cobweb_shelf", "penny_pincher", "tab_regulars", "regulars_chair", "full_house_crowd" }) do
-		local figure = Patrons.getById(id).live({ tips = 6, discardsUsedTotal = 9, handsPlayedTotal = 18, handStatsBefore = { Pair = 3 }, ownedPatrons = { {}, {} } })
-		expectTrue(type(figure) == "string", id .. " has a live counter")
-	end
-end })
-
 return tests
+
+
 
 
 

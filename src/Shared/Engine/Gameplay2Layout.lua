@@ -452,4 +452,10 @@ function M.sortChromeShown(active)
 	return active == true
 end
 
+-- the restored Rank | Suit toggle (the two halves and their words) is for the play screen only: on the Counter, Round Select,
+-- the Menu or Run Over it leaked as two tiny words near the bottom centre
+function M.sortToggleShown(phase)
+	return phase == "playing"
+end
+
 return M

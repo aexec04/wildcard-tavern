@@ -37,6 +37,7 @@ return {
 	house_special = { x = 110, y = 169, w = 797, h = 1034 },
 	banquet_hall = { x = 110, y = 169, w = 797, h = 1034 }, -- placeholder: crop of house_special
 	house_tab = { x = 150, y = 224, w = 726, h = 977 },
+	idle_hands = { x = 132, y = 211, w = 753, h = 947 },
 	jack_of_all_trades = { x = 109, y = 204, w = 791, h = 988 },
 	jolly_jester = { x = 141, y = 200, w = 740, h = 999 },
 	kitchen_duo = { x = 111, y = 238, w = 793, h = 972 },
@@ -46,8 +47,6 @@ return {
 	lighthouse_keeper = { x = 155, y = 254, w = 712, h = 898 },
 	lone_wolf = { x = 124, y = 196, w = 776, h = 963 },
 	solo_act = { x = 124, y = 196, w = 776, h = 963 }, -- placeholder: crop of lone_wolf
-	idle_hands = { x = 144, y = 234, w = 728, h = 908 },
-	trail_boss = { x = 121, y = 224, w = 778, h = 961 },
 	long_road = { x = 121, y = 224, w = 778, h = 961 },
 	express_line = { x = 121, y = 224, w = 778, h = 961 }, -- placeholder: crop of long_road
 	lucky_dice = { x = 134, y = 231, w = 752, h = 937 },
@@ -100,6 +99,7 @@ return {
 	trio_tally = { x = 147, y = 238, w = 727, h = 925 }, -- placeholder: crop of threes_company
 	tip_jar = { x = 123, y = 193, w = 778, h = 972 },
 	gold_standard = { x = 123, y = 193, w = 778, h = 972 }, -- placeholder: crop of tip_jar
+	trail_boss = { x = 116, y = 181, w = 785, h = 1023 },
 	triple_scoop = { x = 163, y = 222, w = 684, h = 886 },
 	triple_treat = { x = 136, y = 203, w = 752, h = 959 },
 	triple_crown = { x = 136, y = 203, w = 752, h = 959 }, -- placeholder: crop of triple_treat

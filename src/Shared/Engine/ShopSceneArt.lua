@@ -26,6 +26,8 @@ return {
 	["shop_counter_top"] = "rbxassetid://125809081130355",
 	["shop_innkeeper_behind"] = "rbxassetid://94786117351297",
 	["shop_innkeeper_wave"] = "rbxassetid://132062145007382",
+	["shop_keeper_behind"] = "rbxassetid://132412981929566",
+	["shop_keeper_wave"] = "rbxassetid://77554824189056",
 	["shop_light_pool"] = "rbxassetid://86060482506004",
 	["shop_marlo_behind"] = "rbxassetid://106144373711439",
 	["shop_marlo_close_behind"] = "rbxassetid://129132247501032",

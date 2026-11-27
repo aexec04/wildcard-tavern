@@ -42,6 +42,7 @@ return {
 	["ctp_house_special"] = "rbxassetid://100321095495948",
 	["ctp_banquet_hall"] = "rbxassetid://100321095495948", -- placeholder: art of house_special
 	["ctp_house_tab"] = "rbxassetid://119656704534785",
+	["ctp_idle_hands"] = "rbxassetid://86718244145275",
 	["ctp_jack_of_all_trades"] = "rbxassetid://92807618643808",
 	["ctp_jolly_jester"] = "rbxassetid://123223386212783",
 	["ctp_kitchen_duo"] = "rbxassetid://106815250273349",
@@ -51,8 +52,6 @@ return {
 	["ctp_lighthouse_keeper"] = "rbxassetid://121735282920382",
 	["ctp_lone_wolf"] = "rbxassetid://127736343560968",
 	["ctp_solo_act"] = "rbxassetid://127736343560968", -- placeholder: art of lone_wolf
-	["ctp_idle_hands"] = "rbxassetid://137239030749031", -- placeholder card (Discard Special) until Idle Hands has its own art
-	["ctp_trail_boss"] = "rbxassetid://134002325697718", -- placeholder card (Long Road) until Trail Boss has its own art
 	["ctp_long_road"] = "rbxassetid://134002325697718",
 	["ctp_express_line"] = "rbxassetid://134002325697718", -- placeholder: art of long_road
 	["ctp_lucky_dice"] = "rbxassetid://76152668096146",
@@ -105,6 +104,7 @@ return {
 	["ctp_trio_tally"] = "rbxassetid://132982837818943", -- placeholder: art of threes_company
 	["ctp_tip_jar"] = "rbxassetid://129711415641048",
 	["ctp_gold_standard"] = "rbxassetid://129711415641048", -- placeholder: art of tip_jar
+	["ctp_trail_boss"] = "rbxassetid://135127713896138",
 	["ctp_triple_scoop"] = "rbxassetid://117147492462535",
 	["ctp_triple_treat"] = "rbxassetid://124260591412539",
 	["ctp_triple_crown"] = "rbxassetid://124260591412539", -- placeholder: art of triple_treat

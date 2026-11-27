@@ -40,6 +40,7 @@ return {
 	["house_special"] = "rbxassetid://123535545457014",
 	["banquet_hall"] = "rbxassetid://123535545457014", -- placeholder: art of house_special
 	["house_tab"] = "rbxassetid://104668192434832",
+	["idle_hands"] = "rbxassetid://84007536570840",
 	["jack_of_all_trades"] = "rbxassetid://101616484809816",
 	["jolly_jester"] = "rbxassetid://87232918738691",
 	["kitchen_duo"] = "rbxassetid://112272093624392",
@@ -49,8 +50,6 @@ return {
 	["lighthouse_keeper"] = "rbxassetid://139891606403807",
 	["lone_wolf"] = "rbxassetid://117785645820969",
 	["solo_act"] = "rbxassetid://117785645820969", -- placeholder: art of lone_wolf
-	["idle_hands"] = "rbxassetid://139639603299061", -- placeholder: Discard Special picture until Idle Hands has its own art
-	["trail_boss"] = "rbxassetid://72083393382029", -- placeholder: Long Road picture until Trail Boss has its own art
 	["long_road"] = "rbxassetid://72083393382029",
 	["express_line"] = "rbxassetid://72083393382029", -- placeholder: art of long_road
 	["lucky_dice"] = "rbxassetid://95974184675482",
@@ -102,6 +101,7 @@ return {
 	["trio_tally"] = "rbxassetid://86207911470150", -- placeholder: art of threes_company
 	["tip_jar"] = "rbxassetid://91253804880538",
 	["gold_standard"] = "rbxassetid://91253804880538", -- placeholder: art of tip_jar
+	["trail_boss"] = "rbxassetid://104018014395478",
 	["triple_treat"] = "rbxassetid://130379511354428",
 	["triple_crown"] = "rbxassetid://130379511354428", -- placeholder: art of triple_treat
 	["twin_spoons"] = "rbxassetid://111358264135548",

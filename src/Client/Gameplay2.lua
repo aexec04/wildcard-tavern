@@ -672,7 +672,8 @@ function M.install(deps)
 					if k.Name == "PlatePaint" and k:IsA("GuiObject") then k.Visible = false
 					elseif k:IsA("TextLabel") then k.Visible = false
 					elseif k.Name == "SortToggle" then
-						k:SetAttribute("Flat", true)
+						k.Visible = true
+							k:SetAttribute("Flat", true)
 						k.BackgroundTransparency = 0
 						splitSort(k, r) -- each half takes its layout rect (44 px tall), so the hit box is the painted plate
 					end
@@ -990,6 +991,12 @@ function M.install(deps)
 			end
 			pcall(function() require(script.Parent.NightIntroFX).reset(layer) end) -- the next round shows its intro again
 			fanHand(false, size.Y); restoreOld()
+				for _, c in ipairs(deps.actionFrame:GetChildren()) do -- the restored Rank | Suit toggle only shows on the play screen
+					if c:IsA("Frame") and c.LayoutOrder == 0 then
+						local tg = c:FindFirstChild("SortToggle")
+						if tg and tg:IsA("GuiObject") then tg.Visible = Layout.sortToggleShown(lastState and lastState.phase) end
+					end
+				end
 			if game:GetService("RunService"):IsStudio() and lastState and lastState.phase ~= "playing" then -- Studio only: no gold frame may stay lit off the table
 				for _, d in ipairs(deps.actionFrame:GetDescendants()) do
 					if (d.Name == "GoldFrame" or d.Name == "GoldInner") and d.Visible then warn("[SortChrome] visible off the table: " .. d:GetFullName()) end
