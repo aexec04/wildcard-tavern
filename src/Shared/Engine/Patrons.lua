@@ -780,11 +780,11 @@ Patrons.Definitions = {
 	},
 	{
 		id = "pair_bonds", name = "Pair Bonds", icon = "💞", price = 6,
-		description = "+1 Mult per 2 Pairs or Two Pairs played this run (max +20).",
+		description = "+1 Mult per Pair or Two Pair played this run (max +20).",
 		flavorText = "Introduces everyone to everyone else.",
 		effect = function(_handResult, context)
 			local stats = context.handStatsBefore or {}
-			local bonus = math.min(20, math.floor(((stats["Pair"] or 0) + (stats["Two Pair"] or 0)) / 2))
+			local bonus = math.min(20, (stats["Pair"] or 0) + (stats["Two Pair"] or 0))
 			if bonus > 0 then
 				return { mult = bonus }
 			end
@@ -1177,12 +1177,12 @@ local depthPatrons = {
 	-- Roster additions.
 	{
 		id = "lone_wolf", name = "Lone Wolf", icon = "🐺", price = 5, rarity = "common",
-		description = "+30 Mult, +40 per Level, if the hand is a High Card.",
+		description = "+20 Mult, +30 per Level, if the hand is a High Card.",
 		flavorText = "Prefers a quiet corner table.",
 		effect = function(handResult, context)
 			local lv = (context and context.handLevels and context.handLevels[handResult.name]) or 0
 			if handResult.name == "High Card" then
-				return { mult = 30 + 40 * lv }
+				return { mult = 20 + 30 * lv }
 			end
 			return nil
 		end,
@@ -1336,9 +1336,15 @@ local markPatrons = {
 for _, patron in ipairs(markPatrons) do
 	table.insert(depthPatrons, patron)
 end
+-- Build scalers (Engine/BuildPatrons.lua): inserted before the depth Patrons so those stay last in the roster.
+local BuildPatrons = require(script.Parent.BuildPatrons)
+for _, patron in ipairs(BuildPatrons.make(longestRun)) do
+	table.insert(Patrons.Definitions, patron)
+end
 for _, patron in ipairs(depthPatrons) do
 	table.insert(Patrons.Definitions, patron)
 end
+BuildPatrons.addLive(Patrons.Definitions)
 
 -- SYNERGY TAGS (Engine/Synergy.lua): 1 to 3 build tags per Patron, shown as small glowing tags in the Counter and pack
 -- picks when a Patron fits what the player owns. EDIT ME: this table is the one place to retag a Patron.
@@ -1368,6 +1374,9 @@ local PATRON_TAGS = {
 	duke_goldleaf = { "marks" }, clover_queen = { "marks" }, jolly_jester = { "marks" }, boon_keeper = { "scaling" },
 	lone_wolf = { "ranks" }, idle_hands = { "rulebender" }, trail_boss = { "straight" }, even_keel = { "ranks" }, odd_duck = { "ranks" }, good_company = { "scaling" },
 	full_palette = { "flush" }, triple_scoop = { "pairs" }, spare_shuffle = { "rulebender" }, final_bow = { "scaling" },
+	matchmaker = { "pairs" }, twin_tally = { "pairs" }, double_feature = { "pairs" }, trio_tally = { "pairs" }, triple_crown = { "pairs" },
+	express_line = { "straight" }, pantry_shelf = { "flush" }, grand_larder = { "flush" }, second_course = { "pairs" }, banquet_hall = { "pairs" },
+	solo_act = { "ranks" }, gold_standard = { "economy" },
 }
 -- BOSS COUNTERPLAY: which boss rule tags this Patron truly helps against (Engine/BossCounters.lua). EDIT ME.
 local PATRON_COUNTERS = {

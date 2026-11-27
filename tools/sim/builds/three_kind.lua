@@ -8,6 +8,7 @@
 ]]
 
 local DIRECT = {
+	trio_tally = 1.4, triple_crown = 1.8,
 	triple_scoop = 1.3,    -- +30 Mult on Three of a Kind or Full House
 	threes_company = 1.2,  -- +18 Mult on trips, Full House, quads
 	triple_treat = 0.6,    -- +12 Mult on exactly Three of a Kind

@@ -69,10 +69,10 @@ Shop.SPECIALIST_SLOTS = 1
 Shop.SPECIALIST_MIN_PLAYS_BY_HAND = { ["High Card"] = 8 }
 Shop.SPECIALISTS = {
 	["High Card"] = { "lone_wolf", "idle_hands" },
-	["Three of a Kind"] = { "threes_company", "triple_treat", "triple_scoop", "all_hands_in" },
-	["Straight"] = { "straight_shooter", "stair_climber", "long_road", "ladder_builder", "trail_boss" },
-	["Flush"] = { "flush_fan", "all_matching", "full_suit_feast", "full_palette", "color_matcher" },
-	["Full House"] = { "twin_spoons", "kitchen_duo", "house_special", "triple_scoop" },
+	["Three of a Kind"] = { "threes_company", "triple_treat", "triple_scoop", "all_hands_in", "trio_tally", "triple_crown" },
+	["Straight"] = { "straight_shooter", "stair_climber", "long_road", "ladder_builder", "trail_boss", "express_line" },
+	["Flush"] = { "flush_fan", "all_matching", "full_suit_feast", "full_palette", "color_matcher", "pantry_shelf", "grand_larder" },
+	["Full House"] = { "twin_spoons", "kitchen_duo", "house_special", "triple_scoop", "second_course", "banquet_hall" },
 	["Four of a Kind"] = { "foursome_table", "triple_scoop", "kitchen_duo" },
 	["Straight Flush"] = { "royal_road", "ladder_builder", "flush_fan", "full_palette" },
 }

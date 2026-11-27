@@ -2,6 +2,7 @@
 -- Contract: tools/sim/builds/README.lua.
 
 local PAIR_PATRONS = {
+	matchmaker = 1.0, twin_tally = 0.8, double_feature = 0.9,
 	lucky_dice = 0.9,        -- +15 Chips with a Pair
 	regulars_round = 1.2,    -- +10 Mult with a Pair
 	big_portions = 0.9,      -- +25 Chips with a Pair

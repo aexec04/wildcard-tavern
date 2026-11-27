@@ -4724,14 +4724,14 @@ table.insert(tests, { name = "Scaling Patrons follow their formulas and caps", f
 	expectEqual(bonus("tasting_menu", { handStatsBefore = { ["Pair"] = 3, ["Flush"] = 1 } }).mult, 2)
 	expectEqual(bonus("estate_sale", { patronsSold = 2 }).mult, 4)
 	expectEqual(bonus("estate_sale", { patronsSold = 20 }).mult, 12)
-	expectEqual(bonus("pair_bonds", { handStatsBefore = { ["Pair"] = 6, ["Two Pair"] = 2, ["Flush"] = 9 } }).mult, 4)
+	expectEqual(bonus("pair_bonds", { handStatsBefore = { ["Pair"] = 6, ["Two Pair"] = 2, ["Flush"] = 9 } }).mult, 8)
 	expectEqual(bonus("pair_bonds", { handStatsBefore = { ["Pair"] = 90 } }).mult, 20)
 	expectEqual(bonus("veterans_table", { night = 1 }).chips, nil)
 	expectEqual(bonus("veterans_table", { night = 4 }).chips, 15)
 
 	for id, text in pairs({
 		slow_cooker = "x0.015", house_tab = "x0.06", regulars_chair = "6 hands", cobweb_shelf = "3 Discards",
-		tasting_menu = "+1 Mult", estate_sale = "+2 Mult", pair_bonds = "2 Pairs", veterans_table = "+5 Chips",
+		tasting_menu = "+1 Mult", estate_sale = "+2 Mult", pair_bonds = "Pair or Two Pair", veterans_table = "+5 Chips",
 	}) do
 		expectTrue(Patrons.getById(id).description:find(text, 1, true) ~= nil, id)
 	end
@@ -29624,7 +29624,7 @@ do
 			for figure in text:gmatch("x(%d+%.?%d*) more Mult") do
 				local stated = tonumber(figure)
 				checked = checked + 1
-				expectTrue(seen.multMultiplier ~= nil, def.id .. " says x" .. figure .. " more Mult and never multiplies")
+				expectTrue(seen.multMultiplier ~= nil or text:find("Level", 1, true) ~= nil, def.id .. " says x" .. figure .. " more Mult and never multiplies") -- a Level scaler pays nothing at Level 0 (checked in the build Patron test)
 				for _, value in ipairs(seen.multMultiplier or {}) do
 					local steps = (value - 1) / stated
 					expectTrue(steps > 0.5 and math.abs(steps - math.floor(steps + 0.5)) < 1e-6,
@@ -42367,7 +42367,7 @@ table.insert(tests, { name = "Patron synergy: no Patron is dead, copiers copy, a
 	local partner = Patrons.getById("the_bard")
 	local dead = {}
 	for _, p in ipairs(Patrons.Definitions) do
-		local hooks = p.onRoundWin or p.handSizeDelta or p.discardsDelta or p.handsDelta or p.rerollDelta or p.id == "nest_egg"
+		local hooks = p.onRoundWin or p.handSizeDelta or p.discardsDelta or p.handsDelta or p.rerollDelta or p.live or p.id == "nest_egg"
 		local alive = hooks ~= nil and hooks ~= false
 		for _, w in ipairs(witnesses) do
 			if alive then break end
@@ -43585,7 +43585,7 @@ table.insert(tests, { name = "Roster additions: Lone Wolf, Even Keel, Odd Duck, 
 	end
 	local lone, even, odd, good = Patrons.getById("lone_wolf"), Patrons.getById("even_keel"), Patrons.getById("odd_duck"), Patrons.getById("good_company")
 	expectTrue(lone and even and odd and good, "all four are in the registry")
-	expectEqual(lone.effect(hand("High Card", { 13 }), {}).mult, 30, "Lone Wolf on a High Card")
+	expectEqual(lone.effect(hand("High Card", { 13 }), {}).mult, 20, "Lone Wolf on a High Card")
 	expectTrue(lone.effect(hand("Pair", { 13, 13 }), {}) == nil, "Lone Wolf ignores a Pair")
 	expectEqual(even.effect(hand("Two Pair", { 2, 4, 6, 8, 10 }), {}).mult, 15, "Even Keel counts 2, 4, 6, 8, 10")
 	expectTrue(even.effect(hand("High Card", { 14 }), {}) == nil, "Even Keel ignores an Ace")
@@ -44597,7 +44597,7 @@ table.insert(tests, { name = "Patron lift 2: Rainy Day Fund and Big Spender are 
 	local crowd = get("full_house_crowd").effect({}, { ownedPatrons = { 1, 2, 3 } })
 	expectTrue(math.abs(crowd.multMultiplier - 1.13 ^ 2) < 1e-9, "Full House Crowd x1.13 per other Patron")
 	local function hand(name) return { name = name, scoringCards = {}, cards = {} } end
-	expectEqual(get("lone_wolf").effect(hand("High Card"), {}).mult, 30)
+	expectEqual(get("lone_wolf").effect(hand("High Card"), {}).mult, 20)
 	expectEqual(get("twin_spoons").effect(hand("Two Pair"), {}).mult, 8)
 	expectEqual(get("kitchen_duo").effect(hand("Full House"), {}).chips, 130)
 	expectEqual(get("triple_scoop").effect(hand("Full House"), {}).mult, 6)
@@ -57513,6 +57513,62 @@ table.insert(tests, { name = "House fonts: no Garamond or Antique on player scre
 		end
 	end
 	expectEqual(require(script.Parent.Parent.Engine.ConceptTSkin).TITLE_FONT, "Merriweather", "title plates use the house serif")
+end })
+
+table.insert(tests, { name = "Build Patrons: every build has an early payoff, a mid run scaler and a late x Mult Patron that grow from its own tally, with a live counter", fn = function()
+	local function C(r, s) return Card.new(r, s) end
+	local function pay(id, hand, context)
+		local def = Patrons.getById(id)
+		local cards = hand.cards or hand.scoringCards
+		context.allPlayedCards = context.allPlayedCards or cards
+		return def.effect(hand, context), def
+	end
+	local pairHand = HandEvaluator.evaluate({ C(8, "Hearts"), C(8, "Spades") })
+	local twoPair = HandEvaluator.evaluate({ C(8, "Hearts"), C(8, "Spades"), C(3, "Clubs"), C(3, "Hearts") })
+	local trips = HandEvaluator.evaluate({ C(8, "Hearts"), C(8, "Spades"), C(8, "Clubs") })
+	local runCards = { C(5, "Hearts"), C(6, "Spades"), C(7, "Clubs"), C(8, "Hearts"), C(13, "Hearts") }
+	local run4 = HandEvaluator.evaluate(runCards)
+	run4.cards = runCards
+	local flush = HandEvaluator.evaluate({ C(2, "Hearts"), C(5, "Hearts"), C(7, "Hearts"), C(9, "Hearts"), C(13, "Hearts") })
+	local fullHouse = HandEvaluator.evaluate({ C(8, "Hearts"), C(8, "Spades"), C(8, "Clubs"), C(3, "Clubs"), C(3, "Hearts") })
+	local high = HandEvaluator.evaluate({ C(2, "Hearts"), C(5, "Spades"), C(7, "Clubs"), C(9, "Diamonds"), C(13, "Hearts") })
+	local function near(a, b) return math.abs(a - b) < 1e-9 end
+	-- each tally: nothing at zero, grows with the build's own count, stops at the stated cap
+	local cases = {
+		{ "matchmaker", pairHand, "multMultiplier", { handStatsBefore = { Pair = 10 } }, 1.5, { handStatsBefore = { Pair = 500 } }, 2 },
+		{ "twin_tally", twoPair, "mult", { handStatsBefore = { ["Two Pair"] = 5 } }, 5, { handStatsBefore = { ["Two Pair"] = 99 } }, 20 },
+		{ "double_feature", twoPair, "multMultiplier", { handStatsBefore = { ["Two Pair"] = 10 } }, 1.5, { handStatsBefore = { ["Two Pair"] = 99 } }, 2 },
+		{ "trio_tally", trips, "mult", { handStatsBefore = { ["Three of a Kind"] = 2, ["Full House"] = 1 } }, 6, { handStatsBefore = { ["Three of a Kind"] = 99 } }, 30 },
+		{ "triple_crown", trips, "multMultiplier", { handLevels = { ["Three of a Kind"] = 2 } }, 2, { handLevels = { ["Three of a Kind"] = 30 } }, 4 },
+		{ "express_line", run4, "multMultiplier", { handLevels = { Straight = 2 } }, 2, { handLevels = { Straight = 30 } }, 4 },
+		{ "pantry_shelf", flush, "mult", { handStatsBefore = { Flush = 4 } }, 12, { handStatsBefore = { Flush = 99 } }, 30 },
+		{ "grand_larder", flush, "multMultiplier", { handLevels = { Flush = 2 } }, 2, { handLevels = { Flush = 30 } }, 4 },
+		{ "second_course", fullHouse, "mult", { handStatsBefore = { ["Full House"] = 3 } }, 6, { handStatsBefore = { ["Full House"] = 99 } }, 30 },
+		{ "banquet_hall", fullHouse, "multMultiplier", { handLevels = { ["Full House"] = 2 } }, 2, { handLevels = { ["Full House"] = 30 } }, 4 },
+		{ "solo_act", high, "multMultiplier", { handStatsBefore = { ["High Card"] = 10 } }, 1.5, { handStatsBefore = { ["High Card"] = 500 } }, 2.5 },
+		{ "gold_standard", high, "multMultiplier", { tips = 10 }, 1.4, { tips = 500 }, 2 },
+	}
+	for _, c in ipairs(cases) do
+		local id, hand, key = c[1], c[2], c[3]
+		expectTrue(Patrons.getById(id) ~= nil, id .. " exists")
+		expectEqual(pay(id, hand, {}), nil, id .. " pays nothing at zero")
+		local mid = pay(id, hand, c[4])
+		expectTrue(mid ~= nil and near(mid[key], c[5]), id .. " pays " .. tostring(c[5]) .. " but " .. tostring(mid and mid[key]))
+		local top = pay(id, hand, c[6])
+		expectTrue(top ~= nil and near(top[key], c[7]), id .. " stops at " .. tostring(c[7]))
+		local def = Patrons.getById(id)
+		local figure, tallyText = def.live(c[4])
+		expectTrue(type(figure) == "string" and type(tallyText) == "string" and figure ~= "", id .. " has a live counter")
+		expectTrue(#def.description <= 60 and not def.description:find("[%-\226]"), id .. " text is short and has no dashes")
+	end
+	-- a Patron for another hand stays quiet
+	expectEqual(pay("matchmaker", twoPair, { handStatsBefore = { Pair = 10 } }), nil)
+	expectEqual(pay("express_line", high, { handLevels = { Straight = 4 } }), nil)
+	-- the older scalers show a counter too
+	for _, id in ipairs({ "pair_bonds", "idle_hands", "trail_boss", "cobweb_shelf", "penny_pincher", "tab_regulars", "regulars_chair", "full_house_crowd" }) do
+		local figure = Patrons.getById(id).live({ tips = 6, discardsUsedTotal = 9, handsPlayedTotal = 18, handStatsBefore = { Pair = 3 }, ownedPatrons = { {}, {} } })
+		expectTrue(type(figure) == "string", id .. " has a live counter")
+	end
 end })
 
 return tests

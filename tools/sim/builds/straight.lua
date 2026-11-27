@@ -6,6 +6,7 @@
 ]]
 
 local DIRECT = {
+	express_line = 2.2,     -- x0.25 more per Straight Level
 	straight_shooter = 2.4, -- +18 Mult on Straight / Straight Flush
 	long_road = 2.0,        -- +12 Mult on Straight
 	stair_climber = 2.0,    -- +80 Chips on Straight / Straight Flush

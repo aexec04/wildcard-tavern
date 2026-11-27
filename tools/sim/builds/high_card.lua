@@ -1,6 +1,7 @@
 -- HIGH CARD build: play single strong cards (a High Card scores only its top card), pile flat Mult on
 -- Lone Wolf and friends, keep Aces and Kings, discard the rest. Modelled on a tester who nearly won this way.
 local FAVOURED = {
+	solo_act = 2.5,
 	-- name = bonus (fraction on top of the probe gain)
 	lone_wolf = 3.0, idle_hands = 2.0, repeat_customer = 1.2, house_favorite = 1.5, final_bow = 1.0, lantern_lighter = 1.0,
 	the_regular = 1.0, the_bard = 0.9, ace_of_the_house = 1.0, vip_table = 0.8, summit_guide = 0.8,

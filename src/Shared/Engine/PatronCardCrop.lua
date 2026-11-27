@@ -16,6 +16,7 @@ return {
 	curtain_call = { x = 108, y = 174, w = 797, h = 1018 },
 	discard_special = { x = 144, y = 234, w = 728, h = 908 },
 	double_down = { x = 107, y = 175, w = 806, h = 1043 },
+	double_feature = { x = 107, y = 175, w = 806, h = 1043 }, -- placeholder: crop of double_down
 	duke_goldleaf = { x = 144, y = 211, w = 734, h = 994 },
 	early_bird = { x = 108, y = 195, w = 797, h = 1028 },
 	efficient_service = { x = 102, y = 174, w = 818, h = 1016 },
@@ -30,21 +31,27 @@ return {
 	full_house_crowd = { x = 108, y = 167, w = 802, h = 1050 },
 	full_palette = { x = 145, y = 239, w = 728, h = 910 },
 	full_suit_feast = { x = 122, y = 184, w = 777, h = 1011 },
+	grand_larder = { x = 122, y = 184, w = 777, h = 1011 }, -- placeholder: crop of full_suit_feast
 	good_company = { x = 148, y = 272, w = 723, h = 885 },
 	house_favorite = { x = 130, y = 201, w = 762, h = 1017 },
 	house_special = { x = 110, y = 169, w = 797, h = 1034 },
+	banquet_hall = { x = 110, y = 169, w = 797, h = 1034 }, -- placeholder: crop of house_special
 	house_tab = { x = 150, y = 224, w = 726, h = 977 },
 	jack_of_all_trades = { x = 109, y = 204, w = 791, h = 988 },
 	jolly_jester = { x = 141, y = 200, w = 740, h = 999 },
 	kitchen_duo = { x = 111, y = 238, w = 793, h = 972 },
+	second_course = { x = 111, y = 238, w = 793, h = 972 }, -- placeholder: crop of kitchen_duo
 	ladder_builder = { x = 156, y = 248, w = 716, h = 888 },
 	lantern_lighter = { x = 146, y = 228, w = 716, h = 931 },
 	lighthouse_keeper = { x = 155, y = 254, w = 712, h = 898 },
 	lone_wolf = { x = 124, y = 196, w = 776, h = 963 },
+	solo_act = { x = 124, y = 196, w = 776, h = 963 }, -- placeholder: crop of lone_wolf
 	idle_hands = { x = 144, y = 234, w = 728, h = 908 },
 	trail_boss = { x = 121, y = 224, w = 778, h = 961 },
 	long_road = { x = 121, y = 224, w = 778, h = 961 },
+	express_line = { x = 121, y = 224, w = 778, h = 961 }, -- placeholder: crop of long_road
 	lucky_dice = { x = 134, y = 231, w = 752, h = 937 },
+	matchmaker = { x = 134, y = 231, w = 752, h = 937 }, -- placeholder: crop of lucky_dice
 	lucky_penny_jar = { x = 153, y = 233, w = 717, h = 921 },
 	marsh_gardener = { x = 145, y = 229, w = 728, h = 938 },
 	meadow_bee = { x = 147, y = 251, w = 711, h = 888 },
@@ -80,6 +87,7 @@ return {
 	steady_hand = { x = 111, y = 174, w = 795, h = 1042 },
 	straight_shooter = { x = 148, y = 248, w = 729, h = 941 },
 	suit_sampler = { x = 104, y = 159, w = 808, h = 992 },
+	pantry_shelf = { x = 104, y = 159, w = 808, h = 992 }, -- placeholder: crop of suit_sampler
 	suit_yourself = { x = 104, y = 163, w = 812, h = 1046 },
 	summit_guide = { x = 125, y = 181, w = 778, h = 1010 },
 	tab_regulars = { x = 124, y = 199, w = 774, h = 970 },
@@ -89,10 +97,14 @@ return {
 	the_regular = { x = 141, y = 244, w = 735, h = 913 },
 	the_understudy = { x = 150, y = 261, w = 714, h = 888 },
 	threes_company = { x = 147, y = 238, w = 727, h = 925 },
+	trio_tally = { x = 147, y = 238, w = 727, h = 925 }, -- placeholder: crop of threes_company
 	tip_jar = { x = 123, y = 193, w = 778, h = 972 },
+	gold_standard = { x = 123, y = 193, w = 778, h = 972 }, -- placeholder: crop of tip_jar
 	triple_scoop = { x = 163, y = 222, w = 684, h = 886 },
 	triple_treat = { x = 136, y = 203, w = 752, h = 959 },
+	triple_crown = { x = 136, y = 203, w = 752, h = 959 }, -- placeholder: crop of triple_treat
 	twin_spoons = { x = 111, y = 219, w = 800, h = 990 },
+	twin_tally = { x = 111, y = 219, w = 800, h = 990 }, -- placeholder: crop of twin_spoons
 	veterans_table = { x = 153, y = 191, w = 720, h = 1008 },
 	vip_table = { x = 107, y = 165, w = 807, h = 1026 },
 	warm_hearth = { x = 117, y = 182, w = 787, h = 981 },

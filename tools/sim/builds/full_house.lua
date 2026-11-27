@@ -2,6 +2,7 @@
 -- Contract: tools/sim/builds/README.lua.
 
 local FH_PATRONS = {
+	second_course = 1.4, banquet_hall = 2.0,
 	house_special = 2.5,     -- +22 Mult on a Full House
 	kitchen_duo = 1.8,       -- +110 Chips on a Full House
 	twin_spoons = 1.5,       -- +8 Mult and +9 per Full House Level on a Two Pair

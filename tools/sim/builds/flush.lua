@@ -1,6 +1,8 @@
 -- FLUSH build: play Flush and Straight Flush, lean on suit Patrons. Contract in README.lua.
 
 local FLUSH_PATRONS = {
+	pantry_shelf = 1.2,     -- +3 Mult per Flush played
+	grand_larder = 1.6,     -- x0.25 more per Flush Level
 	flush_fan = 1.5,        -- +12 Mult, +24 per Level on a Flush
 	all_matching = 1.3,     -- +18 mult if the hand contains a Flush
 	full_palette = 1.5,     -- x1.5 mult on Flush / Straight Flush
