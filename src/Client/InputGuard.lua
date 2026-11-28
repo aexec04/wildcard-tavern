@@ -45,7 +45,10 @@ function InputGuard.install(opts)
 	local function watch(frame, isBackdrop)
 		if watched[frame] or not frame:IsA("GuiObject") or SKIP[frame.Name] then return end
 		watched[frame] = true
-		if isBackdrop then current.backdrops[frame] = true end
+		if isBackdrop then
+			current.backdrops[frame] = true
+			if frame:IsA("Frame") then frame.Active = true end -- a plain Frame backdrop lets clicks reach the game behind; Active sinks them
+		end
 		local function sync()
 			local open = effective(frame)
 			lock:setOpen(frame, open)
