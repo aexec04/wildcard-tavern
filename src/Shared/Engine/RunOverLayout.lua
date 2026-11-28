@@ -249,8 +249,10 @@ function RunOverLayout.compute(sw, sh, spec)
 			end
 			y = y - 8 + G
 		end
-		out.morePerRow = 2
-		local cells, bottom = grid(M, y, w, spec.pills and RunOverLayout.PILL_H or RunOverLayout.SMALL_H, more, 2, 8)
+		-- three to a row whenever a cell stays 96 wide, so the More block is two rows at most (never a lone button on a third)
+		local perRow = (w - 16) / 3 >= 120 and 3 or 2
+		out.morePerRow = perRow
+		local cells, bottom = grid(M, y, w, spec.pills and RunOverLayout.PILL_H or RunOverLayout.SMALL_H, more, perRow, 8)
 		out.more = cells
 		out.panel = rect(0, 0, C.panelW, math.max(y, bottom) + M)
 	end

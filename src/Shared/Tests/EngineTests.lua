@@ -6198,7 +6198,7 @@ end })
 table.insert(tests, { name = "SoundIds: cues, music keys and missing lists", fn = function()
 	local S = require(script.Parent.Parent.Engine.SoundIds)
 	local required = { "card_deal", "card_select", "card_play", "shuffle", "card_flip", "discard", "chip", "chip_big", "coin", "buy", "button_click",
-		"hover", "boss_intro", "boss_defeat", "win", "lose", "map_open", "road_choose", "compass_turn",
+		"hover", "boss_intro", "boss_sting", "night_sting", "start_door", "boss_defeat", "win", "lose", "map_open", "road_choose", "compass_turn",
 		"shop_enter", "shop_buy", "shop_reroll", "shop_cant", "page_turn", "scroll_open", "scroll_close",
 		"score_tick", "score_total", "patron_trigger", "round_clear", "defeat", "card_deselect", "shop_sell", "pack_open", "reward_claim", "night_clear", "jingle_run", "jingle_boss", "jingle_round" }
 	expectEqual(#S.CueOrder, #required)
@@ -25099,6 +25099,18 @@ table.insert(tests, { name = "RunOverLayout: one panel, two columns wide and one
 	expectTrue(L.estimateLines(string.rep("a", 100), 200, 16) >= 3, "long text wraps")
 end })
 
+table.insert(tests, { name = "Run Over: the More buttons sit in at most two rows at every width", fn = function()
+	local L = require(script.Parent.Parent.Engine.RunOverLayout)
+	for _, sw in ipairs({ 480, 756, 834, 1280, 1920 }) do
+		local r = L.computeTouch(sw, 720, { factsH = 200, patrons = 4, primary = 3, more = 6, boons = 0, bigPrimary = true, pills = true, cardSeats = true })
+		local rows = {}
+		for i, c in ipairs(r.more) do if i <= 5 then rows[c.y] = true end end
+		local n = 0
+		for _ in pairs(rows) do n = n + 1 end
+		expectTrue(n <= 2, "width " .. sw .. ": five More buttons use " .. n .. " rows")
+	end
+end })
+
 table.insert(tests, { name = "Run Over: the painted scroll turns the gold rim and corner marks off and VisualHelpers keeps them off", fn = function()
 	if not (io and io.open) then return end
 	local function read(path) local f = io.open(path, "r"); if not f then return nil end; local t = f:read("*a"); f:close(); return t end
@@ -40326,7 +40338,7 @@ end })
 table.insert(tests, { name = "Music library: ids well formed, the three first tracks are free and unlocked, rotation never repeats, boss alternates, jingles play once, names are kid safe", fn = function()
 	local E = script.Parent.Parent.Engine
 	local R, S, P = require(E.MusicRotation), require(E.SoundIds), require(E.MusicPicker)
-	expectEqual(#R.TAVERN, 7, "seven tavern tracks")
+	expectEqual(#R.TAVERN, 8, "eight tavern tracks")
 	local seen = {}
 	for _, t in ipairs(R.TAVERN) do
 		expectTrue(S.isValidId(S.Music[t.key]), t.key .. " has a well formed id")
@@ -40957,7 +40969,7 @@ table.insert(tests, { name = "Season, Quests and Daily Rewards: ten 128 px tiles
 	local function read(path) local f = assert(io.open(path, "r")); local t = f:read("a"); f:close(); return t end
 	local q = read("src/Client/QuestsPanel.lua")
 	expectTrue(q:find("QuestsPanel.BAR_RIGHT = QuestsPanel.BAR_X + QuestsPanel.REWARD_W + QuestsPanel.REWARD_RIGHT + 12", 1, true) ~= nil, "bar stops 12 px before the reward plate")
-	expectTrue(q:find("TextSize = 14, TextColor3 = skin and skin.sub or INK, TextXAlignment = Enum.TextXAlignment.Right", 1, true) ~= nil, "progress text is 14 px, right aligned above the bar")
+	expectTrue(q:find("TextSize = 15, TextColor3 = skin and skin.sub or INK, TextXAlignment = Enum.TextXAlignment.Right", 1, true) ~= nil, "progress text is 15 px, right aligned on the name row")
 	expectTrue(q:find("well.BackgroundColor3 = GREEN", 1, true) ~= nil, "done check sits on a green disc")
 	local d = read("src/Client/DailyRewardsPanel.lua")
 	expectTrue(d:find("DailyRewardsPanel.PANEL_H = DailyPlateLayout.PANEL_H", 1, true) ~= nil, "Daily panel is 360 px")
@@ -42776,7 +42788,7 @@ table.insert(tests, { name = "Automated new player run: fresh profile, Night 1 t
 	expectEqual(dead.value.stats.runsStarted, 9, "the real save is untouched")
 end })
 
-table.insert(tests, { name = "WelcomeEase: first runs eased on Nights 1 and 2, never seeded, old saves done, rounds cleanly, save and reload", fn = function()
+table.insert(tests, { name = "WelcomeEase: first runs eased on Night 1 only, never seeded, old saves done, rounds cleanly, save and reload", fn = function()
 	local WelcomeEase = require(script.Parent.Parent.Engine.WelcomeEase)
 	local PlayerProfile = require(script.Parent.Parent.Engine.PlayerProfile)
 	local RunStateM = require(script.Parent.Parent.Engine.RunState)
@@ -42788,7 +42800,7 @@ table.insert(tests, { name = "WelcomeEase: first runs eased on Nights 1 and 2, n
 		plain.night, eased.night = night, night
 		for round = 1, plain.config.roundsPerNight do
 			local a, b = RunStateM.targetForRound(plain, round), RunStateM.targetForRound(eased, round)
-			if night <= 2 then
+			if night <= WelcomeEase.DATA.lastNight then
 				expectTrue(b < a, "night " .. night .. " round " .. round .. " is eased")
 				expectEqual(b % 5, 0, "clean number")
 			else
@@ -42797,7 +42809,7 @@ table.insert(tests, { name = "WelcomeEase: first runs eased on Nights 1 and 2, n
 		end
 	end
 	expectEqual(WelcomeEase.scale(100, 1), 85)
-	expectEqual(WelcomeEase.scale(300, 2), 255)
+	expectEqual(WelcomeEase.scale(300, 2), 300, "only Night 1 is eased")
 	expectEqual(WelcomeEase.scale(300, 3), 300)
 	expectEqual(WelcomeEase.scale(1, 1), 1, "never below 1 and never above the original")
 	-- quick runs are never eased
@@ -43764,7 +43776,7 @@ table.insert(tests, { name = "Boss intro and Night clear: rule text fits two lin
 	local fx = read("src/Client/Gameplay2MomentsFX.lua")
 	expectTrue(fx:find('"boss_intro"', 1, true) ~= nil, "the Boss intro plays its existing cue")
 	expectTrue(fx:find("MinTextSize = 14", 1, true) ~= nil, "intro text never shrinks under 14 px")
-	expectTrue(read("src/Client/NightVictory.lua"):find('"night_clear"', 1, true) ~= nil, "Night clear plays its existing cue")
+	expectTrue(read("src/Shared/Engine/RunBeats.lua"):find('night_clear = "night_clear"', 1, true) ~= nil, "Night clear plays its existing cue through the run beat")
 end })
 
 table.insert(tests, { name = "Score pop-ups: floating numbers are at least 16 px with a dark outline; discard ghosts fade; calm mode skips the deal flip", fn = function()
@@ -54441,6 +54453,7 @@ table.insert(tests, { name = "Night victory plate live readability: 1280x720 and
 		ClientSettings = { get = function() return true end },
 		TavernKit = { paintedButton = function() end },
 		PopupDismiss = { attach = function() end }, Cue = { play = function() end }, ResultGuard = { hold = function() end },
+		RunBeats = function() return { victory = function(_, p) p() end, watchRunStart = function() end } end,
 	}
 	local env, state = FakeGui.env({ stubs = stubs })
 	state.services.ReplicatedStorage = { WaitForChild = function() return { WaitForChild = function() return FakeGui.folder(map) end } end }
@@ -54489,6 +54502,7 @@ table.insert(tests, { name = "Night victory plate on the Run Over scroll: every 
 			local img = FakeGui.new("ImageLabel"); img.Name = host.Name .. "Paint"; img.Parent = host.Parent
 		end },
 		PopupDismiss = { attach = function() end }, Cue = { play = function() end }, ResultGuard = { hold = function() end },
+		RunBeats = function() return { victory = function(_, p) p() end, watchRunStart = function() end } end,
 	}
 	local env, state = FakeGui.env({ stubs = stubs })
 	state.services.ReplicatedStorage = { WaitForChild = function() return { WaitForChild = function() return FakeGui.folder(map) end } end }
@@ -57660,9 +57674,9 @@ table.insert(tests, { name = "Map strip and walk beat: names, distance to the ne
 	if probe then
 		local src = probe:read("*a"); probe:close()
 		expectTrue(src:find('open("journey")', 1, true) ~= nil, "tapping the strip opens the full Tavern Map")
-		expectTrue(src:find("MouseButton1Click:Connect(closeBeat)", 1, true) ~= nil, "one click skips the beat")
-		expectTrue(src:find("local snap = calm()", 1, true) ~= nil and src:find("snap and 0.9", 1, true) ~= nil, "Calm mode and Reduce motion snap to the end")
-		expectTrue(src:find("lastBeatNight ~= night", 1, true) ~= nil, "one beat per Night")
+		expectTrue(src:find("require(script.Parent.MapBeat)", 1, true) ~= nil, "the strip hands the walk to Client/MapBeat (click skip, Calm snap and the 6 s timeout are tested in MapBeatTests)")
+		expectTrue(src:find("mapBeat.stop()", 1, true) ~= nil, "the beat stops when Round Select closes")
+		expectTrue(src:find("mapBeat.update(state)", 1, true) ~= nil, "one beat per new Night is claimed inside MapBeat")
 		expectTrue(not src:find("FireServer", 1, true), "the strip only reads state")
 		for size in src:gmatch("TextSize = (%d+)") do expectTrue(tonumber(size) >= 15, "text 15 px or larger, found " .. size) end
 		expectTrue(src:find("Size = UDim2.fromOffset(340, 56)", 1, true) ~= nil, "the strip is a 56 px tall target")
@@ -57674,4 +57688,88 @@ table.insert(tests, { name = "Map strip and walk beat: names, distance to the ne
 	end
 end })
 
+table.insert(tests, { name = "RunBeats: plans stay under 4 s, play once per key, calm snaps, text is clean", fn = function()
+	local R = require(script.Parent.Parent.Engine.RunBeats)
+	for _, kind in ipairs({ "night_clear", "run_start" }) do
+		local p = R.plan(kind, { name = "the Gilded Knave" })
+		expectTrue(p and p.seconds > 0 and p.seconds < R.MAX_SECONDS, kind .. " ends by itself in under 4 seconds")
+		expectTrue(R.HARD_TIMEOUT <= 6 and R.HARD_TIMEOUT > R.MAX_SECONDS, "hard timeout is 6 s")
+		expectEqual(R.effectiveSeconds(p, true), 0, kind .. " calm mode snaps to the end")
+		expectEqual(R.effectiveSeconds(p, false), p.seconds, kind .. " normal length")
+		for _, str in ipairs({ p.title, p.line, p.sub }) do
+			expectTrue(not str:find("--", 1, true) and not str:find("\226\128\148", 1, true) and not str:lower():find("balatro", 1, true), "clean text: " .. str)
+		end
+	end
+	expectEqual(R.plan("night_clear", { name = "the Gilded Knave" }).title, "You cleared the Gilded Knave")
+	expectEqual(R.plan("nope"), nil, "unknown kind has no plan")
+	local t = R.newTracker()
+	expectTrue(t.claim("a"), "first claim plays")
+	expectTrue(not t.claim("a"), "a repeat or rejoin never replays")
+	expectTrue(not t.claim(nil), "no key never plays")
+	expectEqual(R.key("night_clear", { wonRun = false, night = 8 }), nil, "no key until the run is won")
+	expectEqual(R.key("night_clear", { wonRun = true, night = 8 }), "won:8")
+	expectEqual(R.key("run_start", { night = 3, round = 1 }), nil, "run start only on Night 1 Round 1")
+	if io and io.open then
+		local f = io.open("src/Client/RunBeats.lua", "r")
+		if f then
+			local src = f:read("a"); f:close()
+			for _, needle in ipairs({ "Rules.HARD_TIMEOUT", "PopupDismiss", "MouseButton1Click", "RunBeatBackdrop", "reduceMotion" }) do
+				expectTrue(src:find(needle, 1, true) ~= nil, "client beat has " .. needle)
+			end
+		end
+	end
+end })
+
+table.insert(tests, { name = "UI sweep: Collection room name plates share one height per row, below their object, inside the room", fn = function()
+	local L = require(script.Parent.Parent.Engine.CollectionRoomLayout)
+	for _, sz in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 800, 450 }, { 1024, 768 } }) do
+		local r = L.paintedRects(sz[1], sz[2])
+		for i0 = 1, #r.order, 3 do
+			local y0 = r.spots[r.order[i0]].plate.y
+			for i = i0, i0 + 2 do
+				local sp = r.spots[r.order[i]]
+				expectEqual(sp.plate.y, y0, sz[1] .. "x" .. sz[2] .. " " .. r.order[i] .. " plate shares its row height")
+				expectTrue(sp.plate.y + sp.plate.h <= sz[2], "plate inside the room")
+				expectTrue(sp.plate.y >= sp.object.y + sp.object.h or sp.plate.y + sp.plate.h <= sp.object.y, "plate never over its own object")
+				for _, other in pairs(r.spots) do
+					if other ~= sp then expectTrue(not (sp.plate.x < other.object.x + other.object.w and other.object.x < sp.plate.x + sp.plate.w and sp.plate.y < other.object.y + other.object.h and other.object.y < sp.plate.y + sp.plate.h), "plate off every other object") end
+				end
+			end
+		end
+	end
+end })
+
+table.insert(tests, { name = "UI sweep: Shop cards and their 8 px trays stay clear of Next Round at every window size", fn = function()
+	local L = require(script.Parent.Parent.Engine.ShopSceneLayout)
+	for _, sz in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 800, 450 }, { 800, 360 }, { 1024, 768 } }) do
+		for _, c in ipairs({ { 1, 1 }, { 2, 2 }, { 3, 2 }, { 4, 0 } }) do
+			local r = L.rects(sz[1], sz[2], { offers = c[1], packs = c[2], noMarlo = false, room = true })
+			for _, list in ipairs({ r.offers, r.packs }) do
+				for i, o in ipairs(list) do
+					local tray = { x = o.x - 8, y = o.y - 8, w = o.w + 16, h = o.h + 8 }
+					expectTrue(not L.intersects(tray, r.leave), sz[1] .. "x" .. sz[2] .. " " .. c[1] .. "/" .. c[2] .. " card " .. i .. " clear of Next Round")
+				end
+			end
+		end
+	end
+end })
+
+table.insert(tests, { name = "UI sweep: Round Select has no drifting ember dots over the Boss card", fn = function()
+	if not (io and io.open) then return end
+	local f = io.open("src/Client/RoundSelectFX.lua", "r")
+	if not f then return end
+	local src = f:read("a"); f:close()
+	expectTrue(src:find("local EMBER_COUNT = 0", 1, true) ~= nil, "no ember dots over the Boss card art")
+end })
+
+for _, t in ipairs(require(script.Parent.MapBeatTests)) do table.insert(tests, t) end -- map beat and road fork tests (Tests/MapBeatTests)
+
+-- the phone and window layout sweep (Tests/LayoutSweep.lua): Settings, Gear, Daily Quests, Card Sets, Flair, Legend, Badges, Stats, Tome tabs, Tutorial
+for _, t in ipairs(require(script.Parent.LayoutSweep)) do table.insert(tests, t) end
+
 return tests
+
+
+
+
+
