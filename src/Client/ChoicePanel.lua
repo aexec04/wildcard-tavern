@@ -42,6 +42,7 @@ local FULL_H, COMPACT_H = 300, 240 -- short windows (under about 465 px tall) dr
 local ui
 local lastChoice
 local builtKey
+local shrine -- the Tavern Map Shrine button (Client/MapEventPanel), built with the panel
 local clickLocked = false
 
 -- A key that changes when the offered choice changes (so the cards are rebuilt only then).
@@ -524,7 +525,7 @@ function ChoicePanel.init(deps)
 	holder.Name = "Holder"
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)
 	holder.Position = UDim2.new(0.5, 0, 0.5, 24) -- sits below the top toast strip (y 20 to 54)
-	holder.Size = UDim2.fromOffset(CARD_W * 3 + 60, CARD_H + 164)
+	holder.Size = UDim2.fromOffset(CARD_W * 3 + 60, CARD_H + 196)
 	holder.BackgroundTransparency = 1
 	holder.ZIndex = 61
 	holder.Parent = backdrop
@@ -605,6 +606,11 @@ function ChoicePanel.init(deps)
 		deps.choiceRemote:FireServer("decline")
 	end)
 
+	-- Tavern Map Shrine (Nights 4, 7, 10): a button under the boon cards, the server judges (Engine/MapEvents).
+	shrine = require(script.Parent.MapEventPanel).shrineButton(holder, {
+		roundCorner = deps.roundCorner, polishButton = deps.polishButton, playClickSfx = deps.playClickSfx,
+	})
+
 	-- shrink to fit small windows: the holder is about 750 x 450. Under about 465 px tall the cards go compact (no portrait ring, a 240 px
 	-- card, texts and plates sized so they are still 14 px and 44 px after the UIScale); a flip rebuilds the cards.
 	local function fit()
@@ -615,11 +621,12 @@ function ChoicePanel.init(deps)
 		CARD_H = wantCompact and COMPACT_H or FULL_H
 		local base = math.clamp(math.min(wide, size.Y / (CARD_H + 190)), 0.5, 1.2)
 		scale.Scale = base
-		holder.Size = UDim2.fromOffset(CARD_W * across + 20 * (across - 1), CARD_H + 164)
+		holder.Size = UDim2.fromOffset(CARD_W * across + 20 * (across - 1), CARD_H + 196)
 		row.Size = UDim2.new(1, 0, 0, CARD_H)
 		local btnH = wantCompact and math.max(44, math.ceil(44 / base)) or 44
 		local need = wantCompact and math.ceil(13.6 / base) or 0
 		skipButton.Position = UDim2.new(0.5, 0, 0, 100 + CARD_H + 12)
+		shrine.holder.Position = UDim2.new(0.5, 0, 0, 100 + CARD_H + 12)
 		skipButton.Size = UDim2.fromOffset(160, btnH)
 		skipButton.TextSize = math.max(17, need)
 		text.TextSize = math.max(17, need)
@@ -683,6 +690,7 @@ function ChoicePanel.update(state)
 	end
 	local before = lastChoice and lastChoice.options and #lastChoice.options or 0
 	lastChoice = state.choice
+	if shrine then shrine.update(state, lastChoice) end
 	if ui.fit and before ~= (lastChoice and lastChoice.options and #lastChoice.options or 0) then ui.fit() end -- a new draft with a different card count: refit the row first
 	render()
 end

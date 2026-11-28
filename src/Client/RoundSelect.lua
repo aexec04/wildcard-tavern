@@ -374,7 +374,7 @@ return function(deps)
 		local medal = Instance.new("TextLabel")
 		medal.Name = "ClearedMedal"
 		medal.Size = UDim2.new(0, 40, 0, 40)
-		medal.Position = UDim2.new(1, -50, 0, 10)
+		medal.Position = UDim2.new(1, -50, 0, -16) -- on the card edge like the status chip, off the painted face
 		medal.BackgroundColor3 = Color3.fromRGB(230, 184, 70)
 		medal.Text = "✓"
 		medal.Font = Enum.Font.GothamBold
@@ -444,7 +444,7 @@ return function(deps)
 		local statusChip = Instance.new("TextLabel")
 		statusChip.Name = "StatusChip"
 		statusChip.Size = UDim2.new(0, 144, 0, 24) -- wide enough for "You are here" at 15 px with its padding
-		statusChip.Position = UDim2.new(0, 8, 0, 8)
+		statusChip.Position = UDim2.new(0, 10, 0, -12) -- rides the card edge: the painted face (hats, eyes) stays clear
 		statusChip.BackgroundColor3 = Color3.fromRGB(50, 50, 55)
 		statusChip.BackgroundTransparency = 0
 		statusChip.Font = Enum.Font.GothamBold
@@ -618,6 +618,21 @@ return function(deps)
 		skipButton:SetAttribute("FlatFace", true)
 		pcall(function() require(script.Parent.TavernKit).paintedButton(skipButton, "secondary") end) -- painted frame, flat look if it does not load
 		polishButton(skipButton, 10)
+		-- Cards that are not the current round have no buttons: a quiet plate fills the Select + Skip rows so no dead dark band sits under Target.
+		local waitPlate = Instance.new("TextLabel")
+		waitPlate.Name = "WaitPlate"
+		waitPlate.Size = UDim2.new(1, -20, 0, 44 + 6 + 44) -- spans the Select and Skip rows
+		waitPlate.AnchorPoint = Vector2.new(0.5, 1)
+		waitPlate.Position = UDim2.new(0.5, 0, 1, -10)
+		waitPlate.Font = Enum.Font.GothamMedium
+		waitPlate.TextSize = 15
+		waitPlate.TextWrapped = true
+		waitPlate.TextColor3 = Color3.fromRGB(235, 222, 195)
+		waitPlate.Text = ""
+		waitPlate.ZIndex = 11
+		waitPlate.Visible = false
+		waitPlate.Parent = panel
+		plateOn(waitPlate)
 		-- Clean button faces: the deferred inner rim read as a dark arc under the label, and any stray thin bar
 		-- (a bracket, rim or leftover strip) is removed so only the label, stroke and gradient remain.
 		for _, b in ipairs({ selectButton, skipButton }) do
@@ -709,6 +724,7 @@ return function(deps)
 			bossLabel = bossLabel,
 			tagLabel = tagLabel,
 			selectButton = selectButton,
+			waitPlate = waitPlate,
 			skipButton = skipButton,
 			-- Bottom-anchored text that moves down (with a shorter card) on cards that have no buttons.
 			shiftables = { roomLabel, bossNameLabel, bossLabel, tagLabel, targetLabel },
@@ -852,6 +868,7 @@ return function(deps)
 	local sideStops = require(script.Parent.SideStopPanel)({
 		root = roundSelectFrame, roundCorner = roundCorner, playClickSfx = playClickSfx,
 	})
+	local marketPanel = require(script.Parent.MapEventPanel).market({ root = roundSelectFrame, roundCorner = roundCorner, playClickSfx = playClickSfx }) -- Nights 4, 7, 10
 	-- Map minigames (dice, card flip, lockpick, trivia); scored on the server.
 	local minigamePanel = require(script.Parent.MinigamePanel)({
 		root = roundSelectFrame, roundCorner = roundCorner, playClickSfx = playClickSfx,
@@ -864,6 +881,7 @@ return function(deps)
 		actionPending = false
 		pcall(roadChoice.update, state)
 		pcall(sideStops.update, state)
+		pcall(marketPanel.update, state)
 		pcall(minigamePanel.update, state)
 
 		-- BUGFIX (Ahmed: "when you complete a night, it should tell you
@@ -1042,6 +1060,8 @@ return function(deps)
 
 			-- Only the round you're actually on gets buttons.
 			entry.selectButton.Visible = isCurrent
+			entry.waitPlate.Visible = not isCurrent
+			entry.waitPlate.Text = isPast and "Cleared. Well played." or "Play the earlier rounds first"
 			entry.skipButton.Visible = isCurrent and state.canSkipRound == true
 			entry.skipButton.Text = isCurrent and SkipPlate.text(state.currentRoundSkipTag) or "Skip" -- the Tag and its kind line, before you tap
 
@@ -1049,7 +1069,7 @@ return function(deps)
 			-- and make the card that much shorter so it ends just under the Target plaque
 			-- (the active card keeps the full 620px for Select and Skip).
 			-- All three cards share ONE size (user feedback); state shows through stroke, tint and medal.
-			local drop = isCurrent and 0 or NO_BUTTON_DROP -- no buttons: text block settles to the bottom, no dead black space
+			local drop = 0 -- every card keeps the same plate rows, so the Target plates line up across the three cards -- no buttons: text block settles to the bottom, no dead black space
 			local stroke = entry.panel:FindFirstChildOfClass("UIStroke")
 			if stroke then
 				if isCurrent then

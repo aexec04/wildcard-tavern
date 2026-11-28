@@ -32,7 +32,7 @@ PopupLayers.FULL_SCREEN = {
 -- A test scans src/Client for every `Name = "...Backdrop"` and fails when one is in neither list, so a new page cannot be forgotten.
 PopupLayers.PARTIAL = {
 	Backdrop = true, -- FlairDressingRoom inner dimmer
-	RoadChoiceBackdrop = true, ReplayConfirmBackdrop = true, DeckTrackerBackdrop = true, QuitConfirmBackdrop = true,
+	RoadChoiceBackdrop = true, MarketBackdrop = true, ReplayConfirmBackdrop = true, DeckTrackerBackdrop = true, QuitConfirmBackdrop = true,
 	SeedRunBackdrop = true, ConfirmBackdrop = true, HowToPlayBackdrop = true, VictoryBackdrop = true,
 	NightVictoryBackdrop = true, HandRefBackdrop = true, MusicBackdrop = true, OverlayQueueBackdrop = true,
 	ShopBackdrop = true, DailyLeaderboardBackdrop = true, BoonsPageBackdrop = true,

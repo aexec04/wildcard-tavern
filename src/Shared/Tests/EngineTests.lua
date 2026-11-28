@@ -57598,15 +57598,48 @@ table.insert(tests, { name = "Counter offers rest on a felt tray: the tray is re
 	end
 end })
 
+table.insert(tests, { name = "Map event screens: Shrine button and Market window wording, button state and card list follow the server view", fn = function()
+	local R = require(script.Parent.Parent.Engine.MapEventRules)
+	local ME = require(script.Parent.Parent.Engine.MapEvents)
+	expectTrue(R.shrineButton(nil, 10) == nil, "no shrine view, no button")
+	local on = R.shrineButton({ cost = 3, used = false }, 3)
+	expectTrue(on.enabled and on.label:find("3 Tips", 1, true) ~= nil, "affordable shrine is enabled and names its price")
+	expectTrue(not R.shrineButton({ cost = 3, used = false }, 2).enabled, "too few Tips disables it")
+	expectTrue(R.shrineButton({ cost = 3, used = false }, 2).note:find("Need 3", 1, true) ~= nil, "and says what is missing")
+	expectTrue(not R.shrineButton({ cost = 3, used = true }, 50).enabled, "a used shrine stays shut")
+	local deck = {
+		{ rank = 5, suit = "Spades", status = "draw" }, { rank = 5, suit = "Spades", status = "hand" },
+		{ rank = 9, suit = "Hearts", status = "draw" }, { rank = 9, suit = "Clubs", mark = "lucky", status = "draw" },
+		{ hidden = true, status = "draw" },
+	}
+	local cards = R.marketCards(deck)
+	expectEqual(#cards, 2, "marked and hidden cards are not offered, duplicates fold into one entry")
+	expectEqual(cards[1].suit, "Hearts", "suit order first")
+	expectEqual(cards[2].count, 2, "the count of the folded duplicate is kept")
+	local st = { night = 4, round = 1, tips = 6 }
+	local view = ME.marketView(st, "roundSelect")
+	local w = R.marketWindow(view, st.tips)
+	expectEqual(#w.marks, 3, "three marks on offer")
+	expectTrue(w.canAfford and w.line:find(tostring(ME.MARKET_PRICE), 1, true) ~= nil, "the line names the price")
+	expectTrue(not R.marketWindow(view, 1).canAfford, "too few Tips disables the marks")
+	expectTrue(R.marketWindow(nil, 9) == nil, "no market, no window")
+	for _, str in ipairs({ on.label, on.note, w.title, w.line, w.note }) do
+		expectTrue(not str:find("\226\128\148", 1, true) and not str:find("--", 1, true), "no em dash or double dash: " .. str)
+		expectTrue(not str:lower():find("balatro", 1, true), "no banned word")
+	end
+	local probe = io and io.open and io.open("src/Client/MapEventPanel.lua", "r")
+	if probe then
+		local src = probe:read("*a"); probe:close()
+		expectTrue(src:find("Rem.MapEvent", 1, true) == nil and src:find('FindFirstChild("MapEvent")', 1, true) ~= nil, "fires only the server judged MapEvent remote")
+		expectTrue(not src:find("tips%s*=%s*") and not src:find("%.tips%s*=%s*"), "the client never writes Tips")
+		local cp = io.open("src/Client/ChoicePanel.lua", "r"):read("*a")
+		expectTrue(cp:find("MapEventPanel", 1, true) ~= nil, "ChoicePanel shows the Shrine button")
+		local rs = io.open("src/Client/RoundSelect.lua", "r"):read("*a")
+		expectTrue(rs:find("MapEventPanel", 1, true) ~= nil, "Round Select shows the Market chip")
+		for size in src:gmatch("TextSize = (%d+)") do
+			expectTrue(tonumber(size) >= 15, "text 15 px or larger, found " .. size)
+		end
+	end
+end })
+
 return tests
-
-
-
-
-
-
-
-
-
-
-
