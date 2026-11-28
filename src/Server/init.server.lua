@@ -2848,6 +2848,7 @@ end)
 -- first round is played or skipped), only for a stop that follows the current one, never on a seeded run.
 Rem.ChooseRoad.OnServerEvent:Connect(function(player, stopId)
 	if not RateLimit.allow(player.UserId, "Rem.ChooseRoad", os.clock()) then return end
+	if not require(Engine.MapBeatRules).validRoadId(stopId) then return end -- a payload that is not a plain stop id never reaches the road rules
 	local session = sessions[player]
 	if not session or session.choice then
 		return
