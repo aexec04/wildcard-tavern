@@ -170,7 +170,7 @@ function DailyRewardsPanel.init(deps)
 	constraint.Parent = panel
 
 	local R = DailyPlateLayout.rows()
-	label(panel, { Size = UDim2.new(1, -112, 0, 44), Position = UDim2.fromOffset(56, 8), Text = "Daily Rewards", TextSize = 26 }) -- 56 px clear each side: the round X sits at the right
+	local titleLabel = label(panel, { Size = UDim2.new(1, -112, 0, 44), Position = UDim2.fromOffset(56, 8), Text = "Daily Rewards", TextSize = 26 }) -- 56 px clear each side: the round X sits at the right
 	local streak = label(panel, { Name = "Streak", Size = UDim2.new(1, -40, 0, R.streak.h), Position = UDim2.fromOffset(20, R.streak.y), Text = "", TextSize = 18, TextColor3 = GOLD })
 
 	local row = Instance.new("ScrollingFrame") -- the seven day cards: 720 px of tiles, scrolled sideways when the plate is narrower
@@ -226,7 +226,7 @@ function DailyRewardsPanel.init(deps)
 	deps.polishButton(close, 10)
 
 	ui = {
-		backdrop = backdrop, panel = panel, row = row, streak = streak, next = nextLabel, countdown = countdown,
+		backdrop = backdrop, panel = panel, title = titleLabel, row = row, streak = streak, next = nextLabel, countdown = countdown,
 		getLatestState = deps.getLatestState, roundCorner = deps.roundCorner, playClickSfx = deps.playClickSfx,
 		popIn = deps.popIn, popOut = deps.popOut,
 	}
@@ -254,6 +254,7 @@ function DailyRewardsPanel.open()
 	OverlayManager.closeAllExcept("dailyRewards")
 	refresh()
 	ui.popIn(ui.backdrop, ui.panel)
+	pcall(function() require(script.Parent.FullScreenSkin).apply(ui.panel, { title = ui.title }) end) -- the Card Set's plate (classic keeps the wood)
 end
 
 function DailyRewardsPanel.update(_state)
