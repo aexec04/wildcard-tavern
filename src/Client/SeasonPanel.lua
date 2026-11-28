@@ -230,6 +230,7 @@ function SeasonPanel.init(deps)
 		end)
 	end)
 
+	local PREMIUM_FILL = Color3.fromRGB(120, 82, 32) -- the Kit word is cream: a deep gold-brown plate holds it at 6:1 (the old light gold gave 1.9:1)
 	local premiumButton = Instance.new("TextButton")
 	premiumButton.Size = UDim2.fromOffset(200, SeasonTrack.BUTTON_H)
 	premiumButton.AnchorPoint = Vector2.new(1, 0)
@@ -237,7 +238,7 @@ function SeasonPanel.init(deps)
 	premiumButton.Font = Enum.Font.GothamBold
 	premiumButton.TextSize = 16
 	premiumButton.TextColor3 = INK
-	premiumButton.BackgroundColor3 = GOLD
+	premiumButton.BackgroundColor3 = PREMIUM_FILL
 	premiumButton.Text = "Premium"
 	premiumButton.ZIndex = 43
 	premiumButton.Visible = false
@@ -483,11 +484,11 @@ function SeasonPanel.init(deps)
 			end
 			if view.premium.owned then
 				premiumButton.Text = "Premium owned"
-				premiumButton.BackgroundColor3 = Color3.fromRGB(176, 190, 140)
+				premiumButton.BackgroundColor3 = Color3.fromRGB(62, 100, 56) -- cream word at 6:1
 			else
 				local price = row2 and require(script.Parent.StorePanel).priceText(row2) or "Coming soon"
 				premiumButton.Text = "Get Premium"
-				premiumButton.BackgroundColor3 = GOLD
+				premiumButton.BackgroundColor3 = PREMIUM_FILL
 				deps.addTooltip(premiumButton, "Premium row: " .. table.concat(view.premium.perks or {}, ", ") .. ". " .. price .. ". Looks only, never changes your score.")
 			end
 		end
