@@ -125,9 +125,7 @@ function FlairRoomLayout.rects(W, H)
 	local narrow = FlairRoomLayout.isNarrow(W)
 	local m = compact and 10 or 16
 	local gap = compact and 8 or 12
-	-- a portrait phone stacks the header: the title, the info line wrapped under it, then the Flair Bundle plate (the title had 90 px beside the plate)
-	local stacked = narrow and W < 500
-	local topH = stacked and 120 or (compact and 58 or 68)
+	local topH = compact and 58 or 68
 	local bottomH = compact and 46 or 54
 	local cy, ch, cw = topH, H - topH - bottomH, W - 2 * m
 	local pad = compact and 8 or 10
@@ -152,43 +150,15 @@ function FlairRoomLayout.rects(W, H)
 	local detail = { x = plate.x + pad, y = mirror.y + mirror.h + gap, w = plate.w - 2 * pad, h = plate.y + plate.h - pad - (mirror.y + mirror.h + gap) }
 	-- the Flair Bundle button ends left of the round Close X (44 px disc, 8 px in from the corner) and is wide enough for "Flair Bundle: Free in Studio"
 	local xClear = 52 + 8
-	local btnW = stacked and (W - 2 * m - xClear) or (narrow and 180 or 240) -- short landscape phones: the title keeps about 370 px
+	local btnW = narrow and math.max(110, W - 2 * m - xClear - 100) or 240
 	local btnH = narrow and math.min(44, topH - 6) or 34
-	local titleR = { x = m, y = 4, w = W - 2 * m - xClear - btnW - 10, h = topH - 6 }
-	local bundleR = { x = W - xClear - btnW, y = math.floor((topH - btnH) / 2), w = btnW, h = btnH }
-	if stacked then
-		titleR = { x = m, y = 4, w = W - 2 * m - xClear, h = 64 }
-		bundleR = { x = m, y = 72, w = btnW, h = btnH }
-	end
 	return {
-		compact = compact, narrow = narrow, stacked = stacked, margin = m, gap = gap, pad = pad, topH = topH, bottomH = bottomH,
-		title = titleR,
-		bundle = bundleR,
+		compact = compact, narrow = narrow, margin = m, gap = gap, pad = pad, topH = topH, bottomH = bottomH,
+		title = { x = m, y = 4, w = W - 2 * m - xClear - btnW - 10, h = topH - 6 },
+		bundle = { x = W - xClear - btnW, y = math.floor((topH - btnH) / 2), w = btnW, h = btnH },
 		tabs = tabs, grid = grid, plate = plate, mirror = mirror, detail = detail,
 		close = { x = math.floor((W - 110) / 2), y = H - bottomH + math.floor((bottomH - 34) / 2), w = 110, h = 34 },
 	}
-end
-
--- Title and info line sizes for the title rect (w px wide). Wide: one line each. Stacked (portrait phone): the info line wraps to two 15 px lines.
--- Text widths use 0.58 em per character, a little wider than Gotham.
-FlairRoomLayout.TITLE_TEXT, FlairRoomLayout.SUB_TEXT = "Flair: the Dressing Room", "Looks only. Flair never changes your score."
-function FlairRoomLayout.titleParts(titleW, stacked)
-	local tSize = math.max(15, math.min(28, math.floor(titleW / (#FlairRoomLayout.TITLE_TEXT * 0.58))))
-	local oneLine = titleW >= #FlairRoomLayout.SUB_TEXT * 0.58 * 16
-	local sSize = oneLine and 16 or 15
-	local wrapped = stacked or not (titleW >= #FlairRoomLayout.SUB_TEXT * 0.58 * sSize)
-	return { titleSize = tSize, titleH = stacked and 30 or 34, subSize = sSize, subWrapped = wrapped, subY = stacked and 30 or 34, subH = stacked and 34 or 18 }
-end
-
--- The live preview glass (w x h px): a caption row on top, the sample score and the "You" name under it. A short glass (a phone's 70 px) stacks
--- them with no overlap; a tall one keeps the old proportions. Returns { short, score = { y, h }, name = { y, h }, scoreMax }.
-function FlairRoomLayout.mirrorParts(w, h)
-	if h >= 110 then
-		return { short = false, score = { y = 0.25 * h, h = 0.3 * h }, name = { y = 0.74 * h - 0.07 * h, h = 0.14 * h } }
-	end
-	local capH, nameH = 24, 20
-	local scoreH = math.max(18, h - capH - nameH - 6)
-	return { short = true, score = { y = capH, h = scoreH }, name = { y = capH + scoreH + 2, h = nameH }, scoreMax = scoreH - 2 }
 end
 
 -- n category tabs inside the tabs rect: stacked in a column, or side by side in a row when narrow.

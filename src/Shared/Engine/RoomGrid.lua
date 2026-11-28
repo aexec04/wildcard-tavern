@@ -6,7 +6,7 @@
 	RoomGrid.rects(sections, w, h, cols) -> { spots = { [id] = { object, plate, hit } }, order, cols, rows }
 	    sections = { { id, aspect } }: aspect = the object's width over its height. Rects are in the room's pixels.
 	RoomGrid.plateText(label, found, total)  "Recipes 3/24"
-	RoomGrid.plateTextSize(plateW)           16, or 15 on a narrow plate (never below 15)
+	RoomGrid.plateTextSize(plateW)           16, or 14 on a narrow plate (never below 14)
 	RoomGrid.inside(r, w, h) / RoomGrid.intersects(a, b)
 ]]
 
@@ -24,7 +24,7 @@ function M.plateText(label, found, total)
 end
 
 function M.plateTextSize(plateW)
-	return plateW >= 180 and 16 or 15
+	return plateW >= 180 and 16 or 14
 end
 
 local function union(a, b)
@@ -91,19 +91,6 @@ local function paintedFit(spec, w, h, contain)
 		-- rad: corner radius of the hover highlight (the highlight is exactly `object`; `hit` is the same rect, never below 44 px here)
 		local rad = math.max(0, math.min(M.PAINTED_RADIUS * iw, obj.w / 2, obj.h / 2))
 		spots[id] = { object = obj, plate = { x = px, y = py, w = plateW, h = M.PLATE_H }, hit = obj, rad = rad }
-	end
-	-- spec.cols: the plates of one row of objects share ONE height (the lowest one in the row), so the names line up like shelf labels
-	if spec.cols and spec.cols > 0 then
-		for r0 = 1, #spec.order, spec.cols do
-			local lowest = 0
-			for i = r0, math.min(#spec.order, r0 + spec.cols - 1) do
-				local sp = spots[spec.order[i]]
-				if sp.plate.y >= sp.object.y + sp.object.h then lowest = math.max(lowest, sp.plate.y) else lowest = nil break end
-			end
-			if lowest and lowest + M.PLATE_H <= h then
-				for i = r0, math.min(#spec.order, r0 + spec.cols - 1) do spots[spec.order[i]].plate.y = lowest end
-			end
-		end
 	end
 	return { image = { x = ix, y = iy, w = iw, h = ih }, spots = spots, order = spec.order, ok = ok, contained = contain == true }
 end

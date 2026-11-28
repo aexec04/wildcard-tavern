@@ -58,7 +58,7 @@ function StatsRoom.new(ctx)
 		local l = Instance.new("TextLabel")
 		l.BackgroundTransparency = 1
 		l.Font = Enum.Font.GothamBold
-		l.TextSize = 15
+		l.TextSize = 14
 		l.TextColor3 = INK
 		l.TextTransparency = 0
 		l.TextStrokeTransparency = 1
@@ -179,7 +179,7 @@ function StatsRoom.new(ctx)
 		if not (lp and room.page > 1) and lp then turnButton(lp, "PageSink", 0) end
 		if not (rp and room.page < PAGES) and rp then turnButton(rp, "PageSink2", 0) end
 		local function hint(page, txt, align)
-			text(layer, { x = page.x + 8, y = page.y + page.h - 22, w = page.w - 16, h = 18 }, { Text = txt, Font = Enum.Font.GothamMedium, TextSize = 15, TextColor3 = INK_DIM, TextXAlignment = align, TextWrapped = false })
+			text(layer, { x = page.x + 8, y = page.y + page.h - 22, w = page.w - 16, h = 18 }, { Text = txt, Font = Enum.Font.GothamMedium, TextSize = 14, TextColor3 = INK_DIM, TextXAlignment = align, TextWrapped = false })
 		end
 		if rp and room.page < PAGES then hint(rp, "Turn page  >", Enum.TextXAlignment.Right) end
 		if lp and room.page > 1 then hint(lp, "<  Turn back", Enum.TextXAlignment.Left) end

@@ -8,8 +8,7 @@
 local PanelLayout = {}
 
 PanelLayout.TAB_H = 44 -- Back and the page tabs are 44 px touch targets (the wide group tabs above them stay 34 px to keep the page body tall)
-PanelLayout.GROUP_H = 34 -- the painted group tab; its invisible hit button is GROUP_HIT_H (44 px, 3 px above the strip and 7 px under the tab)
-PanelLayout.GROUP_HIT_H = 44
+PanelLayout.GROUP_H = 34
 PanelLayout.STRIP_BOTTOM = 3 + 34 + 44 -- group tabs (y 3 to 37) plus the page tab ribbons (y 37 to 81)
 PanelLayout.STRIP_NUDGE = 40
 PanelLayout.BACK_W, PanelLayout.BACK_H = 84, 44 -- the "< Back" plate at the strip's left edge, as tall as the tabs; the tab rows start at BACK_ROW_X

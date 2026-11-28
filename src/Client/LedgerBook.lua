@@ -573,7 +573,7 @@ function LedgerBook.build(deps, desk)
 	end
 
 	-- ===== page painting, tabs, turning =====
-	local tabButtons, tabLimits = {}, {}
+	local tabButtons = {}
 	local function paintSide(side, state)
 		local stats = state and state.runStats or {}
 		local page = pageOf(side)
@@ -605,25 +605,13 @@ function LedgerBook.build(deps, desk)
 	local T = Layout.TABS
 	local function paintTabs()
 		local ls = ledgerSkin()
-		local dw, dh = desk.AbsoluteSize.X, desk.AbsoluteSize.Y
-		local phone = dw > 0 and dw < Layout.PHONE_W and Layout.phoneTabs(dw, dh, R.bookCompact, Pages.PAGES) or nil
 		for i, b in ipairs(tabButtons) do
 			local on = i == pageIndex
 			b.BackgroundColor3 = ls and (on and ls.tabOn or ls.tabOff) or (on and Color3.fromRGB(150, 44, 44) or Color3.fromRGB(108, 34, 34))
 			b.TextColor3 = ls and ls.tabInk or (on and Color3.fromRGB(255, 236, 190) or Color3.fromRGB(224, 196, 168))
-			if phone then -- a phone: 44 px plates on the desk (Engine/LedgerLayout.phoneTabs), the words at 15 px
-				local r = phone.rects[i]
-				b.Parent = desk
-				b.Position, b.Size = UDim2.fromOffset(r.x, r.y), UDim2.fromOffset(r.w, r.h)
-				b.TextScaled, b.TextWrapped, b.TextSize = false, phone.wrap, 15
-				tabLimits[i].MaxTextSize, tabLimits[i].MinTextSize = 15, 15
-			else
-				b.Parent = book
-				b.Size = UDim2.fromScale(T.w + (on and 0.012 or 0), T.h)
-				b.Position = UDim2.fromScale(T.x, T.y + (i - 1) * T.step)
-				b.TextScaled, b.TextWrapped = true, false
-				tabLimits[i].MaxTextSize, tabLimits[i].MinTextSize = 14, 8
-			end
+			local wide = book.AbsoluteSize.X > 0 and book.AbsoluteSize.X < 700 and 1.7 or 1 -- on a phone the ribbons hang out wider so the words fit on one line
+			b.Size = UDim2.fromScale(T.w * wide + (on and 0.012 or 0), T.h)
+			b.Position = UDim2.fromScale(T.x, T.y + (i - 1) * T.step)
 		end
 	end
 
@@ -901,7 +889,6 @@ function LedgerBook.build(deps, desk)
 		local tabLimit = Instance.new("UITextSizeConstraint")
 		tabLimit.MaxTextSize, tabLimit.MinTextSize = 14, 8
 		tabLimit.Parent = tab
-		tabLimits[i] = tabLimit
 		tab.Text = name
 		tab.BorderSizePixel = 0
 		tab.AutoButtonColor = true
@@ -956,7 +943,6 @@ function LedgerBook.build(deps, desk)
 	end
 
 	paintTabs()
-	desk:GetPropertyChangedSignal("AbsoluteSize"):Connect(paintTabs) -- phone or wide ribbons follow the desk size
 	return api
 end
 

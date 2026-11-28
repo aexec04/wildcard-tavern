@@ -12,8 +12,6 @@
 	M.calmWrites(on)    what the Calm mode switch sets: reduceMotion, reduceFlashing and reduceShake
 ]]
 
-local TextFit = require(script.Parent.TextFit)
-
 local M = {}
 
 -- Five groups (Sound and Music are not here: they live only under the speaker icon in the gear menu). Accessibility leads so Calm mode stays the first row (two taps from the table); the Account group ends with the Codes box,
@@ -81,40 +79,6 @@ function M.accountRects(scrollW)
 	row(A.perRow, 0)
 	row(A.secondRow, A.plateH + 8)
 	return rects, 2 * A.plateH + 8
-end
-
--- Phone and small window fit. The panel is half the screen on a wide window, never narrower than MIN_PANEL_W, and never wider than the
--- screen less 8 px each side (360 wide: 344). Rows grow with their words (rowHeight): a description that needs three lines gets three lines
--- of room, and below STACK_BELOW px of row width the value button drops under the words instead of sitting beside them.
-M.MIN_PANEL_W = 520
-M.SIDE_MARGIN = 8
-M.STACK_BELOW = 420
-M.LINE_H = 17 -- one 15 px line of a description
-M.SCROLLBAR = 8
-function M.fit(W, H)
-	local P = M.PANEL
-	local pw = math.max(math.floor(W * P.fw), math.min(W - 2 * M.SIDE_MARGIN, M.MIN_PANEL_W))
-	pw = math.min(pw, W)
-	local rowsW = pw - 2 * P.sidePad - M.SCROLLBAR
-	return { w = pw, fw = pw / W, fy = P.fy, fh = P.fh, rowsW = rowsW, stacked = rowsW < M.STACK_BELOW }
-end
-
--- Lines a wrapped text needs in w px at `size` (Merriweather runs wider than TextFit's 0.56 em, and a wrapped line wastes some room)
-function M.textLines(text, w, size)
-	local lines = 0
-	for line in ((text or "") .. "\n"):gmatch("(.-)\n") do
-		lines = lines + TextFit.lines(line, (size or 15) * 1.15, math.max(40, w))
-	end
-	return lines
-end
-
--- Height of a switch row: the title line, the description lines, and (stacked) the button under them. Never under the 62 px of a two line row.
-function M.rowHeight(desc, rowsW)
-	local stacked = rowsW < M.STACK_BELOW
-	local textW = rowsW - (stacked and 8 or M.PANEL.textGutter)
-	local h = 22 + M.textLines(desc, textW, 15) * M.LINE_H + 4
-	if stacked then h = h + M.SWITCH.h + 8 end
-	return math.max(M.PANEL.rowH, h), stacked
 end
 
 function M.panelRects(W, H)
