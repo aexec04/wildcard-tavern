@@ -53,6 +53,7 @@ RunOverSkins.SETS = {
 	},
 }
 local ROLL = {
+	{ "festival_night", { 255, 170, 80 }, fr(228, 263, 129, 149), bn(983, 386) },
 }
 for _, row in ipairs(ROLL) do
 	local def = set(row[2], row[3], row[4])
