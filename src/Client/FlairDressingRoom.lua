@@ -172,7 +172,7 @@ function FlairDressingRoom.build(deps, panel)
 	local titleBox = bind(make("Frame", panel, { Name = "TitleBox", BackgroundTransparency = 1 }), function(r) return r.title end)
 	local titleLabel = make("TextLabel", titleBox, { Size = UDim2.new(1, 0, 0, 34), TextSize = 28, Text = "Flair: the Dressing Room",
 		TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
-	make("TextLabel", titleBox, { Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 22), Font = Enum.Font.GothamMedium, TextSize = 16,
+	local subLabel = make("TextLabel", titleBox, { Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 22), Font = Enum.Font.GothamMedium, TextSize = 16,
 		Text = "Looks only. Flair never changes your score.", TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
 
 	local bundleButton = bind(make("TextButton", panel, { Name = "FlairBundle", TextSize = 15, TextWrapped = true, TextColor3 = INK, BackgroundColor3 = GOLD, BackgroundTransparency = 0,
@@ -259,6 +259,18 @@ function FlairDressingRoom.build(deps, panel)
 		local glassW = math.max(1, mirror.AbsoluteSize.X - 12)
 		scoreBase = math.clamp(math.floor(math.min(math.max(36, mirror.AbsoluteSize.Y * 0.2), glassW / 4.8)), 15, 56)
 		nameBase = math.clamp(math.floor(math.min(mirror.AbsoluteSize.Y * 0.09, glassW / 5.5)), 15, 26)
+		-- a short glass (a phone's 70 px) stacks the caption, the sample number and the name so none shares area
+		local mw = mirror.AbsoluteSize.X > 0 and mirror.AbsoluteSize.X or R.mirror.w
+		local mh = mirror.AbsoluteSize.Y > 0 and mirror.AbsoluteSize.Y or R.mirror.h
+		local mp = Layout.mirrorParts(mw, mh)
+		if mp.short then
+			stageScore.AnchorPoint, stageScore.Position, stageScore.Size = Vector2.new(0, 0), UDim2.fromOffset(0, mp.score.y), UDim2.new(1, 0, 0, mp.score.h)
+			stageName.AnchorPoint, stageName.Position, stageName.Size = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, mp.name.y), UDim2.new(0.5, 0, 0, mp.name.h)
+			scoreBase = math.max(15, math.min(scoreBase, math.floor(mp.scoreMax)))
+		else
+			stageScore.AnchorPoint, stageScore.Position, stageScore.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.4), UDim2.fromScale(1, 0.3)
+			stageName.AnchorPoint, stageName.Position, stageName.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.74), UDim2.new(0.5, 0, 0.14, 0)
+		end
 		stageScore.TextSize = scoreBase
 		stageName.TextSize = nameBase
 	end
@@ -720,7 +732,13 @@ function FlairDressingRoom.build(deps, panel)
 			previewingLabel.Position, previewingLabel.Size, previewingLabel.TextXAlignment = UDim2.new(0.4, 0, 0, 4), UDim2.new(0.6, -10, 0, 20), Enum.TextXAlignment.Right
 		end
 		for _, entry in ipairs(placed) do setRect(entry.inst, entry.fn(R)) end
-		titleLabel.TextSize = R.compact and 24 or 28
+		do -- the title and the info line follow their rect: smaller words, and the info line wraps on a portrait phone (it had 90 px)
+			local tp = Layout.titleParts(R.title.w, R.stacked)
+			titleLabel.TextSize, titleLabel.Size = tp.titleSize, UDim2.new(1, 0, 0, tp.titleH)
+			subLabel.Position, subLabel.Size, subLabel.TextSize = UDim2.fromOffset(0, tp.subY), UDim2.new(1, 0, 0, tp.subH), tp.subSize
+			subLabel.TextWrapped = tp.subWrapped
+			subLabel.TextTruncate = tp.subWrapped and Enum.TextTruncate.None or Enum.TextTruncate.AtEnd
+		end
 		sizeStageText()
 		truncatedLabels = 0
 		if #drawers > 0 then FlairDressingRoom._rebuild() end

@@ -228,8 +228,6 @@ end
 
 -- Known findings per page and size (see reportBudget). Counts only go down.
 M.BUDGETS = {
-	-- The Flair title and mirror labels on a phone (the Stats book tabs are 44 px plates now).
-	statsFlair = { ["Flair 360x640"] = 3, ["Flair 640x360"] = 3 },
 	cardSets = {},
 	-- The three Tome group tabs are 34 px tall (44 px broke the painted-scene fit at 1280x720): a reported exception.
 	tabs = { ["tabs 360x640"] = 9, ["tabs 640x360"] = 9, ["tabs 1280x720"] = 9, ["tabs 1920x1080"] = 9 },
@@ -528,7 +526,31 @@ table.insert(tests, { name = "Layout sweep: Stats ledger and Flair dressing room
 			for _, f in ipairs(res) do found[#found + 1] = page .. " " .. size[1] .. "x" .. size[2] .. " " .. f end
 		end
 	end
-	reportBudget("Stats and Flair", found, seen, M.BUDGETS.statsFlair, 3)
+	report("Stats and Flair", found, seen, 3)
+end })
+
+table.insert(tests, { name = "Flair on a phone: the title and info line fit their rect (stacked on a portrait phone), the preview glass stacks caption, number and name without overlap", fn = function()
+	local FL = require(Engine.FlairRoomLayout)
+	for _, size in ipairs({ { 320, 520 }, { 336, 578 }, { 640, 298 }, { 1280, 658 }, { 1920, 1018 } }) do
+		local W, H = size[1], size[2]
+		local r = FL.rects(W, H)
+		local tp = FL.titleParts(r.title.w, r.stacked)
+		expectTrue(tp.titleSize >= 15 and tp.subSize >= 15, "title text 15 px or more at " .. W)
+		expectTrue(textWidth(FL.TITLE_TEXT, tp.titleSize) <= r.title.w + 2, "the Flair title fits its rect at " .. W .. " (needs " .. textWidth(FL.TITLE_TEXT, tp.titleSize) .. " of " .. r.title.w .. ")")
+		if tp.subWrapped then
+			local lines = wrapLines(FL.SUB_TEXT, tp.subSize, r.title.w)
+			expectTrue(lines * (tp.subSize + 2) <= tp.subH + 4 and tp.subY + tp.subH <= r.title.h, "the wrapped info line (" .. lines .. " lines) fits at " .. W)
+		else
+			expectTrue(textWidth(FL.SUB_TEXT, tp.subSize) <= r.title.w + 2, "the info line fits one line at " .. W)
+		end
+		expectEqual(r.stacked, W < 500, "only a portrait phone stacks the header")
+		expectEqual(overlap(r.title, r.bundle), 0, "title and bundle plate apart at " .. W)
+		expectTrue(r.bundle.h >= 44 or not r.narrow, "the bundle plate is 44 px on a phone")
+		local mp = FL.mirrorParts(r.mirror.w, r.mirror.h)
+		if mp.short then
+			expectTrue(mp.score.y >= 24 and mp.name.y >= mp.score.y + mp.score.h and mp.name.y + mp.name.h <= r.mirror.h, "short glass: caption row, number, name stack inside " .. r.mirror.h .. " px at " .. W)
+		end
+	end
 end })
 
 table.insert(tests, { name = "Stats book on a phone: the three page tabs are 44 px plates (a row above the book, or a column beside it), 15 px words, clear of the title and the book", fn = function()
