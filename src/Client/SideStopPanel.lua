@@ -56,6 +56,8 @@ return function(deps)
 		return b
 	end
 
+	-- The chips live on the Round Select strip (Client/MapStrip) as 44 px icon plates; without a strip host they keep the old top left row.
+	local eventHost = deps.eventHost
 	local chipRow = Instance.new("Frame")
 	chipRow.Name = "SideStopChips"
 	chipRow.BackgroundTransparency = 1
@@ -217,12 +219,46 @@ return function(deps)
 			openId = nil
 			return
 		end
-		chipRow.Visible = true
+		chipRow.Visible = eventHost == nil
 		for i, entry in ipairs(list) do
-			local chip = button(chipRow, {
-				LayoutOrder = i, Size = UDim2.fromOffset(210, 38), Text = entry.icon .. " " .. entry.name, ZIndex = 8,
-				BackgroundColor3 = GOLD, TextColor3 = INK,
-			})
+			local chip
+			if eventHost then -- a dark wood plate with gold trim and the stop's painted icon; the name is its tooltip
+				chip = button(eventHost, {
+					Name = "SideStop_" .. tostring(entry.id), LayoutOrder = i, Size = UDim2.fromOffset(44, 44), Text = "", ZIndex = 9,
+					BackgroundColor3 = Color3.fromRGB(58, 40, 26), AutoButtonColor = false,
+				})
+				local edge = Instance.new("UIStroke")
+				edge.Color = Color3.fromRGB(200, 160, 84)
+				edge.Thickness = 2
+				edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+				edge.Parent = chip
+				local key = entry.side == "minigame" and ("game_" .. tostring(entry.game)) or ("side_" .. tostring(entry.side))
+				local artId
+				pcall(function() artId = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ContentArt")).getImageId("map_nodes", key) end)
+				local pic = Instance.new("ImageLabel")
+				pic.Name = "Art"
+				pic.BackgroundTransparency = 1
+				pic.Active = false
+				pic.Image = artId or ""
+				pic.ScaleType = Enum.ScaleType.Fit
+				pic.Position, pic.Size = UDim2.fromOffset(6, 6), UDim2.fromOffset(32, 32)
+				pic.ZIndex = 10
+				pic.Parent = chip
+				roundCorner(pic, 6)
+				if not artId then -- no picture: a gold diamond, never a raw character
+					pic.BackgroundTransparency = 0
+					pic.BackgroundColor3 = GOLD
+					pic.Rotation = 45
+					pic.Size = UDim2.fromOffset(18, 18)
+					pic.Position = UDim2.fromOffset(13, 13)
+				end
+				chip:SetAttribute("TipText", entry.name)
+			else
+				chip = button(chipRow, {
+					LayoutOrder = i, Size = UDim2.fromOffset(210, 38), Text = entry.icon .. " " .. entry.name, ZIndex = 8,
+					BackgroundColor3 = GOLD, TextColor3 = INK,
+				})
+			end
 			chip.MouseButton1Click:Connect(function()
 				playClickSfx()
 				if entry.side == "minigame" then

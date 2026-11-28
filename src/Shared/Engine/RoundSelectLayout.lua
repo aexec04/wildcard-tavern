@@ -13,7 +13,8 @@ local CardFit = require(script.Parent.CardFit)
 local M = {}
 
 M.CARD_W, M.CARD_H, M.MAX_FIT, M.MIN_FIT = 340, 620, 1.25, 0.4
-M.ROW_TOP, M.ROW_SIDE, M.ROW_BOTTOM = 104, 20, 72 -- 72 bottom keeps the 48 px Daily strip (12 px margin, 8 px gap) clear of the cards
+M.ROW_TOP, M.ROW_SIDE, M.ROW_BOTTOM = 104, 20, 72
+M.ROW_TOP_FULL = 132 -- full size windows: the header is the title, the subtitle and the 48 px strip under it (Engine/RoundStripLayout); compact windows keep ROW_TOP, their strip is one button beside the title -- 72 bottom keeps the 48 px Daily strip (12 px margin, 8 px gap) clear of the cards
 M.STRIP_RESERVE = 68 -- the band the tooltip also stays out of
 M.SELECT_H, M.SKIP_H, M.TARGET_H, M.EDGE = 44, 44, 36, 10 -- SKIP_H is Engine/SkipPlate.HEIGHT
 M.TIPS_W, M.TIPS_H, M.TIPS_RIGHT, M.TIPS_TOP = 150, 34, 20, 18
@@ -38,7 +39,7 @@ M.CW_MAX = 440 -- the widest a full card grows on an ultra wide window
 M.HOVER = 1.05 -- headroom for the 1.04x hovered card
 
 local function fullMetrics(w, h)
-	local rowW, rowH = w - 2 * M.ROW_SIDE, h - M.ROW_TOP - M.ROW_BOTTOM
+	local rowW, rowH = w - 2 * M.ROW_SIDE, h - M.ROW_TOP_FULL - M.ROW_BOTTOM
 	local avail = (rowH - 8) / M.HOVER
 	-- wider cards on wide windows, only while three of them still fit at the scale the height allows
 	local want = math.floor(math.max(M.CARD_W, math.min(M.CW_MAX, M.CARD_W * (w / h) / (16 / 9))))
@@ -48,8 +49,8 @@ local function fullMetrics(w, h)
 	if fitW(cw) < s then cw = M.CARD_W end
 	s = math.max(M.MIN_FIT, math.min(s, fitW(cw)))
 	local tall = math.max(M.CARD_H, math.min(M.CH_MAX, math.floor(avail / s)))
-	local top = M.ROW_TOP + math.max(0, math.floor((rowH - tall * s) / 2))
-	return { compact = false, cardW = cw, cardH = tall, rowTop = M.ROW_TOP, cardTop = top, rowBottom = M.ROW_BOTTOM, scale = s }
+	local top = M.ROW_TOP_FULL + math.max(0, math.floor((rowH - tall * s) / 2))
+	return { compact = false, cardW = cw, cardH = tall, rowTop = M.ROW_TOP_FULL, cardTop = top, rowBottom = M.ROW_BOTTOM, scale = s }
 end
 
 -- { compact, cardW, cardH, rowTop, cardTop, rowBottom, scale } for a screen of w x h.

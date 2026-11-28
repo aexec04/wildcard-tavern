@@ -167,6 +167,9 @@ return function(deps)
 			if tip and tip:IsA("GuiObject") and roundSelectFrame.Visible then tip.Visible = false end
 		end
 		roundSelectFrame:GetPropertyChangedSignal("Visible"):Connect(sync)
+		roundSelectFrame:GetPropertyChangedSignal("Visible"):Connect(function() -- the equipped Card Set's plate fill and trim on the text plates (classic keeps the browns)
+			if roundSelectFrame.Visible then pcall(function() require(script.Parent.FullScreenSkin).plates(roundSelectFrame) end) end
+		end)
 		sync()
 	end
 
@@ -279,8 +282,8 @@ return function(deps)
 
 	-- panelRow: vertically centered so fixed-height cards don't cling to the top.
 	local panelRow = Instance.new("Frame")
-	panelRow.Size = UDim2.new(1, -40, 1, -176) -- 104 header + 72 bottom: the 48 px daily strip lives under the cards (Engine/RoundSelectLayout.ROW_BOTTOM)
-	panelRow.Position = UDim2.new(0, 20, 0, 104)
+	panelRow.Size = UDim2.new(1, -40, 1, -204) -- 132 header (title, subtitle, the strip) + 72 bottom: the 48 px daily strip lives under the cards (Engine/RoundSelectLayout.ROW_BOTTOM)
+	panelRow.Position = UDim2.new(0, 20, 0, 132)
 	panelRow.BackgroundTransparency = 1
 	panelRow.ZIndex = 7
 	panelRow.Parent = roundSelectFrame
@@ -755,8 +758,8 @@ return function(deps)
 		titleLabel.Visible, subtitleLabel.Visible = not phone, not phone
 		titleLabel.TextSize = 34
 		welcomeLabel.Position = UDim2.new(0, 180, 0, phone and 18 or 84) -- on a phone the cards start at 48 px, so the note sits in the free strip above them (it used to hide behind the cards, showing only its two ends)
-		panelRow.Position = UDim2.new(0, 20, 0, on and (phone and RSL.ROW_TOP_PHONE or RSL.ROW_TOP) or RSL.ROW_TOP)
-		panelRow.Size = UDim2.new(1, -40, 1, -((on and (phone and RSL.ROW_TOP_PHONE or RSL.ROW_TOP) or RSL.ROW_TOP) + (on and (phone and RSL.ROW_BOTTOM_PHONE or RSL.ROW_BOTTOM) or RSL.ROW_BOTTOM)))
+		panelRow.Position = UDim2.new(0, 20, 0, on and (phone and RSL.ROW_TOP_PHONE or RSL.ROW_TOP) or RSL.ROW_TOP_FULL)
+		panelRow.Size = UDim2.new(1, -40, 1, -((on and (phone and RSL.ROW_TOP_PHONE or RSL.ROW_TOP) or RSL.ROW_TOP_FULL) + (on and (phone and RSL.ROW_BOTTOM_PHONE or RSL.ROW_BOTTOM) or RSL.ROW_BOTTOM)))
 		tipsChip.Position = UDim2.new(1, -20, 0, phone and RSL.TIPS_TOP_PHONE or RSL.TIPS_TOP)
 		for _, entry in ipairs(roundPanels) do
 			entry.panel.Size = UDim2.new(0, cardWNow, 0, cardHNow)
@@ -842,12 +845,16 @@ return function(deps)
 		root = roundSelectFrame, polishPanel = polishPanel, roundCorner = roundCorner, playClickSfx = playClickSfx,
 	})
 
-	-- WORLD MAP side stops (shop, shrine, rest), chips at the top left of this screen.
-	local sideStops = require(script.Parent.SideStopPanel)({
+	-- The ONE slim strip under the subtitle (Client/MapStrip, rects from Engine/RoundStripLayout): rule badges, the current stop, the road, the
+	-- event plates and the map button. The side stops (shop, shrine, rest, minigames) and the Night Market are icon plates on that strip.
+	local mapStrip = require(script.Parent.MapStrip)({
 		root = roundSelectFrame, roundCorner = roundCorner, playClickSfx = playClickSfx,
+		header = function() return titleLabel.Text, subtitleLabel.Text end,
 	})
-	local marketPanel = require(script.Parent.MapEventPanel).market({ root = roundSelectFrame, roundCorner = roundCorner, playClickSfx = playClickSfx }) -- Nights 4, 7, 10
-	local mapStrip = require(script.Parent.MapStrip)({ root = roundSelectFrame, roundCorner = roundCorner, playClickSfx = playClickSfx }) -- the road strip and the walk after a clear
+	local sideStops = require(script.Parent.SideStopPanel)({
+		root = roundSelectFrame, roundCorner = roundCorner, playClickSfx = playClickSfx, eventHost = mapStrip.eventHost,
+	})
+	local marketPanel = require(script.Parent.MapEventPanel).market({ root = roundSelectFrame, roundCorner = roundCorner, playClickSfx = playClickSfx, eventHost = mapStrip.eventHost }) -- Nights 4, 7, 10
 	-- Map minigames (dice, card flip, lockpick, trivia); scored on the server.
 	local minigamePanel = require(script.Parent.MinigamePanel)({
 		root = roundSelectFrame, roundCorner = roundCorner, playClickSfx = playClickSfx,
@@ -897,7 +904,8 @@ return function(deps)
 			local note = BossRoom.keyNote(state) or BossRoom.branchKeyNote(state) -- the run win Key, or the first clear of a region
 			if note then subtitleLabel.Text = note end
 		end)
-		welcomeLabel.Visible = state.welcomeEase == true
+		welcomeLabel.Visible = false -- the welcome note is a "Welcome Bonus" rule badge on the strip now (Engine/RoundStripLayout.spec)
+		pcall(mapStrip.relayout) -- the title and subtitle are set now: place the strip under them
 		-- Endless Mode has its own header style (shared with the Journey map).
 		titleLabel.TextColor3 = inEndless and ENDLESS_ACCENT or Color3.fromRGB(250, 240, 220)
 		subtitleLabel.TextColor3 = inEndless and ENDLESS_SUB or Color3.fromRGB(220, 205, 185)

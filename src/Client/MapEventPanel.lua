@@ -109,10 +109,51 @@ function MapEventPanel.market(deps)
 	local root, roundCorner = deps.root, deps.roundCorner
 	local playClickSfx = deps.playClickSfx or function() end
 
-	local chip = button(root, {
-		Name = "MarketChip", Position = UDim2.fromOffset(14, 108), Size = UDim2.fromOffset(210, Rules.MIN_TARGET),
-		Text = "Night Market", BackgroundColor3 = GOLD, TextColor3 = INK, ZIndex = 8, Visible = false,
-	}, roundCorner)
+	-- On the Round Select strip (deps.eventHost, Client/MapStrip) the chip is a 44 px dark wood icon plate with the painted market stall and the
+	-- name as its tooltip; without a strip host it keeps the old gold chip.
+	local chip
+	if deps.eventHost then
+		chip = button(deps.eventHost, {
+			Name = "MarketChip", LayoutOrder = 0, Size = UDim2.fromOffset(Rules.MIN_TARGET, Rules.MIN_TARGET), Text = "",
+			BackgroundColor3 = Color3.fromRGB(58, 40, 26), AutoButtonColor = false, ZIndex = 9, Visible = false,
+		}, roundCorner)
+		local edge = Instance.new("UIStroke")
+		edge.Color = Color3.fromRGB(200, 160, 84)
+		edge.Thickness = 2
+		edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		edge.Parent = chip
+		local artId
+		pcall(function() artId = require(Engine:WaitForChild("ContentArt")).getImageId("map_nodes", "side_shop") end)
+		local pic = Instance.new("ImageLabel")
+		pic.Name = "Art"
+		pic.BackgroundTransparency = 1
+		pic.Active = false
+		pic.Image = artId or ""
+		pic.ScaleType = Enum.ScaleType.Fit
+		pic.Position, pic.Size = UDim2.fromOffset(6, 6), UDim2.fromOffset(32, 32)
+		pic.ZIndex = 10
+		pic.Parent = chip
+		roundCorner(pic, 6)
+		chip:SetAttribute("TipText", "Night Market: pay " .. require(Engine:WaitForChild("MapEvents")).MARKET_PRICE .. " Tips to put a Mark on one card.")
+	else
+		chip = button(root, {
+			Name = "MarketChip", Position = UDim2.fromOffset(222, 8), Size = UDim2.fromOffset(170, Rules.MIN_TARGET),
+			Text = "Night Market", BackgroundColor3 = GOLD, TextColor3 = INK, ZIndex = 8, Visible = false,
+		}, roundCorner)
+	end
+	-- Clear of the card chips ("You are here", "Up next"): in the header row beside the road strip when the window is wide, else
+	-- hung under the Tips chip at the top right (it used to sit at 14, 108 over the first card's chip and the Stats tab).
+	local function placeChip()
+		if deps.eventHost then return end -- the strip places it
+		local w = root.AbsoluteSize.X
+		if w >= 1000 or w <= 0 then
+			chip.AnchorPoint, chip.Position = Vector2.new(0, 0), UDim2.fromOffset(222, 8)
+		else
+			chip.AnchorPoint, chip.Position = Vector2.new(1, 0), UDim2.new(1, -20, 0, 52)
+		end
+	end
+	placeChip()
+	if not deps.eventHost then root:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeChip) end
 
 	local backdrop = Instance.new("Frame") -- a "...Backdrop" locks the table hit areas while it is up (InputGuard)
 	backdrop.Name = "MarketBackdrop"
@@ -187,7 +228,8 @@ function MapEventPanel.market(deps)
 			grid(480, 56)
 			for i, m in ipairs(spec.marks) do
 				local b = button(body, {
-					LayoutOrder = i, Text = m.name .. ": " .. (m.text or ""), ZIndex = 32,
+					LayoutOrder = i, Text = ((m.text or ""):sub(1, #m.name + 2) == m.name .. ": ") and m.text or (m.name .. ": " .. (m.text or "")), -- packText already starts with the Mark name
+					ZIndex = 32,
 					BackgroundColor3 = spec.canAfford and GREEN or DIM,
 				}, roundCorner)
 				b.MouseButton1Click:Connect(function()

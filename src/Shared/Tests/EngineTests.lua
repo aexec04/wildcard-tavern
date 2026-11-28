@@ -57686,7 +57686,7 @@ table.insert(tests, { name = "Map strip and walk beat: names, distance to the ne
 		expectTrue(src:find("mapBeat.update(state)", 1, true) ~= nil, "one beat per new Night is claimed inside MapBeat")
 		expectTrue(not src:find("FireServer", 1, true), "the strip only reads state")
 		for size in src:gmatch("TextSize = (%d+)") do expectTrue(tonumber(size) >= 15, "text 15 px or larger, found " .. size) end
-		expectTrue(src:find("strip.Size = UDim2.fromOffset(196, 48)", 1, true) ~= nil and src:find("phoneNow", 1, true) ~= nil, "the strip has its own header corner (48 px, off on a phone) and a hover tip for the next stop; it no longer sits over the Up next chips")
+		expectTrue(src:find("Layout.layout(", 1, true) ~= nil and src:find("MapStripButton", 1, true) ~= nil, "the strip is one slim plate under the subtitle drawn from Engine/RoundStripLayout, and a window under 1400 x 800 gets one map button (Tests/RoundStripTests)")
 		local rs = io.open("src/Client/RoundSelect.lua", "r"):read("*a")
 		expectTrue(rs:find("MapStrip", 1, true) ~= nil and rs:find("mapStrip.update", 1, true) ~= nil, "Round Select builds and feeds the strip")
 	end
@@ -57811,6 +57811,7 @@ end })
 for _, t in ipairs(require(script.Parent.LayoutSweep)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.PanelClickTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.RunOverSkinTests)) do table.insert(tests, t) end
+for _, t in ipairs(require(script.Parent.RoundStripTests)) do table.insert(tests, t) end -- the one Round Select strip (Tests/RoundStripTests)
 for _, t in ipairs(require(script.Parent.ShopkeeperActsTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ShopPropsTests)) do table.insert(tests, t) end
 
