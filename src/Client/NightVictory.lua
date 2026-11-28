@@ -250,6 +250,9 @@ return function(deps)
 			plate.Position = UDim2.fromScale(0.5, 0.5)
 		end
 		plate.Size = UDim2.fromOffset(math.min(PLATE_W, panel.Size.X.Offset), PLATE_H)
+		-- the Card Set's dark plate and frame replace the painted scroll (classic keeps the scroll)
+		local okSkin, skinned = pcall(function() return require(script.Parent.FullScreenSkin).apply(plate, { hide = { picture } }) end)
+		if okSkin and skinned then picture.Visible = false else picture.Visible = onScroll end
 	end
 
 	dress() -- paint now, and again whenever the plate becomes visible or the window changes
