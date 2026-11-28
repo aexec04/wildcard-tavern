@@ -343,17 +343,35 @@ function BadgeWall.render(board, chip, have, opts)
 	local sc = Wall.sceneOf(chip, WallArt)
 	local lay = sc and Wall.sceneLayout(chip, nil, w, h, sc)
 	local painted = lay ~= nil
+	if not painted then lay = Wall.layout(chip, nil, w, h) end
+	local grid = nil -- a phone: medals under PHONE_MIN px become a scrolling grid of larger ones
+	if Wall.isPhoneBoard(w, h) and Wall.minSize(lay.items) < Wall.PHONE_MIN then
+		grid = Wall.phoneGrid(chip, nil, w)
+		lay, painted = grid, false
+	end
 	if painted then
 		sceneBackdrop(board, sc)
 	else
-		lay = Wall.layout(chip, nil, w, h)
 		furniture(board, Wall.FURNITURE[chip] or "cabinet", w, h, lay.shelves, lay.items)
 	end
-	local flat = painted or chip == "Roads" -- no dark rings or boxes: the picture and the map hold the badges
+	local host = board -- where the sockets and medals hang (the grid's canvas on a phone)
+	if grid then
+		host = Instance.new("ScrollingFrame")
+		host.Name = "PhoneGrid"
+		host.BackgroundTransparency = 1
+		host.BorderSizePixel = 0
+		host.Size = UDim2.fromScale(1, 1)
+		host.CanvasSize = UDim2.fromOffset(0, grid.canvasH)
+		host.ScrollingDirection = Enum.ScrollingDirection.Y
+		host.ScrollBarThickness = 6
+		host.ZIndex = Z + 1
+		host.Parent = board
+	end
+	local flat = painted or (chip == "Roads" and not grid) -- no dark rings or boxes: the picture and the map hold the badges
 
 	local byId = {}
 	for _, it in ipairs(lay.items) do byId[it.id] = it end
-	for _, seg in ipairs(painted and {} or Wall.lines(chip, nil, have)) do
+	for _, seg in ipairs((painted or grid) and {} or Wall.lines(chip, nil, have)) do
 		local a, b = byId[seg.a], byId[seg.b]
 		if a and b then
 			local ax, ay, bx, by = a.x + a.size / 2, a.y + a.size / 2, b.x + b.size / 2, b.y + b.size / 2
@@ -368,7 +386,7 @@ function BadgeWall.render(board, chip, have, opts)
 			end
 		end
 	end
-	if chip == "Roads" and not painted then -- on the painted map the pins and the dotted path are in the picture
+	if chip == "Roads" and not painted and not grid then -- on the painted map the pins and the dotted path are in the picture
 		for _, it in ipairs(lay.items) do
 			local p = Wall.pinFor(it)
 			frame(board, { Name = "PinString", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(p.x, p.y), Size = UDim2.fromOffset(2, p.y2 - p.y), BackgroundColor3 = Color3.fromRGB(186, 156, 104), ZIndex = Z + 1 })
@@ -376,18 +394,18 @@ function BadgeWall.render(board, chip, have, opts)
 			local pin = frame(board, { Name = "Pin", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(p.x, p.y), Size = UDim2.fromOffset(Wall.PIN, Wall.PIN), BackgroundColor3 = it and have[it.id] and GOLD or BRASS, ZIndex = Z + 2 }, Wall.PIN)
 			stroke(pin, Color3.fromRGB(60, 40, 20), 1)
 		end
-	elseif chip == "Night" and not painted then
+	elseif chip == "Night" and not painted and not grid then
 		for _, st in ipairs(Wall.tinyStars(lay.items)) do
 			frame(board, { Name = "TinyStar", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(st.x, st.y), Size = UDim2.fromOffset(st.size, st.size), BackgroundColor3 = Color3.fromRGB(230, 236, 255), BackgroundTransparency = 0.25, ZIndex = Z + 1 }, st.size)
 		end
 	end
-	for _, it in ipairs(lay.items) do socketWidget(board, it, have[it.id] == true, flat) end
+	for _, it in ipairs(lay.items) do socketWidget(host, it, have[it.id] == true, flat) end
 	local nextId = Wall.nextUp(chip, nil, have)
 	local freshSet = {}
 	for _, id in ipairs(Wall.fresh(seenIds, have)) do freshSet[id] = true end
 	for _, it in ipairs(lay.items) do
 		local def = Badges.getById(it.id)
-		if def then badgeWidget(board, def, it, have[def.id] == true, nil, opts, it.id == nextId, freshSet[def.id], flat) end
+		if def then badgeWidget(host, def, it, have[def.id] == true, nil, opts, it.id == nextId, freshSet[def.id], flat) end
 	end
 	-- everything on screen now counts as seen (the first view only records, nothing sparkles)
 	seenIds = seenIds or {}

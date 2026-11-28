@@ -382,6 +382,63 @@ table.insert(tests, { name = "Layout sweep: Badges trophy room and zoomed wall a
 	report("Badges", found, seen, 3)
 end })
 
+table.insert(tests, { name = "Badge wall on a phone: when the furniture leaves medals under 40 px the wall is a scrolling grid of 64 px medals with readable plates", fn = function()
+	if not (io and io.open) then return end
+	local BS = require(script.Parent.BadgeScene)
+	local FakeGui = require(script.Parent.FakeGui)
+	local W, BRL = require(Engine.BadgeWallLayout), require(Engine.BadgeRoomLayout)
+	local grids, seen = 0, 0
+	for _, size in ipairs({ { 360, 640 }, { 640, 360 }, { 1280, 720 }, { 1920, 1080 } }) do
+		local rect = PanelLayout.fullScreenRect(size[1], size[2])
+		local bw, bh = rect.w - 2 * BRL.SIDE, rect.h - (BRL.AREA_TOP + BRL.FOOTER)
+		for _, chip in ipairs({ "Roads", "Masters", "Night", "Special" }) do
+			local scene = BS.build({ badgeIds = { "wins_1" } })
+			scene.open()
+			scene.resize(size[1], size[2])
+			scene.board.AbsoluteSize = { X = bw, Y = bh } -- the real board of a full screen page
+			scene.pick(chip)
+			scene.panel.AnchorPoint = { X = 0, Y = 0 }
+			scene.panel.Position = scene.env.UDim2.fromOffset(rect.x, rect.y)
+			scene.panel.Size = scene.env.UDim2.fromOffset(rect.w, rect.h)
+			FakeGui.layout(scene.gui, size[1], size[2])
+			local where = " (" .. chip .. " at " .. size[1] .. "x" .. size[2] .. ")"
+			local drawn = W.layout(chip, nil, bw, bh)
+			local tiny = W.isPhoneBoard(bw, bh) and W.minSize(drawn.items) < W.PHONE_MIN
+			local gridFrame = scene.board:FindFirstChild("PhoneGrid")
+			if tiny then
+				grids = grids + 1
+				expectTrue(gridFrame ~= nil, "the wall scrolls a grid when its medals would be tiny" .. where)
+				local pg = W.phoneGrid(chip, nil, bw)
+				expectTrue(pg.canvasH > 0 and #pg.items == #W.members(chip), "a medal for every badge" .. where)
+				for i, it in ipairs(pg.items) do
+					local pr = W.plateRect(it)
+					local plateLeft, plateRight = it.x + pr.x, it.x + pr.x + pr.w
+					expectTrue(it.size >= 44 and plateLeft >= 0 and plateRight <= bw, "medal and plate inside the board width" .. where)
+					expectTrue(W.plateLines(W.plateText(require(Engine.Badges).getById(it.id), false), pr.w, 15) <= 2, it.id .. " name fits its two line plate" .. where)
+					for j = i + 1, #pg.items do
+						local o = pg.items[j]
+						local a = { x = it.x, y = it.y, w = it.size, h = it.size + W.NAMEPLATE_H }
+						local b = { x = o.x, y = o.y, w = o.size, h = o.size + W.NAMEPLATE_H }
+						expectEqual(overlap(a, b), 0, it.id .. " and " .. o.id .. " do not overlap" .. where)
+					end
+				end
+				-- every medal the live wall hung is at least the grid size and on its canvas
+				local n = 0
+				for _, d in ipairs(gridFrame:GetChildren()) do
+					if d.Name:sub(1, 6) == "Badge_" then n = n + 1; expectTrue(d.Size.X.Offset >= W.GRID_MEDAL, "live medal is " .. W.GRID_MEDAL .. " px" .. where) end
+				end
+				expectEqual(n, #pg.items, "every badge hangs on the grid" .. where)
+				local res = M.audit(scene.board, size[1], size[2], {})
+				seen = seen + res.seen
+				for _, f in ipairs(res) do if not f:find("Badge_") then expectTrue(false, "badge grid finding" .. where .. ": " .. f) end end
+			else
+				expectTrue(gridFrame == nil, "a roomy wall keeps its furniture" .. where)
+			end
+		end
+	end
+	expectTrue(grids >= 4, "the phone sizes use the grid for several walls (" .. grids .. ")")
+end })
+
 -- The Tome page header (Client/TomeHeaderPlate) with plain numbers: the same Engine/TomeHeader rects and the same 36 px kept clear of the round X
 local function off(x, y) return { X = { Scale = 0, Offset = x }, Y = { Scale = 0, Offset = y } } end
 function M.tomeHeaderStub()
