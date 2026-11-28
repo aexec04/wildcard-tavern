@@ -56,6 +56,7 @@ local ROLL = {
 	{ "festival_night", { 255, 170, 80 }, fr(228, 263, 129, 149), bn(983, 386) },
 	{ "closing_time", { 170, 80, 40 }, fr(137, 143, 63, 83), bn(970, 324) },
 	{ "golden_gala", { 230, 180, 60 }, fr(119, 119, 117, 91), bn(981, 370) },
+	{ "meadow_picnic", { 90, 170, 80 }, fr(218, 195, 101, 157), bn(1023, 315) },
 }
 for _, row in ipairs(ROLL) do
 	local def = set(row[2], row[3], row[4])
