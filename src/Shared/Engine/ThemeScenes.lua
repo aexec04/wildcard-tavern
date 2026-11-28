@@ -178,21 +178,12 @@ local KEEPER_OF = {
 	riverside_evening = { behind = "shop_marlo_river_behind", wave = "shop_marlo_river_wave" },
 	summit_camp = { behind = "shop_marlo_summit_behind", wave = "shop_marlo_summit_wave" },
 }
--- The flat hand painted innkeeper is the default keeper; the old Marlo pieces (shop_marlo_*) stay as the fallback if it is missing.
--- Only golden_gala keeps its own painted courtier; the other per-set keepers are edits of the old Marlo look and are no longer used.
-ThemeScenes.OWN_KEEPER_SETS = { golden_gala = true }
+-- One keeper in every Card Set: the Patron style Roblox avatar innkeeper (shop_keeper_*). No set owns a different character and
+-- there is no fallback to the old Marlo or flat innkeeper pieces (their ids stay in ShopSceneArt but are never drawn).
+ThemeScenes.OWN_KEEPER_SETS = {}
 function ThemeScenes.defaultKeeperIds()
 	local ContentArt = require(script.Parent.ContentArt)
-	-- Roblox avatar innkeeper (Patron style) first, then the flat painted innkeeper, then old Marlo
-	local k = ContentArt.getImageId("shop_scene", "shop_keeper_behind")
-	if k then
-		return k, ContentArt.getImageId("shop_scene", "shop_keeper_wave") or ContentArt.getImageId("shop_scene", "shop_innkeeper_wave")
-	end
-	local b = ContentArt.getImageId("shop_scene", "shop_innkeeper_behind")
-	if b then
-		return b, ContentArt.getImageId("shop_scene", "shop_innkeeper_wave") or ContentArt.getImageId("shop_scene", "shop_marlo_wave")
-	end
-	return ContentArt.getImageId("shop_scene", "shop_marlo_behind"), ContentArt.getImageId("shop_scene", "shop_marlo_wave")
+	return ContentArt.getImageId("shop_scene", "shop_keeper_behind"), ContentArt.getImageId("shop_scene", "shop_keeper_wave")
 end
 function ThemeScenes.shopKeeperIds(setId)
 	local ContentArt = require(script.Parent.ContentArt)

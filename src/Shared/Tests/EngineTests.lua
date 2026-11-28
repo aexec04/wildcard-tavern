@@ -34261,7 +34261,7 @@ table.insert(tests, { name = "Night map: the daily strip never covers the room c
 	local strip = read("src/Client/DailyStrip.lua")
 	expectTrue(strip:find("t.ZIndex = 43", 1, true) and strip:find("rectBelow", 1, true), "strip words sit above the plate (Z 40) and the strip dodges the cards")
 	local scout = read("src/Client/BossScout.lua")
-	expectTrue(scout:find("ButtonLabelTop", 1, true) and scout:find("MaxTextSize, cap.MinTextSize = 14, 12", 1, true), "the ban word is one scaled label, the button's own copy is blank")
+	expectTrue(scout:find("ButtonLabelTop", 1, true) and scout:find("MaxTextSize, cap.MinTextSize = 16, 13", 1, true), "the ban word is one scaled label, the button's own copy is blank")
 end })
 
 table.insert(tests, { name = "Painted UI kit: every piece has an uploaded id, slice numbers keep corners inside the plate, the kit wraps plates as a sibling with a flat fallback", fn = function()
@@ -40710,14 +40710,12 @@ table.insert(tests, { name = "ThemeScenes: golden_gala palace has a well formed 
 		do -- the keeper: courtier for golden_gala, classic Marlo everywhere else (ShopBackdrop applies this on build, skin change and preview)
 			local gb, gw, gown = TS.shopKeeperIds("golden_gala")
 			local cb, cw, cown = TS.shopKeeperIds("classic_tavern")
-			expectEqual(gb, SSA.shop_marlo_gala_behind, "golden_gala keeper is the courtier")
-			expectEqual(gw, SSA.shop_marlo_gala_wave, "golden_gala keeper wave piece is the courtier")
-			expectTrue(good(gb) and good(gw) and gown == true and cown == false, "own keeper flag and valid ids")
-			expectEqual(cb, SSA.shop_keeper_behind, "classic keeper is the flat painted innkeeper")
-			expectEqual(cw, SSA.shop_keeper_wave, "classic keeper wave is the innkeeper")
-			expectTrue(SSA.shop_marlo_behind ~= nil and SSA.shop_marlo_behind ~= cb, "old Marlo ids stay as the fallback")
-			expectTrue(SSA.shop_innkeeper_behind ~= nil and SSA.shop_innkeeper_behind ~= cb and SSA.shop_innkeeper_wave ~= nil, "the flat painted innkeeper ids stay as the fallback")
-			expectTrue(gb ~= cb and gw ~= cw, "gala and classic keepers differ")
+			expectEqual(gb, SSA.shop_keeper_behind, "golden_gala keeper is the shared Patron style keeper")
+			expectEqual(gw, SSA.shop_keeper_wave, "golden_gala keeper wave piece is the shared keeper")
+			expectTrue(good(gb) and good(gw) and gown == false and cown == false, "no set owns a different keeper and ids are valid")
+			expectEqual(cb, SSA.shop_keeper_behind, "classic keeper is the Patron style keeper")
+			expectEqual(cw, SSA.shop_keeper_wave, "classic keeper wave is the same keeper")
+			expectTrue(gb == cb and gw == cw, "gala and classic show the same keeper")
 			expectEqual(select(1, TS.shopKeeperIds("classic_tavern")), SSA.shop_keeper_behind, "classic gets the innkeeper")
 			expectEqual(select(1, TS.shopKeeperIds(nil)), SSA.shop_keeper_behind, "no set means the innkeeper")
 		end
@@ -44814,7 +44812,7 @@ table.insert(tests, { name = "Counter, My Patrons, Patron popup and Collection p
 			expectTrue(Style.SET_PLATES[id] ~= nil, id .. " has plates")
 			expectTrue(Style.tabPlate(true, id) ~= nil and Style.tabPlate(false, id) ~= nil, id .. " tabs wear its plates")
 			local _, _, ownKeeper = TS.shopKeeperIds(id)
-			expectTrue(ownKeeper == (id == "golden_gala"), id .. " keeper: own only for golden_gala, the painted innkeeper otherwise")
+			expectTrue(ownKeeper == false, id .. " keeper: the one shared Patron style keeper, no set owns another character")
 			expectTrue(CS.popupStyleOf(id) ~= nil, id .. " popup style")
 			expectTrue(CS.ledgerStyleOf(id) ~= nil, id .. " ledger style")
 			local p = CS.tabPlateStyleOf(id)
@@ -45343,7 +45341,7 @@ tests[#tests + 1] = ({ name = "Set switching over all 14 sets: each set resolves
 			expectTrue(shopOwn == true and shopId ~= nil, setId .. " has its own shop room")
 			claim("bg", room.bg, setId); claim("front", room.front, setId)
 			claim("live", liveN, setId); claim("shop", shopId, setId)
-			if setId == "golden_gala" then claim("keeper", behind, setId) else expectEqual(behind, require(script.Parent.Parent.Engine.ShopSceneArt).shop_keeper_behind,setId .. " uses the painted innkeeper") end
+			expectEqual(behind, require(script.Parent.Parent.Engine.ShopSceneArt).shop_keeper_behind, setId .. " uses the one shared keeper")
 			if src == "room" then expectEqual(key, PRA.keys(setId).bg, setId .. " boss fallback is its own room") end
 		end
 	end
@@ -57586,6 +57584,8 @@ table.insert(tests, { name = "House fonts: no Garamond or Antique on player scre
 end })
 
 return tests
+
+
 
 
 
