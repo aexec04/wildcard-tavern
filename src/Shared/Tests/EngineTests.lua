@@ -57660,9 +57660,9 @@ table.insert(tests, { name = "Map strip and walk beat: names, distance to the ne
 	if probe then
 		local src = probe:read("*a"); probe:close()
 		expectTrue(src:find('open("journey")', 1, true) ~= nil, "tapping the strip opens the full Tavern Map")
-		expectTrue(src:find("MouseButton1Click:Connect(closeBeat)", 1, true) ~= nil, "one click skips the beat")
-		expectTrue(src:find("local snap = calm()", 1, true) ~= nil and src:find("snap and 0.9", 1, true) ~= nil, "Calm mode and Reduce motion snap to the end")
-		expectTrue(src:find("lastBeatNight ~= night", 1, true) ~= nil, "one beat per Night")
+		expectTrue(src:find("require(script.Parent.MapBeat)", 1, true) ~= nil, "the strip hands the walk to Client/MapBeat (click skip, Calm snap and the 6 s timeout are tested in MapBeatTests)")
+		expectTrue(src:find("mapBeat.stop()", 1, true) ~= nil, "the beat stops when Round Select closes")
+		expectTrue(src:find("mapBeat.update(state)", 1, true) ~= nil, "one beat per new Night is claimed inside MapBeat")
 		expectTrue(not src:find("FireServer", 1, true), "the strip only reads state")
 		for size in src:gmatch("TextSize = (%d+)") do expectTrue(tonumber(size) >= 15, "text 15 px or larger, found " .. size) end
 		expectTrue(src:find("Size = UDim2.fromOffset(340, 56)", 1, true) ~= nil, "the strip is a 56 px tall target")
