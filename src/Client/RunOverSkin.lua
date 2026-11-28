@@ -88,6 +88,8 @@ local function ribbon(parent, name, skin, x, y, w, h, z)
 	return art
 end
 
+M.ribbon, M.layer, M.corner, M.stroke = ribbon, layer, corner, stroke -- shared with Client/FullScreenSkin (the other full screens)
+
 -- a round medallion holding a painted icon
 function M.medallion(parent, skin, kind, x, y, size, z)
 	local image = skin.icons[kind]

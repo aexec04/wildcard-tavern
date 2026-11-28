@@ -743,6 +743,7 @@ return function(deps)
 		OverlayManager.closeAllExcept("settings")
 		restartRun.refresh()
 		popIn(settingsBackdrop, settingsPanel)
+		pcall(function() require(script.Parent.FullScreenSkin).apply(settingsPanel, { title = settingsTitle }) end) -- the Card Set's plate (classic keeps the wood)
 		pcall(function() require(script.Parent.PopupDismiss).openSettings() end) -- lifted above the table plates (ZIndex is absolute under Global)
 	end
 	deps.settingsButton.MouseButton1Click:Connect(openSettings)
