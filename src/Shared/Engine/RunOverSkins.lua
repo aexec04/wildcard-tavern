@@ -62,6 +62,7 @@ local ROLL = {
 	{ "dune_market", { 220, 160, 80 }, fr(188, 230, 119, 132), bn(943, 324) },
 	{ "marsh_lanterns", { 60, 130, 100 }, fr(158, 183, 112, 119), bn(976, 357) },
 	{ "snowy_hearth", { 120, 160, 210 }, fr(174, 175, 113, 117), bn(966, 444) },
+	{ "harbor_lights", { 50, 110, 160 }, fr(213, 212, 60, 60), bn(1004, 353) },
 }
 for _, row in ipairs(ROLL) do
 	local def = set(row[2], row[3], row[4])
