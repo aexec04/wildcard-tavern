@@ -40,9 +40,11 @@ function ShopScene.new(deps)
 	local Cue = require(script.Parent.Cue)
 	local Lines = require(Engine:WaitForChild("ShopkeeperLines"))
 	local HandoverRules = require(Engine:WaitForChild("ShopHandover"))
+	local Acts = require(Engine:WaitForChild("ShopkeeperActs"))
 	local self = {}
 	local rng = Random.new()
 	local lineCount = 0
+	local lastLine = nil
 	local visits = 0
 	local seenBefore = false
 
@@ -271,7 +273,7 @@ function ShopScene.new(deps)
 				tween(peddler, { Rotation = 0 }, 0.15)
 			end)
 		end
-		task.delay(2.6, function()
+		task.delay(Acts.BUBBLE_SECONDS, function()
 			if token ~= bubbleToken or not bubble.Parent then
 				return
 			end
@@ -325,9 +327,75 @@ function ShopScene.new(deps)
 		end)
 	end
 
+	-- Marlo as a character (Engine/ShopkeeperActs): poses are picture swaps plus a stepped rotation and scale on his painted piece,
+	-- advanced every frame (never a tween), so Calm mode and Reduce motion get the end state at once (a held picture, no motion).
+	local RunService = game:GetService("RunService")
+	local poseName, poseT, poseHold = "idle", 0, 0
+	local lookPose, lookDeg = "lookCentre", 0
+	local lastIdle, idleCount, nextIdle, glance = nil, 0, 5, 0
+	local steady = 0
+	local stepConn
+	local function currentIds()
+		local b = deps.backdrop
+		return { idle = b and b.marloId, wave = b and b.marloWaveId }
+	end
+	local function extraArt(key)
+		local okA, id = pcall(function() return require(Engine:WaitForChild("ContentArt")).getImageId("shop_scene", key) end)
+		local b = deps.backdrop
+		-- extra pieces are drawn for the plain keeper only: a Card Set with its own keeper keeps its own two pictures
+		if okA and id and b and b.marloId and b.defaultKeeperId and b.marloId == b.defaultKeeperId then return id end
+		return nil
+	end
+	local function scaleObj()
+		if not marlo then return nil end
+		local sc = marlo:FindFirstChildOfClass("UIScale")
+		if not sc then sc = Instance.new("UIScale"); sc.Parent = marlo end
+		return sc
+	end
+	function self.setPose(pose)
+		if not marlo or not marlo.Parent then return end
+		poseName, poseT = pose, 0
+		local id, own = Acts.artFor(pose, currentIds(), extraArt)
+		if id and pose ~= "idle" and (own or Acts.WAVE_FAMILY[pose]) then
+			marlo.Image = id
+			poseHold = own and Acts.HOLD_SECONDS or Acts.duration(pose)
+		else
+			poseHold = 0
+		end
+		marlo:SetAttribute("Pose", pose)
+	end
+	local function stepKeeper(dt)
+		if not marlo or not marlo.Parent then return end
+		steady += dt
+		poseT += dt
+		local m = Acts.motion(poseName, poseT, calm())
+		local sc = scaleObj()
+		local breathe = calm() and 1 or (1 + 0.005 * (1 + math.sin(steady * math.pi / 2)))
+		-- the head turn eases toward the look pose at a fixed rate each frame
+		lookDeg = lookDeg + (Acts.look(lookPose) - lookDeg) * math.min(1, dt * 8)
+		if calm() then lookDeg = Acts.look(lookPose) end
+		if sc then sc.Scale = breathe * m.scale end
+		marlo.Rotation = m.rot + lookDeg
+		if poseHold > 0 and poseT >= poseHold then
+			poseHold = 0
+			local ids = currentIds()
+			if ids.idle then marlo.Image = ids.idle end
+			marlo:SetAttribute("Pose", "idle")
+		end
+		if m.done and poseName ~= "idle" and poseHold <= 0 then poseName = "idle"; marlo:SetAttribute("Pose", "idle") end
+	end
+	function self.stepKeeperNow(dt) stepKeeper(dt) end -- tests and calm snapshots
+	function self.look(pose) lookPose = pose end
+	-- A moment: his line (when asked) and his pose together.
+	function self.react(moment, speak)
+		if speak then self.say(moment) end
+		self.setPose(Acts.poseFor(moment))
+	end
+
 	function self.say(event)
 		lineCount += 1
-		show(Lines.pick(event, seedFor(event)))
+		lastLine = Acts.pick(event, seedFor(event), lastLine)
+		show(lastLine)
 	end
 
 	-- A fixed line (the haggle result), same bubble.
@@ -352,6 +420,7 @@ function ShopScene.new(deps)
 
 	-- A small coin flies from where the player clicked to Marlo, who nods.
 	function self.onBuy(event)
+		self.noteSale()
 		Cue.play("shop_buy")
 		self.say(event or "buy")
 		if calm() then
@@ -382,7 +451,6 @@ function ShopScene.new(deps)
 			end)
 		end)
 		if ok and painted then
-			marloMove({ 1.5, 0 }, 0.12) -- Marlo nods
 			if event == "buyPatron" then self.flyToken() end
 		elseif ok then
 			tween(peddler, { Position = UDim2.new(1, -16, 1, -56) }, 0.1)
@@ -397,6 +465,7 @@ function ShopScene.new(deps)
 	-- rows = { patronRow, packRow } (the two card rows); kind = "patron" or "pack".
 	function self.handOver(kind, rows)
 		self.say(HandoverRules.EVENT)
+		self.setPose("present")
 		if calm() or ClientSettingsFast() then return end
 		pcall(function()
 			local origin = shopFrame.AbsolutePosition
@@ -436,7 +505,6 @@ function ShopScene.new(deps)
 			tween(shrink, { Scale = plan.to.w / plan.from.w }, plan.duration, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 			task.delay(plan.duration + 0.02, function() holder:Destroy() end)
 		end)
-		marloMove({ -2, 0 }, 0.12) -- Marlo's hand goes out and back
 	end
 
 	-- A small gold Patron token flies from the click toward the sidebar Patron slots on the left (look only; skipped on
@@ -471,15 +539,15 @@ function ShopScene.new(deps)
 	function self.onReroll()
 		Cue.play("shop_reroll")
 		self.say("reroll")
+		self.setPose(Acts.poseFor("reroll"))
 		self.railShake()
-		marloMove({ -3, 2, 0 }, 0.09) -- Marlo sweeps his arm
 	end
 
 	-- Never red flashing: Marlo answers and the rail ropes give a small wobble.
 	function self.onCantAfford()
 		Cue.play("shop_cant")
 		self.say("cantAfford")
-		marloMove({ -2, 2, -1.5, 0 }, 0.07) -- a small shake of the head, no red
+		self.setPose("shrug")
 		if not calm() then
 			for _, rope in ipairs(ropes) do
 				rope.Rotation = 0
@@ -542,32 +610,87 @@ function ShopScene.new(deps)
 		end)
 	end
 
-	-- Marlo breathes (1 percent scale, 4 s) while the shop is open; one wave per visit if shop_marlo_wave exists.
-	local breath
+	-- Marlo is stepped every frame while the shop is open (breath, poses, head turn); one wave on arrival.
 	local function startMarlo()
 		if not marlo then return end
-		local scale = marlo:FindFirstChildOfClass("UIScale")
-		if not scale then
-			scale = Instance.new("UIScale")
-			scale.Parent = marlo
-		end
-		scale.Scale = 1
-		if breath then breath:Cancel() end
-		if not calm() then
-			breath = TweenService:Create(scale, TweenInfo.new(2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.01 })
-			breath:Play()
-		end
-		local waveId = deps.backdrop.marloWaveId
-		if waveId and not calm() then
-			marlo.Image = waveId
-			task.delay(1.4, function()
-				if marlo.Parent then marlo.Image = deps.backdrop.marloId end
-			end)
-		end
+		if stepConn then stepConn:Disconnect() end
+		local sc = scaleObj()
+		if sc then sc.Scale = 1 end
+		steady, poseT = 0, 0
+		stepConn = RunService.Heartbeat:Connect(function(dt) stepKeeper(dt) end)
+		self.setPose("wave")
 	end
 	local function stopMarlo()
-		if breath then breath:Cancel() breath = nil end
+		if stepConn then stepConn:Disconnect() stepConn = nil end
+		poseName, poseHold = "idle", 0
+		if marlo then
+			marlo.Rotation = 0
+			local ids = currentIds()
+			if ids.idle then marlo.Image = ids.idle end
+		end
 	end
+
+	-- Hover and idle: the offer under the pointer gets a look and one short pitch; the quiet gap holds a nod or a glance.
+	local rowCache, rowStamp = {}, -10
+	local lastHoverIdx, lastPitch, lastCount, saleStamp = nil, -100, nil, -100
+	local function offerSlots()
+		local now = os.clock()
+		if now - rowStamp > 1 then
+			rowStamp = now
+			rowCache = {}
+			for _, d in ipairs(shopFrame:GetDescendants()) do
+				if d.Name == "CardRow" and d:IsA("GuiObject") then rowCache[#rowCache + 1] = d end
+			end
+		end
+		local out = {}
+		local origin = shopFrame.AbsolutePosition
+		for _, row in ipairs(rowCache) do
+			if row.Parent and row.Visible then
+				for _, slot in ipairs(row:GetChildren()) do
+					if slot:IsA("GuiObject") and slot.Name:sub(1, 5) == "Card_" and slot.AbsoluteSize.X > 0 then
+						out[#out + 1] = { x = slot.AbsolutePosition.X - origin.X, y = slot.AbsolutePosition.Y - origin.Y, w = slot.AbsoluteSize.X, h = slot.AbsoluteSize.Y }
+					end
+				end
+			end
+		end
+		return out
+	end
+	local function watchOffers(dt)
+		local pack = shopFrame:FindFirstChild("PackPanel")
+		if pack and pack:IsA("GuiObject") and pack.Visible then return end
+		local slots = offerSlots()
+		-- the last offer sold: the shelf was not empty a moment ago and now is
+		if lastCount and lastCount > 0 and #slots == 0 and os.clock() - saleStamp < 4 then
+			saleStamp = -100
+			self.react("soldOut", true)
+		end
+		lastCount = #slots
+		local mouse = UserInputService:GetMouseLocation()
+		local origin = shopFrame.AbsolutePosition
+		local idx, cx = Acts.hoverSlot(slots, mouse.X - origin.X, mouse.Y - origin.Y)
+		if idx and marlo then
+			local k = marlo.AbsolutePosition.X + marlo.AbsoluteSize.X / 2 - origin.X
+			lookPose = Acts.lookPose(cx, k, shopFrame.AbsoluteSize.X)
+		elseif glance > 0 then
+			glance -= dt
+		else
+			lookPose = "lookCentre"
+		end
+		if Acts.pitchAllowed(os.clock(), lastPitch, lastHoverIdx, idx) then
+			lastPitch = os.clock()
+			self.react("hover", true)
+		end
+		lastHoverIdx = idx
+		if idx == nil then lastHoverIdx = nil end
+		nextIdle -= dt
+		if nextIdle <= 0 and poseName == "idle" then
+			idleCount += 1
+			nextIdle = Acts.idleDelay(seedFor("idle") .. idleCount)
+			lastIdle = Acts.idlePose(seedFor("idle") .. idleCount, lastIdle)
+			if lastIdle == "nod" then self.setPose("nod") else lookPose = lastIdle; glance = 1.2 end
+		end
+	end
+	function self.noteSale() saleStamp = os.clock() end
 
 	local running = false
 	local function loop()
@@ -594,6 +717,7 @@ function ShopScene.new(deps)
 						spawnMote()
 					end
 				end
+				watchOffers(dt)
 				nextBlink -= dt
 				if nextBlink <= 0 then
 					nextBlink = rng:NextNumber(4, 7)
@@ -607,6 +731,14 @@ function ShopScene.new(deps)
 			running = false
 		end)
 	end
+
+	local function hookNext(b)
+		if b.Name == "NextRound" and b:IsA("GuiButton") then
+			b.MouseButton1Click:Connect(function() self.react("nextRound", true) end)
+		end
+	end
+	for _, c in ipairs(shopFrame:GetChildren()) do hookNext(c) end
+	shopFrame.ChildAdded:Connect(hookNext)
 
 	shopFrame:GetPropertyChangedSignal("Visible"):Connect(function()
 		if shopFrame.Visible then

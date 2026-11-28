@@ -500,6 +500,7 @@ function ShopHaggle.new(deps)
 			return
 		end
 		chooser.Visible = not chooser.Visible
+		if chooser.Visible and deps.react then deps.react("haggleOpen", true) end
 	end)
 
 	acceptButton.MouseButton1Click:Connect(function()
@@ -588,6 +589,7 @@ function ShopHaggle.new(deps)
 			local o = HaggleLabels.find(state, h.kind, h.id)
 			local line = HaggleLabels.resultLine(h, o and o.name or nil)
 			say(line)
+			if deps.react then deps.react(h.delta > 0 and "haggleLose" or "haggleWin", false) end
 			if h.delta > 0 and deps.warn then deps.warn(line) end -- a price that rose says why on the Counter too
 		elseif not (h and h.used) then
 			lastShown = nil
