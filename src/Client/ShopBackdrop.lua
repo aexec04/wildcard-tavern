@@ -161,6 +161,7 @@ function ShopBackdrop.new(deps)
 		marlo.ScaleType = Enum.ScaleType.Fit
 	end
 	self.marlo = marlo
+	self.defaultKeeperId = marloId -- the plain keeper: extra painted poses (shop_keeper_<pose>) belong to him only
 	-- The counter in front of Marlo: a second label of the SAME room picture, cropped to the counter band (back edge to the foot of the
 	-- front, rows measured from shop_room_a), drawn at the room's own scale and place, above Marlo and below the controls, so the wood
 	-- hides his lower body with the counter's real back edge. Made after the Marlo frame so it draws over him (equal ZIndex, later sibling).
@@ -227,6 +228,9 @@ function ShopBackdrop.new(deps)
 		end
 		if roomImg then roomImg.ImageColor3 = t end
 		if counterFront then counterFront.ImageColor3 = t end
+		-- the counter props take the room's grade too, a touch darker than the wall so a bright sheet never glows over the scene
+		local pt = Color3.new(t.R * 0.9, t.G * 0.9, t.B * 0.9)
+		for _, pimg in pairs(props) do pimg.ImageColor3 = pt end
 	end
 	applyTint()
 	if gameRoot then gameRoot:GetAttributeChangedSignal("RoomTint"):Connect(applyTint) end
@@ -262,8 +266,20 @@ function ShopBackdrop.new(deps)
 		if name == "ledger" or name == "bell" then
 			local sh = Instance.new("Frame")
 			sh.Name = "PropShadow_" .. name
-			sh.BackgroundColor3 = Color3.new(0, 0, 0)
-			sh.BackgroundTransparency = 0.78
+			sh.BackgroundColor3 = Color3.fromRGB(30, 18, 10)
+			sh.BackgroundTransparency = 0.5 -- the tight core of the contact shadow (a wide soft one sits under it)
+			local wide = Instance.new("Frame")
+			wide.Name = "Wide"
+			wide.BackgroundColor3 = Color3.fromRGB(30, 18, 10)
+			wide.BackgroundTransparency = 0.72
+			wide.BorderSizePixel = 0
+			wide.Active = false
+			wide.ZIndex = 6
+			wide.AnchorPoint = Vector2.new(0.5, 0.5)
+			wide.Position = UDim2.fromScale(0.5, 0.5)
+			wide.Size = UDim2.fromScale(1.35, 2)
+			wide.Parent = sh
+			local wc = Instance.new("UICorner"); wc.CornerRadius = UDim.new(0.5, 0); wc.Parent = wide
 			sh.BorderSizePixel = 0
 			sh.Active = false
 			sh.ZIndex = 6 -- above the counter band (also 6, built earlier), under the props (7)
