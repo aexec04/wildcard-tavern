@@ -30,6 +30,8 @@ function LegendPanel.init(deps)
 	local ClientSettings = require(script.Parent.ClientSettings)
 	local Scene = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("LegendSceneLayout"))
 	local PanelScene = require(script.Parent.PanelScene)
+	local CompactRules = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("LegendCompactLayout"))
+	local PanelLayout = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("PanelLayout"))
 
 	-- Dark gold and burgundy palette: cream on dark everywhere, never dark on dark.
 	local BURGUNDY = Color3.fromRGB(58, 20, 30)
@@ -225,7 +227,7 @@ function LegendPanel.init(deps)
 	showStroke.Color = GOLD
 	showStroke.Thickness = 2
 	showStroke.Parent = show
-	label(show, { Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(14, 8), TextSize = 18, Text = "Show off", TextColor3 = BRIGHT, TextXAlignment = Enum.TextXAlignment.Left })
+	local showHeading = label(show, { Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(14, 8), TextSize = 18, Text = "Show off", TextColor3 = BRIGHT, TextXAlignment = Enum.TextXAlignment.Left })
 	local showTitle = label(show, { Size = UDim2.new(1, -150, 0, 28), Position = UDim2.fromOffset(14, 40), TextSize = 20, Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
 	local showAura = label(show, { Size = UDim2.new(1, -150, 0, 26), Position = UDim2.fromOffset(14, 72), TextSize = 18, Text = "", TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
 	local showBackLabel = label(show, { Size = UDim2.new(1, -150, 0, 26), Position = UDim2.fromOffset(14, 102), TextSize = 18, Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
@@ -287,6 +289,14 @@ function LegendPanel.init(deps)
 		deps.playClickSfx()
 		pcall(function() require(script.Parent.BoonsPage).openView(GuideSpec.view()) end)
 	end)
+
+	-- phone sizes: the plain hall becomes one scrolling column (Engine/LegendCompactLayout, Client/LegendCompact)
+	local CompactCol = require(script.Parent.LegendCompact).new({ panel = panel, deps = deps, label = label, show = show, showBack = showBack, ArtIcon = ArtIcon,
+		showParts = { heading = showHeading, title = showTitle, aura = showAura, back = showBackLabel },
+		colors = { GOLD = GOLD, BRIGHT = BRIGHT, CREAM = CREAM, CREAM_DIM = CREAM_DIM, DIM = DIM, BURGUNDY_DEEP = BURGUNDY_DEEP } })
+	local compactOn = false
+	local compactSize = nil -- the full screen panel size the column lays out for
+	local guideHome = { AnchorPoint = guideButton.AnchorPoint, Position = guideButton.Position, Size = guideButton.Size }
 
 	local NODE = 84
 	local ROW_H = 126
@@ -399,14 +409,21 @@ function LegendPanel.init(deps)
 			FullScreen.setRect(panel, UDim2.fromScale(0.8, 0.88))
 			scene.hide()
 		end
+		local full = PanelLayout.fullScreenRect(screen.X, screen.Y)
+		compactOn = not sceneOn and CompactRules.isCompact(full.w, full.h)
+		compactSize = compactOn and full or nil
+		if not compactOn then CompactCol.release() end
+		hintLabel.Visible = not compactOn -- the column carries the info line itself: the header plate has room for one short line
+		local subPlate = panel:FindFirstChild("TomeSubPlate")
+		if subPlate then subPlate.Visible = not compactOn end
 		sceneLayer.Visible = sceneOn
 		innerFrame.Visible = not sceneOn -- the boxed gold rule read as pasted over the wall; the room has plain text on the wood header like the Collection
 		do local sh = panel.Parent and panel.Parent:FindFirstChild("Shadow"); if sh then sh.Visible = not sceneOn end -- the sibling drop shadow keeps the plain size and showed as a stray lighter rectangle behind the room
 		end
-		crestHolder.Visible = not sceneOn
+		crestHolder.Visible = not sceneOn and not compactOn
 		show.Visible = not sceneOn
-		ladder.Visible = not sceneOn
-		if not sceneOn then
+		ladder.Visible = not sceneOn and not compactOn
+		if not sceneOn and not compactOn then
 			-- the card back goes home to the Show off card
 			showBack.Parent = show
 			showBack.AnchorPoint = Vector2.new(1, 0.5)
@@ -536,6 +553,7 @@ function LegendPanel.init(deps)
 		local state = deps.getLatestState and deps.getLatestState() or nil
 		local view = state and state.legend
 		if not view then
+			if compactOn then CompactCol.release() end
 			levelLabel.Text = "0"
 			hintLabel.Text = "Legend loads when you join."
 			if sceneOn then clearRoom() end
@@ -544,7 +562,7 @@ function LegendPanel.init(deps)
 		levelLabel.Text = tostring(view.level)
 		hintLabel.Text = view.open and view.hint or "Clear stake 8 to become a Legend. Rewards are cosmetic, never power."
 		local nextLevel = view.level < view.max and (view.level + 1) or nil
-		if not sceneOn then
+		if not sceneOn and not compactOn then
 			for i = 1, #view.rewards - 1 do
 				pathSegment(i, view.level)
 			end
@@ -569,6 +587,13 @@ function LegendPanel.init(deps)
 		-- Nothing earned yet: show the default painted back (dimmed) instead of the grey missing-art box.
 		pcall(ArtIcon.apply, showBack, "card_backs", bestBack and bestBack.id or "classic", showBackGlyph,
 			{ cornerRadius = 8, zIndex = 46, dim = not bestBack })
+		if compactOn and compactSize then
+			local L = CompactCol.apply(view, compactSize.w, compactSize.h, hintLabel.Text)
+			guideButton.AnchorPoint = Vector2.new(0, 0)
+			guideButton.Position, guideButton.Size = UDim2.fromOffset(L.guide.x, L.guide.y), UDim2.fromOffset(L.guide.w, L.guide.h)
+		else
+			guideButton.AnchorPoint, guideButton.Position, guideButton.Size = guideHome.AnchorPoint, guideHome.Position, guideHome.Size
+		end
 		if sceneOn then
 			local nextRow
 			for _, row in ipairs(view.rewards) do

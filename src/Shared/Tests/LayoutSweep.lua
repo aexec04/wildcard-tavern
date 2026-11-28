@@ -228,8 +228,6 @@ end
 
 -- Known findings per page and size (see reportBudget). Counts only go down.
 M.BUDGETS = {
-	-- Legend: the plain fallback at phone sizes (the painted scene needs a larger screen). Needs a design pass plus a live look.
-	legend = { ["360x640"] = 26, ["640x360"] = 33 },
 	-- Stats book tabs (28x43 and 56x22 on a phone book) and the Flair title and mirror labels on a phone.
 	statsFlair = { ["Stats 360x640"] = 3, ["Stats 640x360"] = 3, ["Flair 360x640"] = 3, ["Flair 640x360"] = 3 },
 	cardSets = {},
@@ -274,7 +272,7 @@ local function reportBudget(name, found, seen, budgets, minSeen)
 			over[#over + 1] = name .. " at " .. sz .. " has " .. n .. " findings, the budget is " .. budgets[sz]
 		end
 	end
-	if M.DEBUG then for sz, n in pairs(count) do print(name, sz, "findings", n, "budget", budgets[sz] or 0) end end
+	if M.DEBUG then for sz, n in pairs(count) do print(name, sz, "findings", n, "budget", budgets[sz] or 0) end if os.getenv("SWEEP_DEBUG") == "2" then print(table.concat(found, "\n")) end end
 	if #over > 0 then print(name .. " findings over budget:\n" .. table.concat(over, "\n")) end
 	expectTrue(seen >= (minSeen or 1), name .. ": the sweep read " .. seen .. " labels")
 	expectEqual(#over, 0, name .. " has " .. #over .. " findings over its budget")
@@ -475,7 +473,31 @@ table.insert(tests, { name = "Layout sweep: Legend hall at 360x640, 640x360, 128
 		if M.DEBUG then for n, e in pairs(failed) do print("could not load", n, e:sub(1, 120)) end print("legend", size[1], size[2], "labels", res.seen, "buttons", res.buttons) end
 		for _, f in ipairs(res) do found[#found + 1] = size[1] .. "x" .. size[2] .. " " .. f end
 	end
-	reportBudget("Legend", found, seen, M.BUDGETS.legend, 3)
+	report("Legend", found, seen, 3)
+end })
+
+table.insert(tests, { name = "Legend phone column: below 640x520 the page is one scrolling column that scrolls, never wider than the window, with 44 px Marks and boons", fn = function()
+	local L = require(Engine.LegendCompactLayout)
+	expectTrue(L.isCompact(360, 578) and L.isCompact(640, 298) and L.isCompact(639, 900) and L.isCompact(900, 519), "phone and short windows get the column")
+	expectTrue(not L.isCompact(640, 520) and not L.isCompact(1218, 658), "640x520 and up keep the plain hall or the painted room")
+	local view = require(Engine.Legend).view({ legendPoints = 3, highestStakeUnlocked = 8 })
+	for _, size in ipairs({ { 360, 578 }, { 640, 298 }, { 320, 480 } }) do
+		local w, h = size[1], size[2]
+		local D = L.layout(w, h, { hint = view.hint, rewards = #view.rewards })
+		expectEqual(#D.rows, 10, "ten reward rows at " .. w)
+		expectTrue(D.canvasH > D.scroll.h, "the column scrolls at " .. w .. "x" .. h)
+		for _, key in ipairs({ "hint", "banner", "show" }) do
+			expectTrue(D[key].x >= 0 and D[key].x + D[key].w <= w, key .. " inside the width at " .. w)
+		end
+		expectTrue(D.guide.h >= 44 and D.guide.w >= 44 and D.guide.x >= 0 and D.guide.x + D.guide.w <= w and D.guide.y + D.guide.h <= h, "the Marks and boons plate is 44 px and on screen at " .. w)
+		for i, R in ipairs(D.rows) do
+			expectTrue(R.text.x + R.text.w <= w and R.medal.w >= 44, "row " .. i .. " inside the width at " .. w)
+			if i > 1 then expectTrue(R.row.y >= D.rows[i - 1].row.y + D.rows[i - 1].row.h, "rows do not overlap at " .. w) end
+			expectTrue(L.lines(view.rewards[i].text, 15, R.text.w) <= 2, "reward " .. i .. " name fits two lines at " .. w)
+		end
+		local S = D.showParts
+		expectTrue(S.back.x + S.back.w <= S.preview.x, "the Show off text stops before the card back at " .. w)
+	end
 end })
 
 table.insert(tests, { name = "Layout sweep: Stats ledger and Flair dressing room at 360x640, 640x360, 1280x720 and 1920x1080", fn = function()
