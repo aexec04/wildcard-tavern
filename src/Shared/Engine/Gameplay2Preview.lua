@@ -14,6 +14,7 @@
 local M = {}
 
 M.H = 32
+M.STRIP_ON = false -- the centre strip is retired: the hand name plate under the round plate carries the whole line and the middle band stays free
 M.GAP = 8 -- px between the strip and the Score plate under it
 M.MIN_W = 260
 M.CHAR_W = 9
@@ -62,7 +63,21 @@ local function clear(p, strip)
 	if strip and p.x < strip.x + strip.w and strip.x < p.x + p.w and p.y < strip.y + strip.h and strip.y < p.y + p.h then return nil end
 	return p
 end
-function M.namePlate(r, strip)
+local function widen(rect, r, text)
+	if not (rect and text) then return rect end
+	local R, stage = r.round, r.stage
+	local w = math.max(rect.w, #text * M.CHAR_W + 64)
+	if stage then w = math.max(rect.w, math.min(w, stage.w)) end
+	local x = R.x + math.floor(R.w / 2) - math.floor(w / 2)
+	if stage then x = math.max(stage.x, math.min(x, stage.x + stage.w - w)) end
+	return { x = x, y = rect.y, w = w, h = rect.h }
+end
+local namePlateBase
+-- `text` (optional): the full readout line; the plate widens (centred on the round plate, inside the stage) so the whole line fits on it
+function M.namePlate(r, strip, text)
+	return widen(namePlateBase(r, strip), r, text)
+end
+function namePlateBase(r, strip)
 	local R = r and r.round
 	if not R then return nil end
 	local seatTop = math.huge

@@ -76,4 +76,29 @@ table.insert(tests, { name = "Hand card selection border: child strokes with the
 	expectTrue(hint:find("math.max(44, sr.h)", 1, true) ~= nil, "Skip is at least 44 px tall")
 end })
 
+table.insert(tests, { name = "One hand readout: the plate under the round plate carries the whole line, the centre strip and the Play Hand line are off", fn = function()
+	local P = require(script.Parent.Parent.Engine.Gameplay2Preview)
+	local L = require(script.Parent.Parent.Engine.Gameplay2Layout)
+	expectTrue(P.STRIP_ON == false, "the centre strip is retired")
+	local line = P.line({ name = "Straight Flush", chips = 100, mult = 8 }, 3)
+	for _, sz in ipairs({ { 1920, 957 }, { 1280, 720 }, { 1024, 600 }, { 800, 450 } }) do
+		local r = L.rects(sz[1], sz[2])
+		local base = P.namePlate(r)
+		local wide = P.namePlate(r, nil, line)
+		if base then
+			expectTrue(wide and wide.w >= base.w and wide.y == base.y and wide.h == base.h, "the readout plate keeps its row and only widens at " .. sz[1])
+			expectTrue(wide.x >= r.stage.x and wide.x + wide.w <= r.stage.x + r.stage.w, "the readout plate stays inside the stage at " .. sz[1])
+			for _, s in ipairs(r.slots or {}) do
+				if s.card then expectTrue(wide.y + wide.h <= s.card.y or wide.x + wide.w <= s.card.x or s.card.x + (s.card.w or 0) <= wide.x or s.card.y + (s.card.h or 0) <= wide.y, "the readout plate stays clear of the Patron seats at " .. sz[1]) end
+			end
+		end
+	end
+	if not io then return end
+	local function read(p) local f = io.open(p, "r"); if not f then return nil end local s = f:read("a"); f:close(); return s end
+	local hub = read("src/Client/init.client.lua")
+	expectTrue(hub:find("HandReadout).set(playButton, nil, nil)", 1, true) ~= nil, "the hub never feeds the old line above Play Hand")
+	local g2 = read("src/Client/Gameplay2.lua")
+	expectTrue(g2:find("nw.Text = self.previewRich or self.previewName", 1, true) ~= nil, "the name plate shows the rich full line")
+end })
+
 return tests

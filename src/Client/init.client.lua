@@ -1914,7 +1914,7 @@ local function refreshScorePreview()
 	local preview = computeHandPreview(selectedIndices)
 	require(script.HandHighlight).set(preview and preview.name or nil)
 	pcall(function() require(script.PatronRow).setPreview(preview) end) -- the Mult panel by the Patron display shows this same preview
-	pcall(function() require(script.HandReadout).set(playButton, preview and preview.name or nil, latestState and latestState.handLevels) end) -- name and base Chips x Mult above Play Hand
+	pcall(function() require(script.HandReadout).set(playButton, nil, nil) end) -- the old line above Play Hand stays hidden: the one readout is the plate under the round plate
 	pcall(function() -- v2: hand name, level, chips and mult over the centre score, plus the marks and boon bonus line
 		local bonus = require(game:GetService("ReplicatedStorage").Shared.Engine.PreviewBonuses).line(latestState, selectedIndices)
 		require(script.Gameplay2).setPreview(preview, latestState and latestState.handLevels, bonus)
