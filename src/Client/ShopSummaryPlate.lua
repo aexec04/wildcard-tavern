@@ -36,6 +36,9 @@ local function paint()
 	if on and labels then
 		labels.Title.Text, labels.Score.Text = lines.title, Summary.detail(lines)
 	end
+	if on then -- the Card Set's dark plate and small frame instead of the flat painted plate (classic keeps it)
+		pcall(function() require(script.Parent.FullScreenSkin).apply(plate, { hide = { picture() }, maxOut = 10, noCrest = true }) end)
+	end
 end
 
 local function dismiss(fade)
