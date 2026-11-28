@@ -229,8 +229,6 @@ end
 -- Known findings per page and size (see reportBudget). Counts only go down.
 M.BUDGETS = {
 	cardSets = {},
-	-- The three Tome group tabs are 34 px tall (44 px broke the painted-scene fit at 1280x720): a reported exception.
-	tabs = { ["tabs 360x640"] = 9, ["tabs 640x360"] = 9, ["tabs 1280x720"] = 9, ["tabs 1920x1080"] = 9 },
 }
 
 -- ===== shared rig =====
@@ -625,10 +623,26 @@ table.insert(tests, { name = "Layout sweep: Tome tab strip (Back, group tabs, pa
 			seen = seen + res.seen
 			local back = strip:FindFirstChild("Back")
 			expectTrue(back ~= nil and back.AbsoluteSize.Y >= PL.BACK_H and back.AbsoluteSize.X >= 44, "Back is 44 px or more at " .. size[1])
+			-- each painted group tab stays 34 px (the scene fit at 1280x720 is unchanged) and wears an invisible 44 px hit button that holds it
+			expectEqual(PL.STRIP_BOTTOM, 81, "the strip still ends at y 81")
+			local groups = strip:FindFirstChild("Groups")
+			local nGroups = 0
+			for _, g in ipairs(groups:GetChildren()) do
+				if g.Name:sub(1, 6) == "Group_" then
+					nGroups = nGroups + 1
+					local hit = g:FindFirstChild("Hit")
+					expectTrue(hit ~= nil, "group tab " .. g.Name .. " has a hit button")
+					local gr, hr = M.realRect(g), M.realRect(hit)
+					expectTrue(math.abs(gr.h - PL.GROUP_H) < 0.5, "the painted group tab stays " .. PL.GROUP_H .. " px at " .. size[1])
+					expectTrue(hr.h >= 44 - 0.5 and hr.w >= gr.w - 0.5 and hr.y <= gr.y + 0.5 and hr.y + hr.h >= gr.y + gr.h - 0.5, "the hit button is 44 px and covers the painted tab at " .. size[1])
+					expectTrue(hr.y + 3 >= -0.5 and (hit.Text or "") == "" and hit.BackgroundTransparency >= 0.99, "the hit button starts on screen (the row pads 3 px, FakeGui runs no UIPadding) and draws nothing")
+				end
+			end
+			expectEqual(nGroups, 3, "three group tabs at " .. size[1])
 			for _, f in ipairs(res) do found[#found + 1] = "tabs " .. size[1] .. "x" .. size[2] .. " " .. page .. " " .. f end
 		end
 	end
-	reportBudget("Tome tabs", found, seen, M.BUDGETS.tabs, 3)
+	report("Tome tabs", found, seen, 3)
 end })
 
 -- ===== pure tests: long names, Tutorial ribbon, Gear menu =====

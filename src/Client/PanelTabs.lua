@@ -148,6 +148,17 @@ local function groupTab(parent, group, active, order)
 	emoji.ZIndex = 63
 	emoji.Parent = iconFrame
 	pcall(require(script.Parent.ArtIcon).apply, iconFrame, group.art[1], group.art[2], emoji, { cornerRadius = 13 })
+	b.Active = false -- the painted tab only draws; the hit button below takes the touch
+	local hit = Instance.new("TextButton")
+	hit.Name = "Hit"
+	hit.Text = ""
+	hit.AutoButtonColor = false
+	hit.BackgroundTransparency = 1
+	hit.BorderSizePixel = 0
+	hit.Position = UDim2.fromOffset(0, -3)
+	hit.Size = UDim2.new(1, 0, 0, PanelLayout.GROUP_HIT_H)
+	hit.ZIndex = 64
+	hit.Parent = b
 	local name = Instance.new("TextLabel")
 	name.Name = "Name"
 	name.Position = UDim2.fromOffset(38, 0)
@@ -212,12 +223,17 @@ function PanelTabs.attach(backdrop, id, playClick, panel)
 	back.Position = UDim2.fromOffset(0, 0)
 	styleButton(back, false)
 
-	local groupsRow = newRow(strip, "Groups", 0, PanelLayout.GROUP_H)
+	-- the painted group tabs stay 34 px (a 44 px painted tab broke the scene fit at 1280x720); each wears an invisible 44 px hit button that
+	-- reaches 3 px above the strip and 7 px under the painted tab, so the row is 44 tall and starts at the top of the window
+	local groupsRow = newRow(strip, "Groups", -3, PanelLayout.GROUP_HIT_H)
+	local rowPad = Instance.new("UIPadding")
+	rowPad.PaddingTop = UDim.new(0, 3)
+	rowPad.Parent = groupsRow
 	local pagesRow = newRow(strip, "Tabs", PanelLayout.GROUP_H, PanelLayout.TAB_H)
 
 	for i, group in ipairs(PanelGroups.GROUPS) do
 		local active = group.id == activeGroup.id
-		local g = groupTab(groupsRow, group, active, i)
+		local g = groupTab(groupsRow, group, active, i):FindFirstChild("Hit")
 		g.MouseButton1Click:Connect(function()
 			if playClick then playClick() end
 			if not active then PanelTabs.go(PanelGroups.defaultPage(group.id)) end
