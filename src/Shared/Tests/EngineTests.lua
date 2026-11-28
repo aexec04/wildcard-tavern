@@ -40326,7 +40326,7 @@ end })
 table.insert(tests, { name = "Music library: ids well formed, the three first tracks are free and unlocked, rotation never repeats, boss alternates, jingles play once, names are kid safe", fn = function()
 	local E = script.Parent.Parent.Engine
 	local R, S, P = require(E.MusicRotation), require(E.SoundIds), require(E.MusicPicker)
-	expectEqual(#R.TAVERN, 7, "seven tavern tracks")
+	expectEqual(#R.TAVERN, 8, "eight tavern tracks")
 	local seen = {}
 	for _, t in ipairs(R.TAVERN) do
 		expectTrue(S.isValidId(S.Music[t.key]), t.key .. " has a well formed id")

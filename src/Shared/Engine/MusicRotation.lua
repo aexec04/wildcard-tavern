@@ -24,6 +24,7 @@ M.TAVERN = {
 	{ key = "dragon_hearth", name = "The Dragon's Hearth", length = 185 },
 	{ key = "through_the_trees", name = "Through the Trees", length = 205 },
 	{ key = "would_have_followed", name = "I Would Have Followed", length = 159 },
+	{ key = "folk_tavern", name = "Tavern Folk Melody", length = 187 },
 }
 
 M.BOSS = {

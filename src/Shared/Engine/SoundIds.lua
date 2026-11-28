@@ -93,6 +93,7 @@ SoundIds.Music = {
 	dragon_hearth = "rbxassetid://111233827644639",
 	through_the_trees = "rbxassetid://88648897274533",
 	would_have_followed = "rbxassetid://119001521651646",
+	folk_tavern = "rbxassetid://80194136724318", -- Medieval Folk Tavern Ambient Melody (187 s)
 	victory_fanfare = "rbxassetid://1845466596", -- listed in Music tracks so it can be heard; the jingle cue plays it once at the right moment
 	region_road = "",
 	region_meadow = "",
@@ -112,7 +113,7 @@ SoundIds.Cues.jingle_round = { id = "rbxassetid://83315768373322", volume = 0.5,
 
 SoundIds.MusicOrder = {
 	"menu", "gameplay", "shop", "boss", "boss_b", "lantern_waltz", "midnight_fiddle", "harvest_jig", "dragons_breath_inn", "dragon_hearth",
-	"through_the_trees", "would_have_followed", "victory_fanfare", "region_road", "region_meadow", "region_river", "region_peaks",
+	"through_the_trees", "would_have_followed", "folk_tavern", "victory_fanfare", "region_road", "region_meadow", "region_river", "region_peaks",
 	"region_desert", "region_swamp", "region_snow", "region_coast", "region_tavern",
 }
 
