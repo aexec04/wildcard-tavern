@@ -84,7 +84,10 @@ local function build(deps)
 	backdrop.Parent = screenGui
 
 	local panel = Instance.new("Frame")
-	panel.Size = UDim2.new(0, 440, 0, 250)
+	panel.Size = UDim2.new(0.92, 0, 0, 250) -- 92 percent of the window, capped at 440 px
+	local cap = Instance.new("UISizeConstraint")
+	cap.MaxSize = Vector2.new(440, 250)
+	cap.Parent = panel
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.BackgroundColor3 = Color3.fromRGB(40, 30, 22)
@@ -120,7 +123,7 @@ local function build(deps)
 
 	-- Cancel: the default, highlighted
 	local cancel = Instance.new("TextButton")
-	cancel.Size = UDim2.new(0, 190, 0, 50)
+	cancel.Size = UDim2.new(0.5, -30, 0, 50)
 	cancel.Position = UDim2.new(0, 20, 1, -70)
 	cancel.Font = Enum.Font.GothamBold
 	cancel.TextSize = 18
@@ -142,7 +145,7 @@ local function build(deps)
 
 	-- Restart: hold to confirm, with a fill bar
 	local restart = Instance.new("TextButton")
-	restart.Size = UDim2.new(0, 190, 0, 50)
+	restart.Size = UDim2.new(0.5, -30, 0, 50)
 	restart.AnchorPoint = Vector2.new(1, 0)
 	restart.Position = UDim2.new(1, -20, 1, -70)
 	restart.Font = Enum.Font.GothamBold

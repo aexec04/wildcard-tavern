@@ -635,6 +635,32 @@ table.insert(tests, { name = "Layout sweep: Gear menu button and rows are 44 px,
 	end
 end })
 
+table.insert(tests, { name = "Layout sweep: the Restart Run confirm popup is 92 percent of the window capped at 440 px, and both buttons share its width", fn = function()
+	if not (io and io.open) then return end
+	local FakeGui, env = liveRig({ ClientSettings = { get = function() return false end } }, { 360, 640 })
+	local gui = FakeGui.new("ScreenGui")
+	gui.AbsoluteSize = { X = 360, Y = 640 }
+	local RestartRun = FakeGui.load("src/Client/RestartRun.lua", env)
+	local deps = baseDeps(FakeGui, env, gui, { 360, 640 }, {})
+	deps.root, deps.parent = FakeGui.new("Frame"), FakeGui.new("Frame")
+	RestartRun(deps)
+	local backdrop = gui:FindFirstChild("RestartConfirmBackdrop")
+	expectTrue(backdrop ~= nil, "the confirm backdrop exists")
+	local panel = backdrop:GetChildren()[1]
+	expectEqual(panel.Size.X.Offset, 0, "the popup width is not a fixed pixel size")
+	expectTrue(math.abs(panel.Size.X.Scale - 0.92) < 0.001, "the popup is 92 percent of the window wide")
+	local cap = panel:FindFirstChildOfClass("UISizeConstraint")
+	expectTrue(cap ~= nil and cap.MaxSize.X == 440, "the popup is capped at 440 px")
+	local fit = 0
+	for _, c in ipairs(panel:GetChildren()) do
+		if c:IsA("TextButton") then
+			fit = fit + 1
+			expectEqual(c.Size.X.Offset, -30, "the " .. c.Text .. " button is half the popup minus 30, so two fit at 360 wide")
+		end
+	end
+	expectEqual(fit, 2, "Cancel and Hold to Restart")
+end })
+
 tests.audit = M.audit
 tests.SIZES = M.SIZES
 return tests
