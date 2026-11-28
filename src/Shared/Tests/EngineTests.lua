@@ -57674,4 +57674,6 @@ table.insert(tests, { name = "Map strip and walk beat: names, distance to the ne
 	end
 end })
 
+for _, t in ipairs(require(script.Parent.MapBeatTests)) do table.insert(tests, t) end -- map beat and road fork tests (Tests/MapBeatTests)
+
 return tests
