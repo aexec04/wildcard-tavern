@@ -167,7 +167,7 @@ end
 -- Measured from art-wip/badge_wall/badge_scene_*.png (1536x1024). Until the picture's Image id is recorded in
 -- Engine/BadgeWallArt.lua the older drawn layout (Wall.layout) stays.
 Wall.SCENE_ASPECT = 1.5
-Wall.SCENE_PLATE_H = 22 -- one line of 14 px name text
+Wall.SCENE_PLATE_H = 24 -- one line of 15 px name text
 Wall.SCENES = {
 	Masters = { art = "badge_scene_masters", pitch = 0.1085, slots = {
 		{ 0.505, 0.323, 0.098 }, -- the Master Tavern badge, large, on top
@@ -233,7 +233,7 @@ function Wall.sceneLayout(chip, defs, w, h, scene)
 		local single = math.floor(#text * 8 + (sc.plateMargin or 14))
 		if sc.plateExtra then maxW = math.min(maxW, size + sc.plateExtra) end
 		local plateW = math.max(size, math.min(maxW, single))
-		local plateH = Wall.plateLines(text, plateW, 14) > 1 and (Wall.NAMEPLATE_H - 4) or Wall.SCENE_PLATE_H
+		local plateH = Wall.plateLines(text, plateW, 15) > 1 and (Wall.NAMEPLATE_H - 4) or Wall.SCENE_PLATE_H
 		local top = y + size + 6 -- plate top, below the socket
 		if sc.plateRows then -- the painted plate row under this slot's shelf
 			top = math.max(math.floor(iy + sc.plateRows[slot[2] < 0.5 and 1 or 2] * ih - plateH / 2), y + size + 3) -- never over its own badge

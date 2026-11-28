@@ -452,7 +452,7 @@ function LegendPanel.init(deps)
 		showBack.Parent = alcove
 		showBack.AnchorPoint = Vector2.new(0, 0)
 		showBack.Position, showBack.Size = UDim2.fromOffset(parts.back.x, parts.back.y), UDim2.fromOffset(parts.back.w, parts.back.h)
-		label(alcove, { Position = UDim2.fromOffset(parts.next.x, parts.next.y), Size = UDim2.fromOffset(parts.next.w, parts.next.h), TextSize = 14,
+		label(alcove, { Position = UDim2.fromOffset(parts.next.x, parts.next.y), Size = UDim2.fromOffset(parts.next.w, parts.next.h), TextSize = 15,
 			Font = Enum.Font.GothamMedium, TextWrapped = true,
 			Text = nextRow and ("Next: " .. nextRow.text .. " at Legend " .. nextRow.level) or "Every reward earned" })
 		-- shelves: the three Show off lines
@@ -463,7 +463,7 @@ function LegendPanel.init(deps)
 				local strip = Scene.shelfStrip(shelf)
 				local sc = Scene.COLORS
 				local plate = label(sceneLayer, { Name = "ShelfStrip" .. i, Position = UDim2.fromOffset(shelf.x + strip.x, shelf.y + strip.y), Size = UDim2.fromOffset(strip.w, strip.h),
-					TextSize = 14, TextWrapped = true, Text = line.text, TextColor3 = Color3.fromRGB(sc.shelfInk[1], sc.shelfInk[2], sc.shelfInk[3]),
+					TextSize = 15, TextWrapped = true, Text = line.text, TextColor3 = Color3.fromRGB(sc.shelfInk[1], sc.shelfInk[2], sc.shelfInk[3]),
 					Font = Enum.Font.GothamMedium, BackgroundTransparency = 0.12, BackgroundColor3 = Color3.fromRGB(sc.shelfStrip[1], sc.shelfStrip[2], sc.shelfStrip[3]) })
 				deps.roundCorner(plate, 4)
 				local pad = Instance.new("UIPadding") -- 8 px inner padding so text never touches the strip edge (two lines allowed)
@@ -507,16 +507,16 @@ function LegendPanel.init(deps)
 						end
 						if not row.reached then
 							glyph.TextTransparency = 0.5
-							label(m, { Size = UDim2.fromOffset(16, 16), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 3, 1, 3), TextSize = 14, Text = "🔒", ZIndex = 50 })
+							label(m, { Size = UDim2.fromOffset(16, 16), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 3, 1, 3), TextSize = 15, Text = "🔒", ZIndex = 50 })
 						else
-							local check = label(m, { Size = UDim2.fromOffset(16, 16), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 3, 0, -3), TextSize = 14,
+							local check = label(m, { Size = UDim2.fromOffset(16, 16), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 3, 0, -3), TextSize = 15,
 								Text = "✓", TextColor3 = rs and rs.chipInk or BURGUNDY_DEEP, BackgroundTransparency = 0, BackgroundColor3 = rs and rs.chip or BRIGHT, ZIndex = 50 })
 							deps.roundCorner(check, 8)
 						end
 						-- cream on a small dark pill (cream straight on the brass is only 3.8:1)
 						local lc = Scene.COLORS
 						local pillW = math.min(r.num.w - 4, 46)
-						local pill = label(box, { Name = "Lv" .. row.level, Position = UDim2.fromOffset(r.num.x + math.floor((r.num.w - pillW) / 2), r.num.y), Size = UDim2.fromOffset(pillW, r.num.h), TextSize = 14,
+						local pill = label(box, { Name = "Lv" .. row.level, Position = UDim2.fromOffset(r.num.x + math.floor((r.num.w - pillW) / 2), r.num.y), Size = UDim2.fromOffset(pillW, r.num.h), TextSize = 15,
 							Text = "Lv " .. row.level, TextColor3 = rs and rs.badgeInk or Color3.fromRGB(lc.lvInk[1], lc.lvInk[2], lc.lvInk[3]), ZIndex = 44,
 							BackgroundTransparency = 0.1, BackgroundColor3 = rs and rs.badge or Color3.fromRGB(lc.lvPill[1], lc.lvPill[2], lc.lvPill[3]) })
 						deps.roundCorner(pill, r.num.h // 2)

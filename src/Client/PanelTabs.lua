@@ -170,7 +170,7 @@ local function ribbon(parent, group, page, active, order)
 	local b = newButton(parent, page.text, width, order, PanelLayout.TAB_H)
 	b.Name = "Tab_" .. page.id
 	b.AutoButtonColor = false
-	b.TextSize = 14
+	b.TextSize = 15
 	b.BackgroundColor3 = active and GOLD or rgb(group.color)
 	b:SetAttribute("Selected", active)
 	b.TextColor3 = rgb(PanelGroups.textOn(active and { GOLD.R * 255, GOLD.G * 255, GOLD.B * 255 } or group.color))

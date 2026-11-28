@@ -48,7 +48,7 @@ local function build(deps)
 	-- ===== the Settings button =====
 	local button = Instance.new("TextButton")
 	button.Name = "RestartRunButton"
-	button.Size = UDim2.new(1, 0, 0, 40)
+	button.Size = UDim2.new(1, 0, 0, 44)
 	button.LayoutOrder = deps.layoutOrder or 99
 	button.Font = Enum.Font.GothamBold
 	button.TextSize = 16

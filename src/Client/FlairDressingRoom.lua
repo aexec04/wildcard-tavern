@@ -65,7 +65,7 @@ function FlairDressingRoom.build(deps, panel)
 				o.TextColor3 = CREAM
 				o.TextTransparency = 0
 				o.TextStrokeTransparency = 1
-				o.TextSize = 14
+				o.TextSize = 15
 			end
 			o.ZIndex = Z
 		end
@@ -257,8 +257,8 @@ function FlairDressingRoom.build(deps, panel)
 	local function sizeStageText()
 		-- the sample "12,480" is about 3.7 em wide and pops to 1.3x, so it must fit the mirror glass (width W): em <= W / 4.8
 		local glassW = math.max(1, mirror.AbsoluteSize.X - 12)
-		scoreBase = math.clamp(math.floor(math.min(math.max(36, mirror.AbsoluteSize.Y * 0.2), glassW / 4.8)), 14, 56)
-		nameBase = math.clamp(math.floor(math.min(mirror.AbsoluteSize.Y * 0.09, glassW / 5.5)), 14, 26)
+		scoreBase = math.clamp(math.floor(math.min(math.max(36, mirror.AbsoluteSize.Y * 0.2), glassW / 4.8)), 15, 56)
+		nameBase = math.clamp(math.floor(math.min(mirror.AbsoluteSize.Y * 0.09, glassW / 5.5)), 15, 26)
 		stageScore.TextSize = scoreBase
 		stageName.TextSize = nameBase
 	end
@@ -511,14 +511,14 @@ function FlairDressingRoom.build(deps, panel)
 		if locked then
 			local shade = make("Frame", ic, { Name = "Silhouette", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(10, 8, 8), BackgroundTransparency = 0.7, ZIndex = Z + 4 })
 			circle(shade)
-			make("TextLabel", ic, { Name = "Lock", AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1), Size = UDim2.fromOffset(20, 20), Text = "🔒", TextSize = 14, ZIndex = Z + 5 })
+			make("TextLabel", ic, { Name = "Lock", AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1), Size = UDim2.fromOffset(20, 20), Text = "🔒", TextSize = 15, ZIndex = Z + 5 })
 		end
 		local nameW = math.max(10, (R.sceneOn and R.cubbies[1] and R.cubbies[1].w or 120) - 8)
 		-- whole names: wrap onto two lines, never dots; the room counts any name that still does not fit (the [FlairRoom] line wants 0)
-		local okSize, nameBounds = pcall(TextService.GetTextSize, TextService, item.name, 14, Enum.Font.GothamBold, Vector2.new(nameW, 1000))
+		local okSize, nameBounds = pcall(TextService.GetTextSize, TextService, item.name, 15, Enum.Font.GothamBold, Vector2.new(nameW, 1000))
 		if R.sceneOn and okSize and nameBounds.Y > cellSize.nameH then truncatedLabels = truncatedLabels + 1 end
 		make("TextLabel", f, { Name = "ItemName", Position = UDim2.fromOffset(4, 6 + med + 4), Size = UDim2.new(1, -8, 0, cellSize.nameH), Text = item.name,
-			TextSize = 14, TextWrapped = true, TextTruncate = R.sceneOn and Enum.TextTruncate.None or Enum.TextTruncate.AtEnd, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = Z + 2,
+			TextSize = 15, TextWrapped = true, TextTruncate = R.sceneOn and Enum.TextTruncate.None or Enum.TextTruncate.AtEnd, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = Z + 2,
 			TextColor3 = locked and (rs and rs.sub or Color3.fromRGB(176, 164, 140)) or (rs and rs.ink or CREAM) })
 		local status, statusColor
 		if item.state == "equipped" then
@@ -532,7 +532,7 @@ function FlairDressingRoom.build(deps, panel)
 			status = nil -- a short cubby gives its height to the name; the ring and the lock already say equipped or locked
 		end
 		if status then make("TextLabel", f, { Name = "Status", Position = UDim2.fromOffset(4, 6 + med + 4 + cellSize.nameH + 2), Size = UDim2.new(1, -8, 0, cellSize.tagH), Text = status,
-			TextSize = 14, Font = Enum.Font.GothamMedium, TextColor3 = statusColor, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = Z + 2 }) end
+			TextSize = 15, Font = Enum.Font.GothamMedium, TextColor3 = statusColor, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = Z + 2 }) end
 		f.MouseButton1Click:Connect(function()
 			deps.playClickSfx()
 			chosenId = item.id
@@ -576,9 +576,9 @@ function FlairDressingRoom.build(deps, panel)
 			local name = make("TextLabel", b, { Text = d.name, TextSize = 16, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = Z + 1,
 				TextColor3 = rs and (on and rs.ink or rs.sub) or (on and CREAM or Color3.fromRGB(210, 194, 164)) })
 			local nameLimit = Instance.new("UITextSizeConstraint")
-			nameLimit.MinTextSize, nameLimit.MaxTextSize = 14, 16
+			nameLimit.MinTextSize, nameLimit.MaxTextSize = 15, 16
 			nameLimit.Parent = name
-			local sub = make("TextLabel", b, { Position = UDim2.fromOffset(10, 32), Size = UDim2.new(1, -16, 0, 18), Font = Enum.Font.GothamMedium, TextSize = 14,
+			local sub = make("TextLabel", b, { Position = UDim2.fromOffset(10, 32), Size = UDim2.new(1, -16, 0, 18), Font = Enum.Font.GothamMedium, TextSize = 15,
 				Text = d.ownedCount .. " of " .. d.total .. " unlocked", TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
 				TextColor3 = rs and rs.badge or GOLD, ZIndex = Z + 1 })
 			b.MouseButton1Click:Connect(function()
