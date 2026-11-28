@@ -116,7 +116,7 @@ function M.place(r, viewW, viewH, avoid)
 	if w < M.MIN_W then return nil end
 	local bottom = r.hand.y - M.handClear(viewH)
 	local top = 0
-	for _, key in ipairs({ "traySlot1", "traySlot2", "trayUse", "traySell", "trayPrompt" }) do -- under the consumables tray
+	for _, key in ipairs({ "traySlot1", "traySlot2", "trayUse", "traySell" }) do -- under the Recipe shelf (its tooltip card only opens over this plate while a Recipe is selected)
 		local t = r[key]
 		if t then top = math.max(top, t.y + t.h + 6) end
 	end

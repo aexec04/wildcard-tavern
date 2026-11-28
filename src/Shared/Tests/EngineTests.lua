@@ -34680,8 +34680,8 @@ table.insert(tests, { name = "Gameplay v2 consumables tray: two Recipe slots at 
 	local T, L, Recipes, RS = require(E.Gameplay2Tray), require(E.Gameplay2Layout), require(E.Recipes), require(E.RunState)
 	for _, sz in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 1024, 600 }, { 844, 390 }, { 800, 400 }, { 720, 360 } }) do
 		local r = L.rects(sz[1], sz[2])
-		if sz[2] > 360 then for _, k in ipairs(L.TRAY_CONTROLS) do assert(r[k], k .. " exists at " .. sz[1] .. "x" .. sz[2]) end end
-		if not r.traySlot1 then assert(sz[2] <= 360, "only the shortest screen goes without the tray")end
+		if sz[2] > 360 and r.traySlot1 then for _, k in ipairs(L.TRAY_CONTROLS) do assert(r[k], k .. " exists at " .. sz[1] .. "x" .. sz[2]) end end
+		if not r.traySlot1 then assert(r.trayCollapsed or sz[2] <= 360, "a screen too short for the shelf keeps the small Recipes button at " .. sz[1]) end
 		if r.traySlot1 then
 			for _, k in ipairs(L.TRAY_CONTROLS) do
 				assert(r[k], k .. " exists at " .. sz[1] .. "x" .. sz[2])
@@ -34693,11 +34693,11 @@ table.insert(tests, { name = "Gameplay v2 consumables tray: two Recipe slots at 
 			assert(#L.overlaps(r) == 0, "no overlaps at " .. sz[1] .. ": " .. table.concat(L.overlaps(r), ","))
 			assert(L.onScreen(r, sz[1], sz[2]), "on screen at " .. sz[1])
 			if r.trayPrompt then assert(r.trayPrompt.h >= 44 and r.trayPrompt.y > r.trayUse.y, "prompt plate is the third row") end
-			local inner = r.traySlot1.w - 8
+			local inner = r.traySlot1.w - 20
 			local all = {}
 			for _, list in ipairs({ Recipes.HouseRecipes, Recipes.MenuRecipes, Recipes.SecretRecipes }) do
 				for _, def in ipairs(list) do
-					assert(T.lines(T.label(def.name), inner) <= 2, def.name .. " fits two lines in a " .. r.traySlot1.w .. " px slot at " .. sz[1])
+					assert(T.lines(T.label(def.name), inner) <= 3, def.name .. " fits three lines in a " .. r.traySlot1.w .. " px slot at " .. sz[1])
 				end
 			end
 		end
@@ -53911,7 +53911,8 @@ table.insert(tests, { name = "Recipe tray second pass: live labels are light on 
 		expectTrue(label ~= nil, name .. ": the plate draws its word with its own label")
 		if not label then return end
 		expectEqual(plate.TextTransparency, 1, name .. ": the button's own copy is hidden, so nothing is doubled")
-		expectEqual(label.TextSize, S.TEXT.min, name .. ": one text size")
+		expectEqual(label.TextSize, Rules.TEXT, name .. ": one text size, 15 px or larger")
+		expectTrue(label.TextSize >= 15, name .. ": at least 15 px")
 		expectTrue(label.TextScaled == false, name .. ": never scaled")
 		if mustRead ~= false then
 			local ratio = S.contrast(rgb(plate.BackgroundColor3, name .. " plate"), rgb(label.TextColor3, name .. " label"))
@@ -53925,10 +53926,7 @@ table.insert(tests, { name = "Recipe tray second pass: live labels are light on 
 	check("use (nothing armed)", "TrayUse")
 	check("sell (nothing armed)", "TraySell", false)
 	expectEqual(a.TextSize, b.TextSize, "both slot names share one size")
-	local pad = a:FindFirstChildOfClass("UIPadding")
-	expectTrue(pad and pad.PaddingLeft.Offset >= Rules.ICON_SIZE + 6, "the name starts after the icon column")
-	local icon = ap:FindFirstChild("TrayIcon")
-	expectTrue(icon and icon.Size.X.Offset + icon.Position.X.Offset <= pad.PaddingLeft.Offset, "the icon sits left of the name text")
+	expectTrue(ap:FindFirstChild("Seal") ~= nil and ap:FindFirstChild("NamePlate") ~= nil and ap:FindFirstChild("TrayArt") ~= nil, "a slot is a recipe card: seal, name plate, painted art")
 	-- arm the first slot: the description plate, Use and Sell all read on their plates
 	ap.MouseButton1Click:Fire()
 	check("slot 1 armed", "TraySlot1")
@@ -57811,6 +57809,7 @@ end })
 for _, t in ipairs(require(script.Parent.LayoutSweep)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.PanelClickTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.RunOverSkinTests)) do table.insert(tests, t) end
+for _, t in ipairs(require(script.Parent.RecipeShelfTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.FullScreenSkinTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.RoundStripTests)) do table.insert(tests, t) end -- the one Round Select strip (Tests/RoundStripTests)
 for _, t in ipairs(require(script.Parent.ShopkeeperActsTests)) do table.insert(tests, t) end

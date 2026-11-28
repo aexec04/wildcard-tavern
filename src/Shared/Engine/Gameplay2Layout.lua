@@ -30,8 +30,9 @@ M.CARD_ASPECT = 0.712 -- card width over height, the Concept T cut cards
 M.SEATS = 5
 M.SORT_GAP = 8
 M.REF_SPAN = 0.506 -- Patron seats span (1255 - 410) / 1672 of the width in the reference mockup
-M.TRAY_HEAD_H = 18 -- the "Recipes" heading plate (14 px text)
+M.TRAY_HEAD_H = 28 -- the shelf heading row (15 px serif text); a selected card lifts 8 px into the spare height
 M.TRAY_GAP = 2 -- between the tray's rows
+M.RECIPE_CARD_W, M.RECIPE_CARD_MIN_H, M.SHELF_H, M.TIP_H, M.TIP_CARD_MIN_H = 100, 72, 8, 100, 92 -- shelf card width, shortest card, the shelf board under the cards, the tooltip card
 M.REF_MIN_W, M.REF_MIN_H = 1200, 600 -- smaller windows keep the compact proportions (cards and the tray need the room)
 -- top bar words (Target: 65, Tips: 0, the scroll's two lines) grow with the plate height: reference text is about 44 px at 1672 on an 85 px plate
 function M.barTextSize(plateH) return math.max(16, math.min(40, round((tonumber(plateH) or 0) * 0.5))) end
@@ -65,6 +66,7 @@ function M.fits(w, h)
 end
 
 -- Patron seat rects for n seats (up to 8, more than five overlap evenly inside the same span)
+M.ICON_CLEAR = 172 -- x where the Patron row may begin at the earliest: the three corner icons end near 164
 function M.patronRow(w, h, n)
 	n = math.max(0, math.min(math.floor(tonumber(n) or M.SEATS), 8))
 	local ref = w >= M.REF_MIN_W and h >= M.REF_MIN_H
@@ -80,6 +82,8 @@ function M.patronRow(w, h, n)
 	if ref then gap = math.max(gap, math.floor(TierStyle.discDiameter(cw) * TierStyle.DISC_OVERLAP_X + 0.5) + 6) end -- a power disc hangs this far past its card's right edge: it stays 6 px clear of the next seat (reference screens; compact ones have no room to spare)
 	local span = M.SEATS * cw + (M.SEATS - 1) * gap
 	local x0 = round((w - span) / 2)
+	-- narrow windows: the sound, settings and Tome icons fill the top left corner (right edge about 164 px); the row never starts under them
+	if x0 < M.ICON_CLEAR and x0 + span <= w - 8 then x0 = math.min(M.ICON_CLEAR, w - 8 - span) end
 	-- reference screens: the value bubble rows ride up onto the card's bottom edge (as in the mockup) as far as the power disc still clears the label
 	local lift = ref and math.max(0, math.min(round(0.0146 * h), half - (function() local d = TierStyle.discRect(cw, ch); return d.y + d.h - ch end)())) or 0
 	local out = { cards = {}, labels = {}, pills = {} }
@@ -185,7 +189,8 @@ function M.rects(w, h)
 	r.stage = box(round((w - stW) / 2), stTop, stW, stH)
 	-- consumables tray (Engine/Gameplay2Tray): two slots side by side at the top left, a Use and a Sell plate under them, all 44 px
 	-- tall, only where they clear the hand; the prompt plate takes a third row only when it fits above the sort control, else the Use plate carries the prompt
-	local trayW = math.max(0, math.min(240, row.cards[1].x - 8 - pad - pad))
+	local trayX = w >= 1200 and math.max(pad, 46) or pad -- wide windows start the shelf right of the Stats and Go side tabs (about 45 px)
+	local trayW = math.max(0, math.min(240, row.cards[1].x - 8 - trayX - pad))
 	local panelTop = qy + require(script.Parent:WaitForChild("GearMenu")).quickRowH(w) + 2 -- the wood plate starts 2 px under the Speaker and Pause buttons
 	-- the "Recipes" heading takes one 22 px row above the slots; on phone-landscape heights with no spare row (the tray would then reach the
 	-- hand) the heading is left out and the tray keeps its old geometry (the Use plate still says "Pick a Recipe")
@@ -193,13 +198,24 @@ function M.rects(w, h)
 	local ty = tySlim + M.TRAY_HEAD_H
 	local withHead = ty + 2 * M.MIN_TOUCH + M.TRAY_GAP <= handTop - 4
 	if not withHead then ty = tySlim end
-	if trayW >= 2 * 60 + 8 and ty + 2 * M.MIN_TOUCH + M.TRAY_GAP <= handTop - 4 then -- no room above the hand on the shortest screens: no tray there
-		if withHead then r.trayHeading = box(pad, tySlim, trayW, M.TRAY_HEAD_H) end
-		local sw2 = math.floor((trayW - 8) / 2)
-		r.traySlot1 = box(pad, ty, sw2, M.MIN_TOUCH)
-		r.traySlot2 = box(pad + sw2 + 8, ty, sw2, M.MIN_TOUCH)
-		r.trayUse = box(pad, ty + M.MIN_TOUCH + M.TRAY_GAP, sw2, M.MIN_TOUCH)
-		r.traySell = box(pad + sw2 + 8, ty + M.MIN_TOUCH + M.TRAY_GAP, sw2, M.MIN_TOUCH)
+	-- Recipe shelf: two vertical recipe cards on a wooden shelf, the Use and Sell plates under the shelf. Cards are RECIPE_CARD_W wide at
+	-- most and 1.3 times as tall; where the height is short they shrink to RECIPE_CARD_MIN_H, and on the shortest windows the shelf is
+	-- not drawn at all: r.trayCollapsed (a 44 px Recipes button) opens the same cards in a modal instead.
+	local sw2 = math.floor((trayW - 8) / 2)
+	local cw = math.min(sw2, M.RECIPE_CARD_W)
+	local room = handTop - 4 - ty - M.SHELF_H - M.TRAY_GAP - M.MIN_TOUCH -- height left for the cards, the plates' row taken out
+	-- the tooltip card (4 px under the plates) wins height over the cards down to TIP_CARD_MIN_H; no tooltip room: the cards take it all
+	local chh = math.min(round(cw * 1.3), room - 4 - M.TRAY_GAP - M.TIP_H)
+	if chh < M.TIP_CARD_MIN_H then chh = math.min(round(cw * 1.3), room) end
+	if trayW >= 2 * 60 + 8 and chh >= M.RECIPE_CARD_MIN_H then
+		if withHead then r.trayHeading = box(trayX, tySlim, trayW, M.TRAY_HEAD_H) end
+		r.traySlot1 = box(trayX + math.floor((sw2 - cw) / 2), ty, cw, chh)
+		r.traySlot2 = box(trayX + sw2 + 8 + math.floor((sw2 - cw) / 2), ty, cw, chh)
+		local uy = ty + chh + M.SHELF_H + M.TRAY_GAP
+		r.trayUse = box(trayX, uy, sw2, M.MIN_TOUCH)
+		r.traySell = box(trayX + sw2 + 8, uy, sw2, M.MIN_TOUCH)
+	elseif trayW >= 96 and tySlim + M.MIN_TOUCH <= handTop - 4 then
+		r.trayCollapsed = box(trayX, tySlim, math.min(trayW, 132), M.MIN_TOUCH)
 	end
 	-- sort buttons: two halves of one segmented control, left of the hand, each at least 44 px tall
 	local shift = round(0.015 * w) -- a hand of eight shifts this far left (ConceptTLayout.handFor)
@@ -211,9 +227,9 @@ function M.rects(w, h)
 	local sy = btnY
 	r.sortRank = box(sx, sy, sw, sh)
 	r.sortSuit = box(sx + sw + sgap, sy, sw, sh) -- two separate plates with a gap between
-	if r.trayUse then -- the prompt plate (Pick 2 cards / Suit: Hearts) when a third row fits above Rank and Suit, else the Use plate says it
-		local py = r.trayUse.y + M.MIN_TOUCH + M.TRAY_GAP
-		if py + M.MIN_TOUCH + 6 <= sy and py + M.MIN_TOUCH <= handTop - 4 then r.trayPrompt = box(pad, py, r.traySell.x + r.traySell.w - pad, M.MIN_TOUCH) end
+	if r.trayUse then -- the tooltip card (name, what it does, cost or the reason Use waits) under the plates when it fits above Rank and Suit
+		local py = r.trayUse.y + M.MIN_TOUCH + M.TRAY_GAP + 4
+		if py + M.TIP_H + 6 <= sy and py + M.TIP_H <= handTop - 4 then r.trayPrompt = box(r.trayUse.x, py, r.traySell.x + r.traySell.w - r.trayUse.x, M.TIP_H) end
 	end
 	-- deck: right of the hand, count plate under it
 	local dw = math.min(round((ref and 0.1316 or 0.115) * w), w - (r.hand.x + r.hand.w) - 2 * pad)
@@ -269,7 +285,7 @@ function M.banners(w, h)
 	local left = box(round(0.1705 * w), y, lw, round(lw / M.BANNER_ASPECT.left))
 	-- the consumables tray (top left) wins: slide the banner right of it, and leave it out when it no longer fits before the top bar
 	local panel = M.trayPanel(r)
-	for _, k in ipairs({ "trayPanel", "traySlot1", "traySlot2", "trayUse", "traySell", "trayPrompt" }) do
+	for _, k in ipairs({ "trayPanel", "traySlot1", "traySlot2", "trayUse", "traySell", "trayPrompt", "trayCollapsed" }) do
 		local t = k == "trayPanel" and panel or r[k]
 		if t and left.x < t.x + t.w + 8 and t.x < left.x + left.w and left.y < t.y + t.h and t.y < left.y + left.h then
 			left.x = t.x + t.w + 8
@@ -450,6 +466,12 @@ end
 -- the Rank and Suit gold frames, icons and words belong to the table only: never on the Counter, Round Select or the Menu
 function M.sortChromeShown(active)
 	return active == true
+end
+
+-- the restored Rank | Suit toggle (the two halves and their words) is for the play screen only: on the Counter, Round Select,
+-- the Menu or Run Over it leaked as two tiny words near the bottom centre
+function M.sortToggleShown(phase)
+	return phase == "playing"
 end
 
 return M

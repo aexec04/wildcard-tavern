@@ -21,27 +21,33 @@ local M = {}
 M.SLOTS = 2
 M.HEADING = "Recipes" -- the plate above the slots, so a new player knows what these are
 M.EMPTY_TEXT = "Empty slot"
-M.ICON_SIZE = 26 -- px, the Recipe icon drawn left of the name on a slot (never the tiny inline emoji)
+M.ICON_SIZE = 26 -- px, the Recipe icon of the compact (short window) card, drawn left of the name
+M.TEXT = 15 -- px, every word on the shelf, the cards, the plates and the tooltip card (serif title font for names, never Gotham body)
+M.SHELF_TITLE = "Recipe Shelf" -- the plate heading; the tray still says Recipes on the compact button
+M.COMPACT_TEXT = "Recipes" -- the small button that opens the same cards in a modal when the shelf does not fit
+M.SELL_COIN = "o" -- stand-in glyph, the client draws a gold coin Frame instead
 
 -- Plate fills and text colours (RGB). Every text/fill pair is at least 4.5 to 1 (tested with TavernStyle.contrast).
 M.LOOK = {
 	panel = { 58, 40, 26 },
-	slotFill = { 104, 72, 44 },     -- a clear, lighter wood than the panel
-	slotText = { 255, 244, 220 },   -- light cream names
-	armedFill = { 46, 112, 66 },    -- the armed slot
-	armedText = { 255, 255, 255 },
+	slotFill = { 238, 222, 184 },   -- a parchment recipe card on the dark wood shelf
+	slotText = { 52, 32, 18 },      -- dark brown names on parchment
+	armedFill = { 250, 236, 196 },  -- the selected card: brighter parchment, lifted and glowing gold
+	armedText = { 52, 32, 18 },
+	sealFill = { 150, 36, 36 },     -- the wax seal (broken on use)
+	gold = { 222, 182, 104 },
 	useReadyFill = { 38, 128, 60 }, -- Use once its cards are picked: a bright green button
 	useReadyText = { 255, 255, 255 },
 	useWaitFill = { 96, 66, 40 },   -- armed but still needs cards
 	useWaitText = { 255, 244, 220 },
-	sellFill = { 120, 56, 40 },     -- Sell when armed
-	sellText = { 255, 244, 220 },
-	promptFill = { 40, 28, 20 },    -- the description plate: dark wood, light text
-	promptText = { 255, 244, 220 },
+	sellFill = { 214, 164, 64 },    -- Sell when armed: a gold plate with a coin
+	sellText = { 44, 26, 10 },
+	promptFill = { 244, 230, 196 }, -- the tooltip card: parchment, dark text
+	promptText = { 52, 32, 18 },
 }
 M.PICK_RECIPE = "Pick a Recipe" -- the Use plate until a Recipe is armed
 M.FIRST_TIME = "Recipes are one use helpers: tap one, pick the cards it needs, then press Use" -- Hints first_recipe says it in 12 words
-M.CHAR_W = 7 -- px per character at 14 px, a little generous
+M.CHAR_W = 6.6 -- px per character at 15 px (the serif face averages about 6.6)
 M.SUITS = { "Spades", "Hearts", "Clubs", "Diamonds" }
 M.TIERS = { house = "Common", menu = "Uncommon", secret = "Rare" } -- the tier word on each card, never colour alone
 
@@ -68,6 +74,7 @@ local function slotFor(category, id, def)
 		need = def.cardCount and { min = def.cardCount.min, max = def.cardCount.max } or nil,
 		needsSuit = def.needsSuit == true,
 		sell = PackRoom.sellValue("recipe", id),
+		price = def.price or 0,
 		text = def.description or "",
 	}
 end
@@ -83,6 +90,28 @@ function M.held(state)
 	local out = { slots = {}, more = math.max(0, #all - M.SLOTS) }
 	for i = 1, M.SLOTS do out.slots[i] = all[i] or { empty = true } end
 	return out
+end
+
+-- the tooltip card's cost line, from the engine numbers: what it cost and what selling it returns
+function M.costLine(slot)
+	if not slot or slot.empty then return "" end
+	local buy = math.floor(tonumber(slot.price) or 0)
+	local back = math.floor(tonumber(slot.sell) or 0)
+	if buy > 0 then return string.format("Cost %d Tips. Sells for +%d", buy, back) end
+	return string.format("Sells for +%d", back)
+end
+
+-- the tooltip card's one plain sentence: the engine description without its bracketed asides, so it fits three 15 px lines
+function M.tipText(text)
+	text = tostring(text or "")
+	local plain = text:gsub("%s*%b()", ""):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+	if plain == "" then return text end
+	if not plain:find("[%.!?]$") then plain = plain .. "." end
+	return plain
+end
+
+function M.sellText(slot)
+	return string.format("Sell +%d", math.floor(tonumber(slot and slot.sell) or 0))
 end
 
 function M.nextSuit(suit)
@@ -108,7 +137,7 @@ function M.flow(slot, selectedCount, suit, picked)
 	end
 	local want = need.min == need.max and plural(need.min, "card") or (need.min .. " to " .. plural(need.max, "card"))
 	if n < need.min or n > need.max then
-		return { phase = "pick", prompt = "Pick " .. want, info = slot.text, useText = "Pick " .. want, canUse = false }
+		return { phase = "pick", prompt = "Pick " .. want, info = slot.text, useText = "Pick " .. want, canUse = false, reason = "Pick " .. want .. " first" }
 	end
 	if slot.needsSuit then
 		return { phase = "ready", prompt = "Suit: " .. (suit or M.SUITS[1]) .. ". Tap to change", info = slot.text, useText = "Use " .. (suit or M.SUITS[1]), canUse = true }
