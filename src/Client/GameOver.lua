@@ -35,6 +35,7 @@ local Moments = require(Engine:WaitForChild("Gameplay2Moments"))
 local ImageSpace = require(Engine:WaitForChild("ImageSpace"))
 local ContentArt = require(Engine:WaitForChild("ContentArt"))
 local RunOverWin = require(Engine:WaitForChild("RunOverWin"))
+local RunOverSkin = require(script.Parent.RunOverSkin) -- the per Card Set pictures around the same layout (nil skin = the classic look)
 local ClientSettings = require(script.Parent.ClientSettings)
 
 local CREAM = Color3.fromRGB(250, 240, 220)
@@ -54,6 +55,7 @@ local TONES = {
 	plain = { text = CREAM, gold = GOLD_TEXT, soft = SOFT },
 	scroll = { text = Color3.fromRGB(60, 40, 22), gold = Color3.fromRGB(110, 66, 16), soft = Color3.fromRGB(84, 58, 34) },
 }
+TONES.skin = TONES.plain
 
 return function(deps)
 	local root = deps.root
@@ -366,17 +368,17 @@ return function(deps)
 		local best = summary and summary.bestHand or bestHand
 		do -- one line for this run: its biggest hand
 			local okR, runLine = pcall(function() return require(Engine:WaitForChild("BestLine")).runLine(best and best.name, best and best.score) end)
-			if okR and runLine then add(runLine, { TextSize = 16, tone = "gold" }) end
+			if okR and runLine then add(runLine, { TextSize = 16, tone = "gold", icon = "best" }) end
 		end
 		do
 			local ST = require(Engine:WaitForChild("ScoreText"))
-			add("Final score: " .. ST.short(state.roundScore) .. " / " .. ST.short(state.targetScore))
+			add("Final score: " .. ST.short(state.roundScore) .. " / " .. ST.short(state.targetScore), { icon = "score" })
 		end
-		add(string.format("Tips banked: %d", math.floor(state.tips or 0)), { countTips = math.floor(state.tips or 0) })
+		add(string.format("Tips banked: %d", math.floor(state.tips or 0)), { countTips = math.floor(state.tips or 0), icon = "tips" })
 		do -- best Night and best hand so far, from profile stats
 			local okB, bestLine = pcall(function() return require(Engine:WaitForChild("BestLine")).recordLine(state.profileStats) end)
-			if okB and bestLine and isWin and RunOverWin.isNewRecord(state) then add("New record! " .. bestLine, { tone = "gold", TextSize = 18 })
-			elseif okB and bestLine then add(bestLine, { tone = "soft" }) end
+			if okB and bestLine and isWin and RunOverWin.isNewRecord(state) then add("New record! " .. bestLine, { tone = "gold", TextSize = 18, icon = "record" })
+			elseif okB and bestLine then add(bestLine, { tone = "soft", icon = "record" }) end
 		end
 		if summary then
 			add("Road taken", { TextSize = 18, tone = "gold" })
@@ -395,14 +397,14 @@ return function(deps)
 			pcall(function() names = require(script.Parent.UnlockToast).namesOf(state.unlockNotice and state.unlockNotice.items) end)
 			local pills = RunOverWin.unlockPills(names)
 			if #pills > 0 then
-				add("New unlocks", { tone = "gold", TextSize = 16 })
+				add("New unlocks", { tone = "gold", TextSize = 16, ribbon = true })
 				add("", { pills = pills, fixedH = #pills * 34 + LINE_PAD })
 			elseif okU and line then add(line, { tone = "gold" }) end
 		end
-		if state.nextUnlock and state.nextUnlock.label then add("Next unlock: " .. state.nextUnlock.label, { tone = "gold" }) end
+		if state.nextUnlock and state.nextUnlock.label then add("Next unlock: " .. state.nextUnlock.label, { tone = "gold", icon = "unlock" }) end
 		do -- one kind line about the next Starting Deck to open (nothing when every deck is open)
 			local okD, deckLine = pcall(function() return require(Engine:WaitForChild("RunOverHint")).line(state.startingDecks) end)
-			if okD and deckLine then add(deckLine, { TextSize = 16, tone = "soft" }) end
+			if okD and deckLine then add(deckLine, { TextSize = 16, tone = "soft", icon = "deck" }) end
 		end
 		local seedInfo = SeedDisplay.label(state)
 		if seedInfo then -- a Seed Run's code is tappable: the share box opens with the code selected, ready to copy
@@ -424,7 +426,7 @@ return function(deps)
 			handsPlayed = state.handsPlayedTotal, discardsUsed = state.discardsUsedTotal,
 			bestHandName = best and best.name or nil,
 		}, state.night, state.round) or nil
-		if hint then add("Tip: " .. hint, { Font = Enum.Font.Merriweather, TextSize = 16, tone = "soft" }) end
+		if hint then add("Tip: " .. hint, { Font = Enum.Font.Merriweather, TextSize = 16, tone = "soft", icon = "tip" }) end
 		return lines
 	end
 
@@ -447,6 +449,7 @@ return function(deps)
 
 	local function buildFacts(width)
 		clearFacts()
+		current.ribbonRows = {}
 		local y = RunOverLayout.TOP_PAD
 		for i, line in ipairs(current.lines) do
 			local size = line.props.TextSize or FACT_SIZE
@@ -470,6 +473,9 @@ return function(deps)
 				Name = "Fact" .. i, Text = line.text, Position = UDim2.fromOffset(RunOverLayout.factInset(), y), Size = UDim2.fromOffset(RunOverLayout.factWidth(width), h),
 				TextSize = size, Font = line.props.Font or Enum.Font.Merriweather, TextColor3 = TONES.plain[line.props.tone or "text"], -- always cream: the facts stand on a dark plate
 			})
+			local iconKind = current.skin and RunOverSkin.iconKind(line.props.icon or (line.text == "Road taken" and "road" or nil))
+			if iconKind then RunOverSkin.factIcon(factsF, current.skin, iconKind, y, h) end
+			if current.skin and line.props.ribbon then current.ribbonRows[#current.ribbonRows + 1] = { name = tostring(i), y = y, w = RunOverLayout.factWidth(width), h = h, label = factLabel } end
 			if line.props.countTips and current.animate and ClientSettings.get("reduceShake") ~= true then -- Tips count up (the end state at once in Calm mode)
 				pcall(function()
 					require(script.Parent.CelebrationFX).countUp(factLabel, line.props.countTips, function(v) return string.format("Tips banked: %d", math.floor(v)) end)
@@ -510,9 +516,9 @@ return function(deps)
 		boonStrip.setTone(t)
 		noPatrons.TextColor3 = t.text
 		shareHint.TextColor3 = t.text
-		local onScroll = mode == "scroll"
+		local onScroll = mode == "scroll" or mode == "skin" -- both hide the old chrome; only the scroll shows the paper
 		patronsF.BackgroundTransparency = onScroll and 0.88 or 0.15
-		scrollPicture.Visible = onScroll
+		scrollPicture.Visible = mode == "scroll"
 		panel:SetAttribute("OrnateOff", onScroll) -- VisualHelpers keeps InnerRim and the corner marks hidden on the painted scroll
 		-- the dark wood panel's fill, stroke, gradient, sheen and shadow step aside while the paper is the panel
 		for _, child in ipairs(panel:GetChildren()) do
@@ -541,7 +547,7 @@ return function(deps)
 		return child ~= content and child ~= scrollPicture and child ~= winArt and child ~= flavorLabel and child:IsA("GuiObject")
 	end
 	panel.ChildAdded:Connect(function(child)
-		if mode == "scroll" and isChrome(child) then
+		if (mode == "scroll" or mode == "skin") and isChrome(child) then
 			chromeSaved[child] = chromeSaved[child] == nil and child.Visible or chromeSaved[child]
 			child.Visible = false
 		end
@@ -627,6 +633,9 @@ return function(deps)
 		local size = root.AbsoluteSize
 		local sw, sh = size.X > 0 and size.X or 1280, size.Y > 0 and size.Y or 720
 		local state = current.state
+		local skin = RunOverSkin.active() -- the equipped (or previewed) Card Set's Run Over look; nil keeps the classic panel
+		current.skin = skin
+		RunOverSkin.prepare(skin)
 		local primaryList = {}
 		local function textW(text)
 			local ok, size = pcall(function() return TextService:GetTextSize(text, RunOverLayout.BTN_TEXT, Enum.Font.Merriweather, Vector2.new(1000, 100)) end)
@@ -650,7 +659,7 @@ return function(deps)
 		local scrollKey = current.isWin and "b" or "a"
 		local artId = ContentArt.getImageId("shop_scene", "run_over_scroll_" .. scrollKey)
 		local sc = nil
-		if artId then
+		if artId and not skin then
 			sc = RunOverLayout.scroll(sw, sh, { factsH = measureFacts(RunOverLayout.LEFT_W), patrons = patronN, primary = #primaryList, more = 6, boons = boonN,
 				bigPrimary = true, pills = true, cardSeats = true, textW = textW }, scrollKey)
 		end
@@ -680,7 +689,7 @@ return function(deps)
 					flavorLabel.Visible = true
 				end
 		else
-			applyMode("plain")
+			applyMode(skin and "skin" or "plain")
 			local cols = RunOverLayout.columns(sw)
 			factsH = buildFacts(cols.leftW)
 			local spec = { factsH = factsH, patrons = patronN, primary = #primaryList, more = 6, boons = boonN,
@@ -746,19 +755,19 @@ return function(deps)
 			b.Position = UDim2.fromOffset(math.floor(c.x - mx + 0.5), math.floor(c.y - my + 0.5))
 			b.Size = UDim2.fromOffset(math.floor(c.w + 0.5), math.floor(c.h + 0.5))
 		end
-		-- every button is dressed again at its real size: the painted plate is nine-sliced (SliceCenter) for that size, so ornaments never stretch
+		-- every button is dressed ONCE at its real size: the equipped Card Set's own plate when it has one (primary for Play Again, secondary for the
+		-- rest), else the painted kit plate; the old second pass drew a kit plate over the set plate and left plates without words and strays below
+		local Kit = require(script.Parent.TavernKit)
 		for _, b in ipairs(primaryList) do
-			pcall(function() require(script.Parent.TavernKit).paintedButton(b, b == playAgainButton and "primary" or "secondary") end)
+			local kind = b == playAgainButton and "primary" or "secondary"
+			local drawn = false
+			pcall(function() drawn = Kit.setPlateButton(b, kind) end)
+			if not drawn then pcall(function() Kit.paintedButton(b, kind) end) end
 		end
 		for _, b in ipairs(moreList) do
-			pcall(function() require(script.Parent.TavernKit).paintedButton(b, "secondary") end)
-		end
-		-- the equipped Card Set's own plates on every Run Over button (primary green for Play Again, dark for the rest); classic keeps the painted kit plates
-		for _, b in ipairs(primaryList) do
-			pcall(function() require(script.Parent.TavernKit).setPlateButton(b, b == playAgainButton and "primary" or "secondary") end)
-		end
-		for _, b in ipairs(moreList) do
-			pcall(function() require(script.Parent.TavernKit).setPlateButton(b, "secondary") end)
+			local drawn = false
+			pcall(function() drawn = Kit.setPlateButton(b, "secondary") end)
+			if not drawn then pcall(function() Kit.paintedButton(b, "secondary") end) end
 		end
 		-- the share box covers the first row of three; the hint takes the free cells after the last button
 		local row1 = { r.more[1], r.more[math.max(1, math.min(#r.more, r.morePerRow or (r.columns.mode == "wide" and 3 or 2)))] }
@@ -776,6 +785,31 @@ return function(deps)
 		buildPatrons(r.patrons)
 		boonStrip.show(boonView, r)
 		current.rects = r
+		if skin then
+			local ok, err = pcall(RunOverSkin.apply, { skin = skin, dim = dim, panel = panel, content = content, r = r, titleF = titleF, titleLabel = titleLabel,
+				factsPlate = factsPlate, factsF = factsF, patronsLabel = patronsLabel, patronsF = patronsF, moreList = moreList, rows = current.ribbonRows, buttons = { playAgainButton, continueButton, tavernButton, shareButton, challengeButton, inviteButton, saveButton, winCardButton }, playAgain = playAgainButton,
+				hide = { panelArt, winArt, panel:FindFirstChild("PanelScrim") } })
+			if not ok then warn("[RunOver] skin failed: " .. tostring(err)) end
+		else
+			for _, name in ipairs({ "SkinBack", "SkinFrame", "SkinCrest", "SkinBanner", "SkinRibbonPatrons", "SkinRibbonBoons", "SkinBoonInset" }) do
+				local o = content:FindFirstChild(name)
+				if o then o.Visible = false end
+			end
+			titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+			patronsLabel.TextXAlignment = Enum.TextXAlignment.Left
+			local bl = content:FindFirstChild("BoonsLabel")
+			if bl then bl.TextXAlignment = Enum.TextXAlignment.Left end
+			local wm = patronsF:FindFirstChild("Watermark")
+			if wm then wm.Visible = false end
+			local pst = patronsF:FindFirstChildOfClass("UIStroke")
+			if pst then pst.Enabled = false end
+			for _, b in ipairs(moreList) do
+				local icon = b:FindFirstChild("SkinIcon")
+				if icon then icon:Destroy() end
+			end
+			RunOverSkin.release(playAgainButton)
+			RunOverSkin.sweep(dim)
+		end
 		-- ZIndex is absolute under Global: lift the whole screen above the play HUD (hand, plates, deck, corner icons) so none of it
 		-- draws over the scroll; the original value is kept in an attribute so a re-layout never lifts twice
 		for _, d in ipairs(dim:GetDescendants()) do

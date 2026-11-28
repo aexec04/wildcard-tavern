@@ -57810,8 +57810,10 @@ end })
 -- the phone and window layout sweep (Tests/LayoutSweep.lua): Settings, Gear, Daily Quests, Card Sets, Flair, Legend, Badges, Stats, Tome tabs, Tutorial
 for _, t in ipairs(require(script.Parent.LayoutSweep)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.PanelClickTests)) do table.insert(tests, t) end
+for _, t in ipairs(require(script.Parent.RunOverSkinTests)) do table.insert(tests, t) end
 
 return tests
+
 
 
 

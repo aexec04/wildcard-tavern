@@ -276,7 +276,12 @@ function FakeGui.env(opts)
 		local inert = { update = function() end, holder = { Position = nil } }
 		stubs.MapEventPanel = { shrineButton = function() return inert end, market = function() return inert end }
 	end
+	if stubs.RunOverSkin == nil then -- the per Card Set Run Over look (Client/RunOverSkin): the layout tests see the classic panel
+		stubs.RunOverSkin = { active = function() return nil end, prepare = function() end, apply = function() end, release = function() end, sweep = function() return 0 end,
+			iconKind = function() return nil end, factIcon = function() return nil end }
+	end
 	if stubs.MapStrip == nil then stubs.MapStrip = function() return { update = function() end } end end -- the road strip and walk beat (Client/MapStrip)
+	if stubs.RunBeats == nil then stubs.RunBeats = function() return { play = function() return false end, skip = function() end, active = function() return false end, victory = function(_, p) p() end, watchRunStart = function() end } end end -- the run beats (Client/RunBeats)
 	if stubs.VictoryScreen == nil then -- the purple Victory screen (Client/VictoryScreen): showPick fails so ChoicePanel keeps its own cards
 		stubs.VictoryScreen = { showPick = function() error("no Victory screen in the fake") end, hidePick = function() end }
 	end

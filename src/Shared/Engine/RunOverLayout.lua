@@ -67,11 +67,17 @@ end
 RunOverLayout.BORDER_W = 14 -- the painted wood border of the facts plate is 10 to 14 px thick, inside PLATE_PAD
 RunOverLayout.SIDE_PAD = 16 -- clear space between that border and the words, left and right
 RunOverLayout.TOP_PAD = 12 -- clear space above the first line
-function RunOverLayout.factInset()
+RunOverLayout.ICON_GUTTER = 0 -- pixels the skinned screen keeps at the left of a fact row for its icon (0 on the classic look)
+RunOverLayout.MAX_BTN_ASPECT = nil -- set by the skinned Run Over screen (Client/RunOverSkin.prepare)
+RunOverLayout.OUTER = 0 -- pixels the skinned frame adds around the panel; the shrink to the screen counts them
+local function baseInset()
 	return math.max(require(script.Parent.TextFit).SIDE, RunOverLayout.BORDER_W + RunOverLayout.SIDE_PAD) - RunOverLayout.PLATE_PAD
 end
+function RunOverLayout.factInset()
+	return baseInset() + RunOverLayout.ICON_GUTTER
+end
 function RunOverLayout.factWidth(width)
-	return width - 2 * RunOverLayout.factInset()
+	return width - 2 * baseInset() - RunOverLayout.ICON_GUTTER
 end
 
 -- a rough wrapped-line count: average glyph width 0.55 of the size (and the TextFit estimate when it needs more lines)
@@ -256,7 +262,14 @@ function RunOverLayout.compute(sw, sh, spec)
 		out.more = cells
 		out.panel = rect(0, 0, C.panelW, math.max(y, bottom) + M)
 	end
-	local fit = math.min(1, (sh - 16) / out.panel.h, (sw - 8) / out.panel.w)
+	if RunOverLayout.MAX_BTN_ASPECT then -- a skinned screen keeps every primary plate under the whole picture's aspect limit, centred in its cell
+		for _, c in ipairs(out.primary) do
+			local maxW = math.floor(RunOverLayout.MAX_BTN_ASPECT * c.h)
+			if c.w > maxW then c.x = c.x + (c.w - maxW) / 2; c.w = maxW end
+		end
+	end
+	local o2 = 2 * RunOverLayout.OUTER
+	local fit = math.min(1, (sh - 16) / (out.panel.h + o2), (sw - 8) / (out.panel.w + o2))
 	out.scale = math.max(0.4, fit)
 	out.columns = C
 	return out
