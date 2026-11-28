@@ -353,7 +353,12 @@ function M.install(deps)
 	-- the label is its own TextLabel above the button's plate: the button's own Text is blanked so the word is drawn once, on top
 	local function buttonLabel(b, text)
 		-- the word is cream or dark ink, whichever reads at 4.5:1 on the equipped set's plate (Engine/TavernStyle.labelLook, the same call the test pins)
-		local okL, look = pcall(function() return Style.labelLook(b == deps.playButton and "play" or "discard", Kit.plateSetId()) end)
+		local okL, look = pcall(function()
+			local sid = Kit.plateSetId()
+			local bp = b:GetAttribute("BasePiece") -- a button this shape wears the ornate nine-slice, which only Golden Gala repaints: every other set keeps the classic plate, so the word is judged on that
+			if sid and type(bp) == "string" and bp:sub(1, 4) == "orn_" then sid = nil end
+			return Style.labelLook(b == deps.playButton and "play" or "discard", sid)
+		end)
 		local cream = okL and look and look.text or Style.rgb("cream")
 		local l = require(script.Parent.ButtonLabelTop).own(b, text, math.max(Style.TEXT.button, math.min(24, math.floor(b.AbsoluteSize.Y * 0.4))), Z_BTN + 1, Color3.fromRGB(cream[1], cream[2], cream[3]))
 		l.Font = Enum.Font[Style.FONTS.ui]

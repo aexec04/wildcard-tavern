@@ -500,7 +500,8 @@ function SeasonPanel.init(deps)
 			barText.Text = "All 30 tiers reached!"
 		else
 			barFill.Size = UDim2.fromScale(math.clamp(view.into / math.max(1, view.xpPerTier), 0, 1), 1)
-			barText.Text = "Tier " .. LBText.fmt(view.tier) .. "   " .. LBText.fmt(view.into) .. " / " .. LBText.fmt(view.xpPerTier) .. " XP to tier " .. LBText.fmt(view.tier + 1)
+			barText.Text = "Tier " .. LBText.fmt(view.tier) .. ": " .. LBText.fmt(view.into) .. " / " .. LBText.fmt(view.xpPerTier) .. " XP" -- short enough for a narrow bar: the longer line ran under Get Premium
+		barText.TextTruncate = Enum.TextTruncate.AtEnd
 		end
 		shownView = view
 		local hasPremium = view.premium ~= nil

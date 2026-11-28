@@ -324,6 +324,7 @@ return function(deps)
 	})
 	local function bossPlateText(entry, bossName)
 		local room = '<font size="17">' .. ROOM_CONFIGS[ROUNDS_PER_NIGHT].roomName .. '</font>'
+		if cardWNow < CARD_W and bossName then return bossName end -- the compact card is short: the room name rode up under the Up next chip, so only the boss name stays
 		return bossName and (room .. "\n" .. bossName) or room
 	end
 	local SkipPlate = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("SkipPlate"))
