@@ -6198,7 +6198,7 @@ end })
 table.insert(tests, { name = "SoundIds: cues, music keys and missing lists", fn = function()
 	local S = require(script.Parent.Parent.Engine.SoundIds)
 	local required = { "card_deal", "card_select", "card_play", "shuffle", "card_flip", "discard", "chip", "chip_big", "coin", "buy", "button_click",
-		"hover", "boss_intro", "boss_defeat", "win", "lose", "map_open", "road_choose", "compass_turn",
+		"hover", "boss_intro", "boss_sting", "night_sting", "start_door", "boss_defeat", "win", "lose", "map_open", "road_choose", "compass_turn",
 		"shop_enter", "shop_buy", "shop_reroll", "shop_cant", "page_turn", "scroll_open", "scroll_close",
 		"score_tick", "score_total", "patron_trigger", "round_clear", "defeat", "card_deselect", "shop_sell", "pack_open", "reward_claim", "night_clear", "jingle_run", "jingle_boss", "jingle_round" }
 	expectEqual(#S.CueOrder, #required)
