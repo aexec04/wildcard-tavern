@@ -460,6 +460,7 @@ return function(deps)
 		chipRow.Visible = false
 		refresh()
 		popIn(backdrop, panel)
+		pcall(function() require(script.Parent.FullScreenSkin).apply(panel, { keepFill = true, noCrest = true }) end) -- the Card Set's frame and crest round the painted room (classic keeps the parchment)
 		task.defer(function() if backdrop.Visible then refresh() end end) -- sized now that the panel is shown
 	end
 	OverlayManager.registerOpener("badges", openThisPanel)
