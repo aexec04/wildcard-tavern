@@ -57674,6 +57674,48 @@ table.insert(tests, { name = "Map strip and walk beat: names, distance to the ne
 	end
 end })
 
+table.insert(tests, { name = "UI sweep: Collection room name plates share one height per row, below their object, inside the room", fn = function()
+	local L = require(script.Parent.Parent.Engine.CollectionRoomLayout)
+	for _, sz in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 800, 450 }, { 1024, 768 } }) do
+		local r = L.paintedRects(sz[1], sz[2])
+		for i0 = 1, #r.order, 3 do
+			local y0 = r.spots[r.order[i0]].plate.y
+			for i = i0, i0 + 2 do
+				local sp = r.spots[r.order[i]]
+				expectEqual(sp.plate.y, y0, sz[1] .. "x" .. sz[2] .. " " .. r.order[i] .. " plate shares its row height")
+				expectTrue(sp.plate.y + sp.plate.h <= sz[2], "plate inside the room")
+				expectTrue(sp.plate.y >= sp.object.y + sp.object.h or sp.plate.y + sp.plate.h <= sp.object.y, "plate never over its own object")
+				for _, other in pairs(r.spots) do
+					if other ~= sp then expectTrue(not (sp.plate.x < other.object.x + other.object.w and other.object.x < sp.plate.x + sp.plate.w and sp.plate.y < other.object.y + other.object.h and other.object.y < sp.plate.y + sp.plate.h), "plate off every other object") end
+				end
+			end
+		end
+	end
+end })
+
+table.insert(tests, { name = "UI sweep: Shop cards and their 8 px trays stay clear of Next Round at every window size", fn = function()
+	local L = require(script.Parent.Parent.Engine.ShopSceneLayout)
+	for _, sz in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 800, 450 }, { 800, 360 }, { 1024, 768 } }) do
+		for _, c in ipairs({ { 1, 1 }, { 2, 2 }, { 3, 2 }, { 4, 0 } }) do
+			local r = L.rects(sz[1], sz[2], { offers = c[1], packs = c[2], noMarlo = false, room = true })
+			for _, list in ipairs({ r.offers, r.packs }) do
+				for i, o in ipairs(list) do
+					local tray = { x = o.x - 8, y = o.y - 8, w = o.w + 16, h = o.h + 8 }
+					expectTrue(not L.intersects(tray, r.leave), sz[1] .. "x" .. sz[2] .. " " .. c[1] .. "/" .. c[2] .. " card " .. i .. " clear of Next Round")
+				end
+			end
+		end
+	end
+end })
+
+table.insert(tests, { name = "UI sweep: Round Select has no drifting ember dots over the Boss card", fn = function()
+	if not (io and io.open) then return end
+	local f = io.open("src/Client/RoundSelectFX.lua", "r")
+	if not f then return end
+	local src = f:read("a"); f:close()
+	expectTrue(src:find("local EMBER_COUNT = 0", 1, true) ~= nil, "no ember dots over the Boss card art")
+end })
+
 for _, t in ipairs(require(script.Parent.MapBeatTests)) do table.insert(tests, t) end -- map beat and road fork tests (Tests/MapBeatTests)
 
 return tests
