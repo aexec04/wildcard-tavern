@@ -995,6 +995,7 @@ local function serializeState(session, player)
 			return {
 				runsStarted = profile.stats.runsStarted,
 				runsWon = profile.stats.runsWon,
+				handsPlayedTotal = profile.stats.handsPlayedTotal or 0,
 				bestNightReached = profile.stats.bestNightReached,
 					bestHandScore = profile.lifetime and profile.lifetime.bestHandScore or 0,
 			}
@@ -1767,7 +1768,9 @@ MarketplaceService.ProcessReceipt = function(receiptInfo)
 	if Store.getByProductId(receiptInfo.ProductId) then
 		local buyer = Players:GetPlayerByUserId(receiptInfo.PlayerId)
 		local buyerProfile = buyer and profiles[buyer]
-		if not buyerProfile then
+		if not buyerProfile or saveBlocked[buyer] then
+			-- no profile, or one that cannot save (load failed or held by another server): grant nothing now, Roblox retries
+			-- the receipt when the real profile is back, so a paid item is never written to a copy that will be thrown away
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
 		local okGrant, status = pcall(Store.processReceipt, buyerProfile, receiptInfo.ProductId, receiptInfo.PurchaseId)
@@ -2846,6 +2849,7 @@ end)
 -- first round is played or skipped), only for a stop that follows the current one, never on a seeded run.
 Rem.ChooseRoad.OnServerEvent:Connect(function(player, stopId)
 	if not RateLimit.allow(player.UserId, "Rem.ChooseRoad", os.clock()) then return end
+	if not require(Engine.MapBeatRules).validRoadId(stopId) then return end -- a payload that is not a plain stop id never reaches the road rules
 	local session = sessions[player]
 	if not session or session.choice then
 		return
@@ -3526,6 +3530,12 @@ Rem.StorePurchase.OnServerEvent:Connect(function(player, itemId)
 	if not profile or not item or item.listOnly then
 		return
 	end
+	if item.kind == "product" and saveBlocked[player] and not RunService:IsStudio() then
+		-- never take Robux for a product while this player's progress cannot be saved (the receipt would wait for a save that is blocked)
+		pushRewardNotice(player, { text = "Purchases are paused until your progress can be saved. Rejoin in a minute." })
+		pushState(player)
+		return
+	end
 	Analytics.single(player, "store_prompt", 1, { item = item.id }) -- tuning data: a purchase prompt was requested
 	if not Store.canBuy(item, LoginStreak.dayNumber(os.time())) then
 		pushRewardNotice(player, { text = item.name .. " can only be bought while its season is running." })
@@ -3737,6 +3747,8 @@ Rem.RequestContinue.OnServerEvent:Connect(function(player)
 		MarketplaceService:PromptProductPurchase(player, product.productId)
 	elseif RunService:IsStudio() then
 		applyContinue(player)
+	else
+		pushRewardNotice(player, { text = "One More Round is coming soon." }) -- an unset product id never errors and never leaves the button silent
 	end
 end)
 

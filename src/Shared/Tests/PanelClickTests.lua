@@ -38,4 +38,28 @@ table.insert(tests, { name = "Every panel body is Active so a click never reache
 	expectTrue(guard:find("frame.Active = true", 1, true) ~= nil, "InputGuard sinks clicks on every Backdrop frame")
 end })
 
+table.insert(tests, { name = "Main menu: New Run hides until a hand is played; the Deal Me In highlight is an oval round the table, not the whole zone", fn = function()
+	local Gate = require(script.Parent.Parent.Engine.NewRunGate)
+	expectTrue(not Gate.show(nil) and not Gate.show({}) and not Gate.show({ runsStarted = 3, handsPlayedTotal = 0 }), "a fresh profile hides New Run")
+	expectTrue(Gate.show({ handsPlayedTotal = 1 }) and Gate.show({ handsPlayedTotal = 400 }), "a played profile shows New Run")
+	local R = require(script.Parent.Parent.Engine.MenuRoomLayout)
+	expectTrue(R.hugRect("jukebox", 500, 400) == nil, "only Deal Me In gets the oval")
+	for _, size in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 640, 360 } }) do
+		local P = R.pic.play
+		local w, h = math.floor(size[1] * (P.r - P.l)), math.floor(size[2] * (P.b - P.t))
+		local o = R.hugRect("play", w, h)
+		expectTrue(o and o.oval, "play highlight is an oval")
+		expectTrue(o.x >= 0 and o.y >= 0 and o.x + o.w <= w and o.y + o.h <= h, "the oval stays inside the hit rect at " .. size[1])
+		expectTrue(o.w < w * 0.8 and o.h < h * 0.6, "the oval is the table top, not the whole zone, at " .. size[1])
+		-- the table top is the lower-middle of the zone: its centre sits inside the oval
+		expectTrue(o.x < w * 0.25 and o.x + o.w > w * 0.75 and o.y < h * 0.35 and o.y + o.h > h * 0.6, "the oval covers the painted table top and deck at " .. size[1])
+	end
+	if not io then return end
+	local function read(p) local f = io.open(p, "r"); if not f then return nil end local s = f:read("a"); f:close(); return s end
+	local hot = read("src/Client/MenuHotspots.lua")
+	expectTrue(hot:find("hugRect(hs.id", 1, true) ~= nil and hot:find("UDim.new(0.5, 0)", 1, true) ~= nil, "MenuHotspots draws the play highlight as an oval")
+	expectTrue(read("src/Server/init.server.lua"):find("handsPlayedTotal = profile.stats.handsPlayedTotal", 1, true) ~= nil, "the server state carries handsPlayedTotal")
+	expectTrue(read("src/Client/init.client.lua"):find("MenuNewRunGate", 1, true) ~= nil, "the hub feeds the New Run gate")
+end })
+
 return tests

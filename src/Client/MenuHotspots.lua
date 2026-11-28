@@ -951,10 +951,16 @@ function Hotspots.build(opts)
 						if info and not strip then
 							-- tight rect of the art (relative to the hit frame, which may be larger than the art)
 							local hx, hy = info.vl - l, info.vt - t
-							if hs.id == "play" then hx, hy = 0, 0 end
-							ui.hug.Position = UDim2.fromOffset(hx, hy)
-							ui.hug.Size = hs.id == "play" and UDim2.fromOffset(r - l, b - t) or UDim2.fromOffset(info.vr - info.vl, info.vb - info.vt)
-							ui.hugRound.CornerRadius = UDim.new(0, info.rad or 8)
+							local oval = require(Engine:WaitForChild("MenuRoomLayout")).hugRect(hs.id, r - l, b - t)
+							if oval then -- Deal Me In: an oval round the table top and the deck, never a rectangle round the whole zone
+								ui.hug.Position = UDim2.fromOffset(oval.x, oval.y)
+								ui.hug.Size = UDim2.fromOffset(oval.w, oval.h)
+								ui.hugRound.CornerRadius = UDim.new(0.5, 0)
+							else
+								ui.hug.Position = UDim2.fromOffset(hx, hy)
+								ui.hug.Size = UDim2.fromOffset(info.vr - info.vl, info.vb - info.vt)
+								ui.hugRound.CornerRadius = UDim.new(0, info.rad or 8)
+							end
 						end
 					end
 					if object then
@@ -976,9 +982,10 @@ function Hotspots.build(opts)
 							plate.Size = UDim2.fromOffset(math.max(120, r - l), 30)
 						end
 						plate.Visible = strip
-						if strip then
-							plate.AnchorPoint = Vector2.new(0.5, 0)
-							plate.Position = UDim2.new(0.5, 0, 1, 2)
+						if strip then -- a bottom strip button sits 8 px above the screen edge: its name plate hangs ABOVE it (below it, the plate fell off the screen)
+							plate.AnchorPoint = Vector2.new(0.5, 1)
+							plate.Position = UDim2.new(0.5, 0, 0, -2)
+							plate.Size = UDim2.fromOffset(r - l, 30)
 						end
 					end
 				end

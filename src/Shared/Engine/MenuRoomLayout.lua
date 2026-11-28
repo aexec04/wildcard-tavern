@@ -31,6 +31,14 @@ MenuRoomLayout.radius = {
 }
 -- Whole-room zones: the card table with its four chairs is the primary button, not one small prop, so it may exceed MAX_PROP_AREA.
 MenuRoomLayout.zones = { play = true }
+-- The Deal Me In highlight is an oval around the painted table top and the deck on it (not the whole hit rect of table, chairs, button and
+-- New Run). Fractions of the play hit rect: the table top spans about 0.35 to 0.68 of the room width and 0.67 to 0.83 of its height.
+MenuRoomLayout.playHug = { x = 0.17, y = 0.2, w = 0.7, h = 0.5 }
+function MenuRoomLayout.hugRect(id, w, h)
+	if id ~= "play" then return nil end
+	local f = MenuRoomLayout.playHug
+	return { x = math.floor(w * f.x + 0.5), y = math.floor(h * f.y + 0.5), w = math.floor(w * f.w + 0.5), h = math.floor(h * f.h + 0.5), oval = true }
+end
 MenuRoomLayout.MAX_PROP_AREA = 0.18 -- every other prop's picture rect is at most this share of the picture
 MenuRoomLayout.PLATE_H, MenuRoomLayout.PLATE_MIN_W, MenuRoomLayout.PLATE_MAX_W, MenuRoomLayout.PLATE_GAP = 30, 120, 220, 4
 -- The cork surface itself (inside the wooden frame of noticeboard): the Notice Board notes are laid out inside it.
