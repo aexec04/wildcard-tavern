@@ -405,6 +405,11 @@ return function(deps)
 			addButtonHoverScale(b)
 			-- the equipped Card Set's plate (Next green, Back and Replay dark); classic keeps the flat buttons
 			if pcall(function() return require(script.Parent.TavernKit).setPlateButton(b, kind) end) and b:GetAttribute("BasePiece") then b.TextColor3 = CREAM end
+			task.defer(function() -- no plate was drawn (classic): the flat wood face stays solid, never a bare word on the busy room
+				if b.Parent and not b:GetAttribute("BasePiece") and b.BackgroundTransparency >= 0.99 and not b:FindFirstChildWhichIsA("ImageLabel") then
+					b.BackgroundTransparency = 0
+				end
+			end)
 			return b
 		end
 		local navY = TITLE_H + BODY_H + 11

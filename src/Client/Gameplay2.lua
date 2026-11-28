@@ -370,6 +370,14 @@ function M.install(deps)
 		end)
 	end)
 
+	pcall(function() -- a Card Set preview starting or ending repaints the plates too, so the word is recoloured then as well (cream on the new green, not the old ink)
+		require(script.Parent.CosmeticSetsView).onPreview(function()
+			for b, text in pairs({ [deps.playButton] = "Play Hand", [deps.discardButton] = "Discard" }) do
+				if b.Parent and b:FindFirstChild("KitLabel") then pcall(buttonLabel, b, text) end
+			end
+		end)
+	end)
+
 	local function restoreOld()
 		for _, b in ipairs({ deps.playButton, deps.discardButton }) do
 			local l = b:FindFirstChild("KitLabel")

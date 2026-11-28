@@ -325,7 +325,11 @@ function M.update(layer, state, rects, viewW, viewH)
 		night.Visible = true
 		place(night, tp.night)
 		night.Position = night.Position + UDim2.fromOffset(0, 3) -- breathing room under the bar
-		night.TextSize = math.max(11, math.min(14, tp.night.h - 2))
+		night.TextSize = 15 -- a plate and 15 px: the line sat bare on the busy table and the Patron art
+		night.BackgroundColor3, night.BackgroundTransparency = Color3.fromRGB(26, 18, 12), 0.18
+		night.TextColor3 = Color3.fromRGB(240, 225, 190)
+		night.Size = UDim2.fromOffset(tp.night.w, math.max(22, tp.night.h))
+		if not night:FindFirstChildOfClass("UICorner") then local nc = Instance.new("UICorner"); nc.CornerRadius = UDim.new(0, 6); nc.Parent = night end
 		night.Text = string.format("Night %d, Round %d", math.floor(state.night or 1), math.floor(state.round or 1))
 	else
 		night.Visible = false
