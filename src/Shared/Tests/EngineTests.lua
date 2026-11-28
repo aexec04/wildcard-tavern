@@ -42776,7 +42776,7 @@ table.insert(tests, { name = "Automated new player run: fresh profile, Night 1 t
 	expectEqual(dead.value.stats.runsStarted, 9, "the real save is untouched")
 end })
 
-table.insert(tests, { name = "WelcomeEase: first runs eased on Nights 1 and 2, never seeded, old saves done, rounds cleanly, save and reload", fn = function()
+table.insert(tests, { name = "WelcomeEase: first runs eased on Night 1 only, never seeded, old saves done, rounds cleanly, save and reload", fn = function()
 	local WelcomeEase = require(script.Parent.Parent.Engine.WelcomeEase)
 	local PlayerProfile = require(script.Parent.Parent.Engine.PlayerProfile)
 	local RunStateM = require(script.Parent.Parent.Engine.RunState)
@@ -42788,7 +42788,7 @@ table.insert(tests, { name = "WelcomeEase: first runs eased on Nights 1 and 2, n
 		plain.night, eased.night = night, night
 		for round = 1, plain.config.roundsPerNight do
 			local a, b = RunStateM.targetForRound(plain, round), RunStateM.targetForRound(eased, round)
-			if night <= 2 then
+			if night <= WelcomeEase.DATA.lastNight then
 				expectTrue(b < a, "night " .. night .. " round " .. round .. " is eased")
 				expectEqual(b % 5, 0, "clean number")
 			else
@@ -42797,7 +42797,7 @@ table.insert(tests, { name = "WelcomeEase: first runs eased on Nights 1 and 2, n
 		end
 	end
 	expectEqual(WelcomeEase.scale(100, 1), 85)
-	expectEqual(WelcomeEase.scale(300, 2), 255)
+	expectEqual(WelcomeEase.scale(300, 2), 300, "only Night 1 is eased")
 	expectEqual(WelcomeEase.scale(300, 3), 300)
 	expectEqual(WelcomeEase.scale(1, 1), 1, "never below 1 and never above the original")
 	-- quick runs are never eased

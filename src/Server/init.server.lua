@@ -3745,6 +3745,8 @@ Rem.RequestContinue.OnServerEvent:Connect(function(player)
 		MarketplaceService:PromptProductPurchase(player, product.productId)
 	elseif RunService:IsStudio() then
 		applyContinue(player)
+	else
+		pushRewardNotice(player, { text = "One More Round is coming soon." }) -- an unset product id never errors and never leaves the button silent
 	end
 end)
 
