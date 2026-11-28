@@ -159,6 +159,8 @@ return function(deps)
 	end
 	local confirmYesButton = plate("Yes")
 	local confirmNoButton = plate("No")
+	confirmYesButton:SetAttribute("FlatFace", true) -- these two wear their own plate (set plate or ConceptT wood): never the generic set skin plate on top
+	confirmNoButton:SetAttribute("FlatFace", true)
 	confirmNoButton.BackgroundColor3 = WOOD_PLATE
 	-- Concept T: both buttons are the green wood plate; a danger Yes shows its red fill instead (see show below)
 	local yesPlated = ConceptSkin.plateButton(confirmYesButton)
@@ -220,8 +222,16 @@ return function(deps)
 		end
 		pcall(function() -- the equipped Card Set's plates (classic and plateless sets return false and keep the ConceptT plate)
 			local TK = require(script.Parent.TavernKit)
-			TK.setPlateButton(confirmNoButton, "secondary")
-			if not o.danger then TK.setPlateButton(confirmYesButton, "primary") end
+			-- a set plate replaces the ConceptT wood plate and the flat fill under it, never sits beneath them
+			local function dress(btn, kind)
+				local drawn = TK.setPlateButton(btn, kind)
+				local wood = btn:FindFirstChild("ConceptTPlate")
+				if wood then wood.Visible = not drawn end
+				if drawn then btn.BackgroundTransparency = 1 end
+				return drawn
+			end
+			dress(confirmNoButton, "secondary")
+			if not o.danger then dress(confirmYesButton, "primary") end
 		end)
 		confirmYesButton.Position = UDim2.fromOffset(pad, y)
 		confirmNoButton.Position = UDim2.fromOffset(innerW + pad - 190, y)
