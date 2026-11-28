@@ -57642,4 +57642,36 @@ table.insert(tests, { name = "Map event screens: Shrine button and Market window
 	end
 end })
 
+table.insert(tests, { name = "Map strip and walk beat: names, distance to the next event stop, one beat per new Night, Calm snap, strip opens the full map", fn = function()
+	local R = require(script.Parent.Parent.Engine.MapStripRules)
+	local ME = require(script.Parent.Parent.Engine.MapEvents)
+	local s1 = R.strip({ night = 1, nightCap = 8 })
+	expectTrue(s1.here:find("Night 1 of 8", 1, true) ~= nil and s1.here:find("Dusty Road", 1, true) ~= nil, "here line names the Night and the region")
+	expectTrue(s1.next:find("Night 4", 1, true) ~= nil and s1.next:find("3 Nights away", 1, true) ~= nil, "next stop is Night 4, three Nights away")
+	expectTrue(R.strip({ night = 3, nightCap = 8 }).next:find("1 Night away", 1, true) ~= nil, "singular at one Night away")
+	expectTrue(R.strip({ night = 7, nightCap = 8 }).next:find("here this Night", 1, true) ~= nil, "an event Night says the stop is here")
+	expectEqual(R.strip({ night = 11, nightCap = 999 }).next, "No more stops on this road", "past the last event Night")
+	expectTrue(R.strip({ night = 14, nightCap = 999 }).here:find("Endless Road", 1, true) ~= nil and R.strip({ night = 14, nightCap = 999 }).here:find(" of ", 1, true) == nil, "Endless runs show no total and a safe region name")
+	for _, n in ipairs(ME.NIGHTS) do expectEqual(R.nextEventNight(n), n, "every event Night is found") end
+	local b = R.beat(4)
+	expectTrue(b.from == 4 and b.to == 5 and b.region == R.regionName(5), "the walk goes one step to the next Night")
+	expectTrue(R.BEAT_SECONDS > 0 and R.BEAT_SECONDS <= 2, "the walk is short")
+	local probe = io and io.open and io.open("src/Client/MapStrip.lua", "r")
+	if probe then
+		local src = probe:read("*a"); probe:close()
+		expectTrue(src:find('open("journey")', 1, true) ~= nil, "tapping the strip opens the full Tavern Map")
+		expectTrue(src:find("MouseButton1Click:Connect(closeBeat)", 1, true) ~= nil, "one click skips the beat")
+		expectTrue(src:find("local snap = calm()", 1, true) ~= nil and src:find("snap and 0.9", 1, true) ~= nil, "Calm mode and Reduce motion snap to the end")
+		expectTrue(src:find("lastBeatNight ~= night", 1, true) ~= nil, "one beat per Night")
+		expectTrue(not src:find("FireServer", 1, true), "the strip only reads state")
+		for size in src:gmatch("TextSize = (%d+)") do expectTrue(tonumber(size) >= 15, "text 15 px or larger, found " .. size) end
+		expectTrue(src:find("Size = UDim2.fromOffset(340, 56)", 1, true) ~= nil, "the strip is a 56 px tall target")
+		local rs = io.open("src/Client/RoundSelect.lua", "r"):read("*a")
+		expectTrue(rs:find("MapStrip", 1, true) ~= nil and rs:find("mapStrip.update", 1, true) ~= nil, "Round Select builds and feeds the strip")
+	end
+	for _, str in ipairs({ s1.here, s1.next, R.EVENT_NAME }) do
+		expectTrue(not str:find("--", 1, true) and not str:find("\226\128\148", 1, true) and not str:lower():find("balatro", 1, true), "clean text: " .. str)
+	end
+end })
+
 return tests

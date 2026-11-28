@@ -276,6 +276,7 @@ function FakeGui.env(opts)
 		local inert = { update = function() end, holder = { Position = nil } }
 		stubs.MapEventPanel = { shrineButton = function() return inert end, market = function() return inert end }
 	end
+	if stubs.MapStrip == nil then stubs.MapStrip = function() return { update = function() end } end end -- the road strip and walk beat (Client/MapStrip)
 	if stubs.VictoryScreen == nil then -- the purple Victory screen (Client/VictoryScreen): showPick fails so ChoicePanel keeps its own cards
 		stubs.VictoryScreen = { showPick = function() error("no Victory screen in the fake") end, hidePick = function() end }
 	end

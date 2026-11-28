@@ -869,6 +869,7 @@ return function(deps)
 		root = roundSelectFrame, roundCorner = roundCorner, playClickSfx = playClickSfx,
 	})
 	local marketPanel = require(script.Parent.MapEventPanel).market({ root = roundSelectFrame, roundCorner = roundCorner, playClickSfx = playClickSfx }) -- Nights 4, 7, 10
+	local mapStrip = require(script.Parent.MapStrip)({ root = roundSelectFrame, roundCorner = roundCorner, playClickSfx = playClickSfx }) -- the road strip and the walk after a clear
 	-- Map minigames (dice, card flip, lockpick, trivia); scored on the server.
 	local minigamePanel = require(script.Parent.MinigamePanel)({
 		root = roundSelectFrame, roundCorner = roundCorner, playClickSfx = playClickSfx,
@@ -882,6 +883,7 @@ return function(deps)
 		pcall(roadChoice.update, state)
 		pcall(sideStops.update, state)
 		pcall(marketPanel.update, state)
+		pcall(mapStrip.update, state)
 		pcall(minigamePanel.update, state)
 
 		-- BUGFIX (Ahmed: "when you complete a night, it should tell you
