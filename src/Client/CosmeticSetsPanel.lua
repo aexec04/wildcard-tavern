@@ -27,6 +27,8 @@ return function(deps)
 	local SetSkin = require(script.Parent.SetSkin)
 	local ArtAssets = require(script.Parent.ArtAssets)
 	local JourneyMap = require(Engine:WaitForChild("JourneyMap"))
+	local ListLayout = require(Engine:WaitForChild("CardSetsListLayout"))
+	local listCompact = false -- a phone: the plain list stacks (Engine/CardSetsListLayout)
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local BuyRemote = remotes:WaitForChild("BuyCosmeticSet")
 	local EquipRemote = remotes:WaitForChild("EquipCosmeticSet")
@@ -71,6 +73,7 @@ return function(deps)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.BackgroundColor3 = Color3.fromRGB(40, 30, 22)
 	panel.ZIndex = 41
+	panel.Active = true -- the panel body sinks clicks: nothing reaches the game behind
 	panel.Parent = backdrop
 	polishPanel(panel, 16, "parchment")
 	deps.addSoftShadow(panel, 18)
@@ -168,7 +171,7 @@ return function(deps)
 
 	scroll = Instance.new("ScrollingFrame")
 	scroll.Size = UDim2.new(1, -96, 1, -54) -- the page has no title or info line now, so the list starts right under the tab strip; 96 px on the right keep clear of the close X (a phone showed only 1.5 rows under an empty band)
-	scroll.Position = UDim2.fromOffset(15, 12)
+	scroll.Position = UDim2.fromOffset(15, 12) -- refresh() re-places it for a phone (Engine/CardSetsListLayout.scrollRect)
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
 	scroll.ScrollBarThickness = 6
@@ -255,8 +258,9 @@ return function(deps)
 	-- One tile in the Card Backs grid: tall painted thumbnail (90x135), name, action.
 	-- back == nil is the "Match my set" tile (shows the set's back).
 	local function backTile(grid, order, back, cosmetics, backsUnlocked)
+		local TL = ListLayout.backTile()
 		local tile = Instance.new("Frame")
-		tile.Size = UDim2.fromOffset(132, 262)
+		tile.Size = UDim2.fromOffset(TL.w, TL.h)
 		tile.BackgroundColor3 = Color3.fromRGB(35, 26, 18)
 		tile.LayoutOrder = order
 		tile.ZIndex = 41
@@ -288,16 +292,16 @@ return function(deps)
 		end
 
 		label(tile, {
-			Size = UDim2.new(1, -8, 0, 22), Position = UDim2.fromOffset(4, 148),
+			Size = UDim2.fromOffset(TL.name.w, TL.name.h), Position = UDim2.fromOffset(TL.name.x, TL.name.y),
 			Font = Enum.Font.GothamBold, TextSize = 15, TextColor3 = isOwned and GOLD or SOFT_CREAM,
-			TextTruncate = Enum.TextTruncate.AtEnd,
+			TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, -- two lines, never cut
 			Text = back == nil and "Match my set" or back.name,
 		})
 
 		local action = Instance.new("TextButton")
-		action.Size = UDim2.fromOffset(112, 30)
+		action.Size = UDim2.fromOffset(TL.action.w, TL.action.h)
 		action.AnchorPoint = Vector2.new(0.5, 0)
-		action.Position = UDim2.new(0.5, 0, 0, 180)
+		action.Position = UDim2.new(0.5, 0, 0, TL.action.y)
 		action.Font = Enum.Font.GothamBold
 		action.TextSize = 15
 		action.TextColor3 = CREAM
@@ -324,9 +328,9 @@ return function(deps)
 		-- Preview this back on the live table (with the currently equipped set), locked or not.
 		if back ~= nil then
 			local previewBtn = Instance.new("TextButton")
-			previewBtn.Size = UDim2.fromOffset(112, 30)
+			previewBtn.Size = UDim2.fromOffset(TL.preview.w, TL.preview.h)
 			previewBtn.AnchorPoint = Vector2.new(0.5, 0)
-			previewBtn.Position = UDim2.new(0.5, 0, 0, 216)
+			previewBtn.Position = UDim2.new(0.5, 0, 0, TL.preview.y)
 			previewBtn.Font = Enum.Font.GothamBold
 			previewBtn.TextSize = 15
 			previewBtn.TextColor3 = GOLD
@@ -343,10 +347,10 @@ return function(deps)
 	end
 
 	-- 3-part preview for a set row: backdrop thumbnail, its back, a sample card face tinted by the set.
-	local function setPreview(row, set, back, isOwned)
+	local function setPreview(row, set, back, isOwned, at)
 		local holder = Instance.new("Frame")
 		holder.Size = UDim2.fromOffset(330, 126)
-		holder.Position = UDim2.fromOffset(10, 19)
+		holder.Position = UDim2.fromOffset(at.x, at.y)
 		holder.BackgroundTransparency = 1
 		holder.ZIndex = 42
 		holder.Parent = row
@@ -444,10 +448,26 @@ return function(deps)
 			unlocked[id] = true
 		end
 		local tips = state and state.tips or 0
+		-- a phone stacks each row and starts the list under the close X (Engine/CardSetsListLayout)
+		local sw = backdrop.AbsoluteSize.X > 0 and backdrop.AbsoluteSize.X or deps.screenGui.AbsoluteSize.X
+		listCompact = ListLayout.isCompact(sw)
+		local sr = ListLayout.scrollRect(listCompact)
+		scroll.Position, scroll.Size = UDim2.fromOffset(sr.x, sr.y), UDim2.new(1, sr.w, 1, sr.h)
+		local rowW = sw + sr.w - 8
+		local RL = ListLayout.setRow(rowW, listCompact)
+		local function textSize(r) return listCompact and UDim2.fromOffset(r.w, r.h) or UDim2.new(1, -490, 0, r.h) end
+		local function placeBtn(btn, r, anchorY)
+			if listCompact then
+				btn.AnchorPoint, btn.Position = Vector2.new(0, 0), UDim2.fromOffset(r.x, r.y)
+			else
+				btn.AnchorPoint, btn.Position = Vector2.new(1, 0.5), UDim2.new(1, -r.right, 0, r.cy)
+			end
+			btn.Size = UDim2.fromOffset(r.w, r.h)
+		end
 
 		for order, set in ipairs(CosmeticSets.Definitions) do
 			local row = Instance.new("Frame")
-			row.Size = UDim2.new(1, -8, 0, 164)
+			row.Size = UDim2.new(1, -8, 0, RL.h)
 			row.BackgroundColor3 = Color3.fromRGB(35, 26, 18)
 			row.LayoutOrder = order
 			row.ZIndex = 41
@@ -457,30 +477,28 @@ return function(deps)
 			local isOwned = unlocked[set.id] == true
 			local isEquipped = cosmetics.equippedSetId == set.id and table.find(cosmetics.unlockedSetIds or {}, set.id) ~= nil
 			local back = CardBacks.getById(set.cardBackId)
-			setPreview(row, set, back, isOwned)
+			setPreview(row, set, back, isOwned, RL.preview)
 			label(row, {
-				Size = UDim2.new(1, -490, 0, 24), Position = UDim2.fromOffset(352, 22),
+				Size = textSize(RL.name), Position = UDim2.fromOffset(RL.name.x, RL.name.y),
 				Font = Enum.Font.GothamBold, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left,
 				TextColor3 = isOwned and GOLD or SOFT_CREAM, Text = set.name,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			})
 			label(row, {
-				Size = UDim2.new(1, -490, 0, 40), Position = UDim2.fromOffset(352, 48),
+				Size = textSize(RL.desc), Position = UDim2.fromOffset(RL.desc.x, RL.desc.y),
 				TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
 				TextColor3 = SOFT_CREAM, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd,
 				Text = set.description,
 			})
 			label(row, {
-				Size = UDim2.new(1, -490, 0, 36), Position = UDim2.fromOffset(352, 92),
+				Size = textSize(RL.unlock), Position = UDim2.fromOffset(RL.unlock.x, RL.unlock.y),
 				TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
 				TextWrapped = true, TextColor3 = isOwned and SOFT_CREAM or GOLD,
 				TextTruncate = Enum.TextTruncate.AtEnd, Text = CosmeticSets.unlockText(set),
 			})
 
 			local action = Instance.new("TextButton")
-			action.Size = UDim2.fromOffset(120, 34)
-			action.AnchorPoint = Vector2.new(1, 0.5)
-			action.Position = UDim2.new(1, -10, 0.5, -24)
+			placeBtn(action, RL.action)
 			action.Font = Enum.Font.GothamBold
 			action.TextSize = 15
 			action.TextColor3 = CREAM
@@ -516,9 +534,7 @@ return function(deps)
 
 			-- Preview: local only (CosmeticSetsView override), works for locked sets too.
 			local previewButton = Instance.new("TextButton")
-			previewButton.Size = UDim2.fromOffset(120, 34)
-			previewButton.AnchorPoint = Vector2.new(1, 0.5)
-			previewButton.Position = UDim2.new(1, -10, 0.5, 24)
+			placeBtn(previewButton, RL.previewBtn)
 			previewButton.Font = Enum.Font.GothamBold
 			previewButton.TextSize = 15
 			previewButton.TextColor3 = GOLD

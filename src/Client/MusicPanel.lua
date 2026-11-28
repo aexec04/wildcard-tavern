@@ -189,6 +189,7 @@ function M.install(root)
 	panel.BackgroundColor3 = rgb("plateDark")
 	panel.BorderSizePixel = 0
 	panel.ZIndex = Z + 1
+	panel.Active = true -- the panel body sinks clicks: nothing reaches the game behind
 	panel.Parent = backdrop
 	pcall(function() require(script.Parent.TitleBand).attach(panel, { z = Z + 1 }) end)
 	corner(panel, 12)
@@ -339,7 +340,7 @@ function M.install(root)
 		row.LayoutOrder = i
 		row:SetAttribute("Placeholder", r.placeholder)
 		noteIcon(row, Color3.fromRGB(150, 130, 90))
-		local nm = addText(row, r.name, 17, Color3.fromRGB(215, 200, 170), Enum.TextXAlignment.Left, 0.55)
+		local nm = addText(row, r.name, 18, Color3.fromRGB(215, 200, 170), Enum.TextXAlignment.Left, 0.55)
 		nm.Position = UDim2.fromOffset(38, 0)
 		local tag = addText(row, r.tag, 16, Color3.fromRGB(190, 170, 130), Enum.TextXAlignment.Right, 0.35)
 		tag.Name = "Tag"

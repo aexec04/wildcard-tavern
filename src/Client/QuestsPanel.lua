@@ -23,10 +23,20 @@ local ui
 QuestsPanel.CARD_H, QuestsPanel.REWARD_W, QuestsPanel.REWARD_RIGHT, QuestsPanel.BAR_X = 96, 104, 12, 86
 QuestsPanel.BAR_RIGHT = QuestsPanel.BAR_X + QuestsPanel.REWARD_W + QuestsPanel.REWARD_RIGHT + 12 -- the words start at BAR_X, so this keeps them 12 px left of the reward plate
 QuestsPanel.PANEL_H = 416
+QuestsPanel.PANEL_W = 560
+QuestsPanel.NARROW_W = 480 -- a list narrower than this (a phone) stacks the card: words on top, bar, then the reward on its own line
+QuestsPanel.NARROW_CARD_H = 118
+QuestsPanel.MIN_TEXT = 15
 
--- Short screens scale the whole panel to fit with 6 px above and below (never under 0.8), so nothing runs off an 800x360 phone.
+-- Short screens scale the whole panel to fit with 6 px above and below (never under 0.8). Kept for callers that ask; the live panel no
+-- longer scales (that shrank 15 px words to 12 px): it takes panelSize and its list scrolls.
 function QuestsPanel.scale(viewW, viewH)
 	return math.clamp(((viewH or 0) - 12) / QuestsPanel.PANEL_H, 0.8, 1)
+end
+
+-- The panel as big as the window allows (8 px clear each side), text always full size; what does not fit scrolls in the list.
+function QuestsPanel.panelSize(viewW, viewH)
+	return math.min(QuestsPanel.PANEL_W, (viewW or QuestsPanel.PANEL_W) - 16), math.min(QuestsPanel.PANEL_H, (viewH or QuestsPanel.PANEL_H) - 16)
 end
 
 -- "5h 20m", "42m", "less than a minute"
@@ -57,7 +67,7 @@ local function label(parent, props)
 	return l
 end
 
-local function buildCard(parent, row, order, roundCorner)
+local function buildCard(parent, row, order, roundCorner, narrow)
 	local skin = require(script.Parent.RowSkin).get() -- the equipped Card Set's row plate, ink and chip; nil keeps the parchment
 	local card = Instance.new("Frame")
 	card.Name = "Quest_" .. row.id
@@ -89,13 +99,14 @@ local function buildCard(parent, row, order, roundCorner)
 		require(script.Parent.ArtIcon).apply(well, "quests", row.id, wellIcon, { zIndex = 34, cornerRadius = 30 })
 	end
 
-	label(card, {
-		Name = "Name", Size = UDim2.new(1, -QuestsPanel.BAR_RIGHT, 0, 24), Position = UDim2.fromOffset(86, 8), Text = row.name, TextSize = QuestRules.fitSize(row.name, 18), TextColor3 = skin and skin.ink or INK,
+	-- Words never shrink under 15 px: a long line wraps to a second line (the Count sits on the name row, so nothing shares a rect)
+	local nameL = label(card, {
+		Name = "Name", Size = UDim2.new(1, -QuestsPanel.BAR_RIGHT - 72, 0, 22), Position = UDim2.fromOffset(86, 8), Text = row.name, TextSize = math.max(QuestsPanel.MIN_TEXT, QuestRules.fitSize(row.name, 18)), TextColor3 = skin and skin.ink or INK,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
-	label(card, {
-		Name = "Desc", Size = UDim2.new(1, -QuestsPanel.BAR_RIGHT, 0, 22), Position = UDim2.fromOffset(86, 30), Text = row.desc, TextSize = QuestRules.fitSize(row.desc, 15), TextColor3 = skin and skin.sub or INK,
-		Font = Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left,
+	local descL = label(card, {
+		Name = "Desc", Size = UDim2.new(1, -QuestsPanel.BAR_RIGHT, 0, 34), Position = UDim2.fromOffset(86, 30), Text = row.desc, TextSize = math.max(QuestsPanel.MIN_TEXT, QuestRules.fitSize(row.desc, 15)), TextColor3 = skin and skin.sub or INK,
+		Font = Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true,
 	})
 	local track = Instance.new("Frame")
 	track.Name = "Track"
@@ -113,9 +124,9 @@ local function buildCard(parent, row, order, roundCorner)
 	fill.ZIndex = 33
 	fill.Parent = track
 	roundCorner(fill, 7)
-	label(card, {
-		Name = "Count", Size = UDim2.new(1, -QuestsPanel.BAR_RIGHT, 0, 18), Position = UDim2.fromOffset(86, 50), Text = QuestRules.progressText(row),
-		TextSize = 14, TextColor3 = skin and skin.sub or INK, TextXAlignment = Enum.TextXAlignment.Right, -- above the bar, right aligned
+	local countL = label(card, {
+		Name = "Count", Size = UDim2.fromOffset(72, 22), Position = UDim2.new(1, -(QuestsPanel.REWARD_W + QuestsPanel.REWARD_RIGHT + 12 + 72), 0, 8), Text = QuestRules.progressText(row),
+		TextSize = 15, TextColor3 = skin and skin.sub or INK, TextXAlignment = Enum.TextXAlignment.Right, -- on the name row, right aligned, clear of the reward plate
 	})
 
 	local reward = Instance.new("Frame")
@@ -130,12 +141,28 @@ local function buildCard(parent, row, order, roundCorner)
 	rewardStroke.Color = GOLD
 	rewardStroke.Thickness = 1.5
 	rewardStroke.Parent = reward
+	local function stack() -- a phone: the reward plate is one line under the bar, the words use the whole card width
+		card.Size = UDim2.new(1, 0, 0, QuestsPanel.NARROW_CARD_H)
+		well.Size, well.Position = UDim2.fromOffset(44, 44), UDim2.fromOffset(8, 8)
+		nameL.Position, nameL.Size = UDim2.fromOffset(60, 6), UDim2.new(1, -60 - 8 - 72, 0, 22)
+		countL.Position, countL.Size = UDim2.new(1, -80, 0, 6), UDim2.fromOffset(72, 22)
+		descL.Position, descL.Size = UDim2.fromOffset(60, 30), UDim2.new(1, -68, 0, 34)
+		track.Position, track.Size = UDim2.fromOffset(8, 72), UDim2.new(1, -16, 0, 12)
+		reward.Position, reward.Size = UDim2.new(0, 8, 0, 88), UDim2.new(1, -16, 0, 26)
+		for _, c in ipairs(reward:GetChildren()) do
+			if c:IsA("TextLabel") then c.Visible = false end
+		end
+	end
 	if row.done then -- rewards are paid by the server when the quest completes: a gold "Claimed" plate shows it is in your pocket
 		reward.BackgroundColor3 = GOLD
 		rewardStroke.Color = INK
 		reward.Name = "RewardClaimed"
 		label(reward, { Size = UDim2.new(1, 0, 0.5, 0), Text = "Claimed", TextSize = 18, TextColor3 = INK, ZIndex = 33 })
 		label(reward, { Size = UDim2.new(1, 0, 0.5, 0), Position = UDim2.fromScale(0, 0.5), Text = "+" .. row.tips .. " Tips", TextSize = 15, TextColor3 = INK, ZIndex = 33 })
+		if narrow then
+			stack()
+			label(reward, { Name = "OneLine", Size = UDim2.fromScale(1, 1), Text = "Claimed  +" .. row.tips .. " Tips", TextSize = 16, TextColor3 = INK, ZIndex = 33 })
+		end
 		return card
 	end
 	if skin then -- the reward chip takes the set control accent with white text at 4.5:1
@@ -144,6 +171,10 @@ local function buildCard(parent, row, order, roundCorner)
 	end
 	label(reward, { Size = UDim2.new(1, 0, 0.5, 0), Text = "+" .. row.xp .. " XP", TextSize = 16, TextColor3 = skin and skin.chipInk or CREAM, ZIndex = 33 })
 	label(reward, { Size = UDim2.new(1, 0, 0.5, 0), Position = UDim2.fromScale(0, 0.5), Text = "+" .. row.tips .. " Tips", TextSize = 15, TextColor3 = skin and skin.chipInk or GOLD, ZIndex = 33 })
+	if narrow then
+		stack()
+		label(reward, { Name = "OneLine", Size = UDim2.fromScale(1, 1), Text = "+" .. row.xp .. " XP   +" .. row.tips .. " Tips", TextSize = 16, TextColor3 = skin and skin.chipInk or CREAM, ZIndex = 33 })
+	end
 	return card
 end
 
@@ -172,7 +203,7 @@ local function refresh()
 		note("quests")
 	end
 	for i, row in ipairs(view.quests) do
-		buildCard(ui.list, row, i, ui.roundCorner)
+		buildCard(ui.list, row, i, ui.roundCorner, ui.narrow)
 	end
 	ui.header.Text = string.format("Daily Quests   %d / %d done", view.doneCount or 0, #view.quests)
 	ui.footer.Text = "New quests in " .. QuestsPanel.timeLeftText(view.secondsLeft)
@@ -196,35 +227,44 @@ function QuestsPanel.init(deps)
 	panel.Name = "Panel"
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromOffset(560, QuestsPanel.PANEL_H)
+	panel.Size = UDim2.fromOffset(QuestsPanel.PANEL_W, QuestsPanel.PANEL_H)
 	panel.BackgroundColor3 = Color3.fromRGB(40, 30, 22)
 	panel.ZIndex = 31
+	panel.Active = true -- the panel body sinks clicks: nothing reaches the game behind
 	panel.Parent = backdrop
 	deps.polishPanel(panel, 16, "wood")
 	require(script.Parent.TitleBand).attach(panel)
 	local constraint = Instance.new("UISizeConstraint")
-	constraint.MaxSize = Vector2.new(560, QuestsPanel.PANEL_H)
+	constraint.MaxSize = Vector2.new(QuestsPanel.PANEL_W, QuestsPanel.PANEL_H)
 	constraint.Parent = panel
-	local fit = Instance.new("UIScale")
-	fit.Parent = panel
-	local function resize()
+	local function resize() -- the panel is as big as the window allows at full size text; the list scrolls what does not fit
 		local size = screenGui.AbsoluteSize
-		fit.Scale = QuestsPanel.scale(size.X, size.Y)
-		local x = panel:FindFirstChild("CloseX") -- the round X keeps a 44 px hit area on screen when the panel shrinks
-		if x then x.Size = UDim2.fromOffset(math.ceil(44 / fit.Scale), math.ceil(44 / fit.Scale)) end
+		local vw = size.X > 0 and size.X or QuestsPanel.PANEL_W + 16
+		local vh = size.Y > 0 and size.Y or QuestsPanel.PANEL_H + 16
+		local pw, ph = QuestsPanel.panelSize(vw, vh)
+		panel.Size = UDim2.fromOffset(pw, ph)
+		if ui then
+			local narrow = pw - 40 < QuestsPanel.NARROW_W
+			if ui.narrow ~= narrow then
+				ui.narrow = narrow
+				refresh()
+			end
+		end
 	end
-	resize()
-	screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
 
 	local header = label(panel, {
-		Name = "Header", Size = UDim2.new(1, 0, 0, 44), Position = UDim2.fromOffset(0, 6), Text = "Daily Quests", TextSize = 22, TextColor3 = CREAM,
+		Name = "Header", Size = UDim2.new(1, -112, 0, 44), Position = UDim2.fromOffset(56, 6), Text = "Daily Quests", TextSize = 22, TextColor3 = CREAM, TextWrapped = true,
 	})
 
-	local list = Instance.new("Frame")
+	local list = Instance.new("ScrollingFrame") -- three cards are 308 px tall: a short window scrolls them
 	list.Name = "List"
-	list.Size = UDim2.new(1, -40, 0, 3 * 96 + 2 * 10)
+	list.Size = UDim2.new(1, -40, 1, -(56 + 48))
 	list.Position = UDim2.fromOffset(20, 56)
 	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.ScrollBarThickness = 6
+	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	list.CanvasSize = UDim2.new(0, 0, 0, 0)
 	list.ZIndex = 31
 	list.Parent = panel
 	local layout = Instance.new("UIListLayout")
@@ -233,7 +273,7 @@ function QuestsPanel.init(deps)
 	layout.Parent = list
 
 	local footer = label(panel, {
-		Name = "Footer", Size = UDim2.new(1, -170, 0, 30), Position = UDim2.new(0, 20, 1, -44), Text = "", TextSize = 16, TextColor3 = CREAM,
+		Name = "Footer", Size = UDim2.new(1, -40, 0, 30), Position = UDim2.new(0, 20, 1, -44), Text = "", TextSize = 16, TextColor3 = CREAM,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
 
@@ -272,6 +312,7 @@ function QuestsPanel.init(deps)
 	require(script.Parent.CloseX).retire(close)
 	require(script.Parent.CloseX).attach(panel, closePanel)
 	resize()
+	screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
 	-- a click on the dim area and Escape close it through Client/PopupDismiss (registered by PanelTabs.attach above)
 end
 

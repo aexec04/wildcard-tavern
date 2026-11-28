@@ -34,6 +34,7 @@ return function(deps)
 	panel.Position = UDim2.new(0, 260, 0.5, 0)
 	panel.BackgroundTransparency = 1
 	panel.ZIndex = 41
+	panel.Active = true -- the panel body sinks clicks: nothing reaches the game behind
 	panel.Parent = backdrop
 	deps.addSoftShadow(panel, 18)
 
@@ -61,9 +62,9 @@ return function(deps)
 		onMode = function(on)
 			if not title then return end
 			if on then -- one line in the header strip (the picture starts below it), never over the painted lamps
-				title.Position, title.Size, title.TextSize = UDim2.fromOffset(0, 6), UDim2.new(1, 0, 0, 40), 26
+				title.Position, title.Size, title.TextSize = UDim2.fromOffset(56, 6), UDim2.new(1, -112, 0, 40), 26 -- 56 px clear each side: the round X sits at the right
 			else
-				title.Position, title.Size, title.TextSize = UDim2.fromScale(L.title.x, L.title.y), UDim2.fromScale(L.title.w, L.title.h), 28
+				title.Position, title.Size, title.TextSize = UDim2.new(L.title.x, 56, L.title.y, 0), UDim2.new(L.title.w, -112, L.title.h, 0), 28 -- 56 px clear each side: the round X sits at the right
 			end
 		end,
 		plainRect = function()
@@ -81,8 +82,8 @@ return function(deps)
 	title.TextTransparency = 0
 	title.TextStrokeTransparency = 0.6
 	title.Text = "Tavern Ledger"
-	title.Position = UDim2.fromScale(L.title.x, L.title.y)
-	title.Size = UDim2.fromScale(L.title.w, L.title.h)
+	title.Position = UDim2.new(L.title.x, 56, L.title.y, 0)
+	title.Size = UDim2.new(L.title.w, -112, L.title.h, 0) -- 56 px clear each side: the round X sits at the right
 	title.ZIndex = 45
 	title.Parent = panel
 	pcall(function() require(script.Parent.TomeHeaderPlate).attach(panel, "stats", title, nil, { follow = true }) end)

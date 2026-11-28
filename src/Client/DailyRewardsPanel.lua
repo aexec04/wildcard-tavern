@@ -84,7 +84,7 @@ local function refresh()
 		local tile = Instance.new("Frame")
 		tile.Name = "Day" .. i
 		tile.LayoutOrder = i
-		tile.Size = UDim2.new(1 / 7, -8, 1, 0)
+		tile.Size = UDim2.new(0, DailyPlateLayout.TILE_W, 1, 0) -- seven fixed tiles: they fit the 760 plate and scroll sideways on a phone
 		tile.BackgroundColor3 = skin and (r.today and skin.hot or skin.row) or (r.claimed and CLAIMED_TILE or (r.today and PARCHMENT or PARCHMENT_DIM))
 		tile.ZIndex = 32
 		tile.Parent = ui.row
@@ -94,7 +94,7 @@ local function refresh()
 		s.Thickness = r.today and 3.5 or 1.5
 		s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		s.Parent = tile
-		label(tile, { Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 4), Text = "Day " .. r.day, TextSize = 15, TextColor3 = skin and skin.ink or INK })
+		label(tile, { Size = UDim2.new(1, -40, 0, 22), Position = UDim2.fromOffset(8, 4), Text = "Day " .. r.day, TextSize = 15, TextColor3 = skin and skin.ink or INK, TextXAlignment = Enum.TextXAlignment.Left }) -- left of the day stamp, never under it
 		local icon = label(tile, {
 			Size = UDim2.new(1, 0, 0, 56), Position = UDim2.fromOffset(0, 30), Text = r.icon or "🎁", TextSize = 34, ZIndex = 33,
 		})
@@ -105,7 +105,7 @@ local function refresh()
 			})
 		end
 		label(tile, {
-			Size = UDim2.new(1, -8, 0, 40), Position = UDim2.new(0, 4, 1, -46), Text = r.label or "", TextSize = 14,
+			Size = UDim2.new(1, -8, 0, 54), Position = UDim2.new(0, 4, 1, -58), Text = r.label or "", TextSize = 15, -- three 15 px lines hold "Card back: Festival Ribbon"
 			TextColor3 = skin and skin.ink or INK, TextWrapped = true,
 		})
 		if r.claimed then -- the day's stamp: a round seal in the equipped Card Set accent (gold for classic)
@@ -158,35 +158,58 @@ function DailyRewardsPanel.init(deps)
 	panel.Name = "Panel"
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromOffset(760, DailyRewardsPanel.PANEL_H)
+	panel.Size = UDim2.fromOffset(DailyPlateLayout.PANEL_W, DailyRewardsPanel.PANEL_H)
 	panel.BackgroundColor3 = Color3.fromRGB(40, 30, 22)
 	panel.ZIndex = 31
+	panel.Active = true -- the panel body sinks clicks: nothing reaches the game behind
 	panel.Parent = backdrop
 	deps.polishPanel(panel, 16, "wood")
 	require(script.Parent.TitleBand).attach(panel)
 	local constraint = Instance.new("UISizeConstraint")
-	constraint.MaxSize = Vector2.new(760, DailyRewardsPanel.PANEL_H)
+	constraint.MaxSize = Vector2.new(DailyPlateLayout.PANEL_W, DailyRewardsPanel.PANEL_H)
 	constraint.Parent = panel
 
 	local R = DailyPlateLayout.rows()
-	label(panel, { Size = UDim2.new(1, 0, 0, 44), Position = UDim2.fromOffset(0, 8), Text = "Daily Rewards", TextSize = 26 })
-	local streak = label(panel, { Name = "Streak", Size = UDim2.new(1, 0, 0, R.streak.h), Position = UDim2.fromOffset(0, R.streak.y), Text = "", TextSize = 18, TextColor3 = GOLD })
+	label(panel, { Size = UDim2.new(1, -112, 0, 44), Position = UDim2.fromOffset(56, 8), Text = "Daily Rewards", TextSize = 26 }) -- 56 px clear each side: the round X sits at the right
+	local streak = label(panel, { Name = "Streak", Size = UDim2.new(1, -40, 0, R.streak.h), Position = UDim2.fromOffset(20, R.streak.y), Text = "", TextSize = 18, TextColor3 = GOLD })
 
-	local row = Instance.new("Frame")
+	local row = Instance.new("ScrollingFrame") -- the seven day cards: 720 px of tiles, scrolled sideways when the plate is narrower
 	row.Name = "Ladder"
 	row.Size = UDim2.new(1, -32, 0, R.ladder.h)
 	row.Position = UDim2.fromOffset(16, R.ladder.y)
 	row.BackgroundTransparency = 1
+	row.BorderSizePixel = 0
+	row.ScrollBarThickness = 4
+	row.ScrollingDirection = Enum.ScrollingDirection.X
+	row.AutomaticCanvasSize = Enum.AutomaticSize.X
+	row.CanvasSize = UDim2.new(0, 0, 0, 0)
 	row.ZIndex = 31
 	row.Parent = panel
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 8)
+	layout.Padding = UDim.new(0, DailyPlateLayout.TILE_GAP)
 	layout.Parent = row
+	local rowPad = Instance.new("UIPadding") -- room for today's 3.5 px ring so the scroll frame never clips it
+	rowPad.PaddingLeft, rowPad.PaddingRight, rowPad.PaddingTop, rowPad.PaddingBottom = UDim.new(0, 4), UDim.new(0, 4), UDim.new(0, 4), UDim.new(0, 4)
+	rowPad.Parent = row
 
-	local nextLabel = label(panel, { Size = UDim2.new(1, -40, 0, R.next.h), Position = UDim2.fromOffset(20, R.next.y), Text = "", TextSize = 20 })
+	local nextLabel = label(panel, { Size = UDim2.new(1, -40, 0, R.next.h), Position = UDim2.fromOffset(20, R.next.y), Text = "", TextSize = 20, TextWrapped = true })
 	local countdown = label(panel, { Size = UDim2.new(1, -40, 0, R.countdown.h), Position = UDim2.fromOffset(20, R.countdown.y), Text = "", TextSize = 17, TextColor3 = GOLD })
+
+	-- fit to the window: as big as it allows, the rows re-spaced for the height and the Next reward line given room on a phone
+	local function fit()
+		local sz = screenGui.AbsoluteSize
+		local p = DailyPlateLayout.panel(sz.X > 0 and sz.X or DailyPlateLayout.PANEL_W + 16, sz.Y > 0 and sz.Y or DailyPlateLayout.PANEL_H + 16)
+		panel.Size = UDim2.fromOffset(p.w, p.h)
+		local rr = DailyPlateLayout.rows(p.h, p.narrow)
+		streak.Position = UDim2.fromOffset(20, rr.streak.y)
+		row.Position, row.Size = UDim2.fromOffset(16, rr.ladder.y), UDim2.new(1, -32, 0, rr.ladder.h)
+		nextLabel.Position, nextLabel.Size = UDim2.fromOffset(20, rr.next.y), UDim2.new(1, -40, 0, rr.next.h)
+		countdown.Position = UDim2.fromOffset(20, rr.countdown.y)
+	end
+	fit()
+	screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 
 	local close = Instance.new("TextButton")
 	close.Name = "Close"

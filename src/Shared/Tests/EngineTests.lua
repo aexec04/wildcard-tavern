@@ -21567,7 +21567,9 @@ table.insert(tests, { name = "Collection: every section lists ALL of its entries
 		if tab.id == "patrons" then
 			local tilted = 0
 			for _, tile in ipairs(tiles) do
+				-- the lazy grid (Client/CollectionLazyGrid) leaves rows far from the scroll window as empty shells; only a built tile has children
 				local wrap = tile:FindFirstChild("Tilt")
+				if #tile:GetChildren() == 0 then wrap = { Rotation = 0 } end
 				expectTrue(wrap ~= nil, "Patron frame " .. tile.LayoutOrder .. " hangs on its Tilt wrapper")
 				if wrap then
 					expectTrue(math.abs(wrap.Rotation) <= 2, "...at a gentle angle")
@@ -21584,9 +21586,10 @@ table.insert(tests, { name = "Collection: every section lists ALL of its entries
 			expectTrue(item ~= nil, tab.name .. ": tile " .. tostring(tile.LayoutOrder) .. " belongs to an entry")
 			if item then
 				local name = tab.id == "titles" and item.def.title or item.def.name
-				expectTrue(visibleLabel(tile, name) ~= nil, tab.name .. ": '" .. tostring(name) .. "' is on its plate")
+				local built = #tile:GetChildren() > 0 -- the lazy grid leaves rows far from the scroll window as empty shells (they fill in when scrolled near)
+				expectTrue(not built or visibleLabel(tile, name) ~= nil, tab.name .. ": '" .. tostring(name) .. "' is on its plate")
 				expectTrue(visibleLabel(tile, "???") == nil, tab.name .. ": no ??? on " .. tostring(name))
-				if tab.id ~= "titles" then -- titles are engraved plates without a picture
+				if built and tab.id ~= "titles" then -- titles are engraved plates without a picture
 					local well = tile:FindFirstChild("IconWell", true)
 					expectTrue(well ~= nil and well.Visible ~= false, tab.name .. ": '" .. tostring(name) .. "' keeps its picture (a dim silhouette when locked)")
 				end
@@ -31278,7 +31281,10 @@ table.insert(tests, { name = "FeelTuning: hover 10, select 24, neighbours 6, 0.0
 	local function read(path) local f = io.open(path, "r"); if not f then return "" end; local c = f:read("a"); f:close(); return c end
 	local hub = read("src/Client/init.client.lua")
 	expectTrue(hub:find("local HOVER_LIFT = 12", 1, true) ~= nil and hub:find("local SELECTED_LIFT = 24", 1, true) ~= nil, "hub lifts follow FeelTuning")
-	expectTrue(hub:find("}, 0.08) -- Engine/FeelTuning", 1, true) ~= nil, "hub ease follows FeelTuning")
+	-- the 0.08 s literal is gone: the hub now eases from Engine/ScoreSnap.TABLE (hover 0.15 s Quad, pick elastic 0.3 s)
+	local ST = require(script.Parent.Parent.Engine.ScoreSnap).TABLE
+	expectTrue(ST.hover.dur == 0.15 and ST.select.dur == 0.3 and ST.hover.px == F.HOVER_LIFT and ST.select.px == F.SELECTED_LIFT, "hub ease follows ScoreSnap.TABLE")
+	expectTrue(hub:find("feel.select.dur", 1, true) ~= nil and hub:find("feel.hover.dur", 1, true) ~= nil, "hub ease follows ScoreSnap.TABLE")
 	expectTrue(read("src/Client/ScorePopup.lua"):find('play("score_total")', 1, true) ~= nil, "score_total is wired")
 end })
 table.insert(tests, { name = "Menu play button: Concept T green art, pulse only through the loop list (calm mode plays none)", fn = function()
@@ -36109,7 +36115,7 @@ table.insert(tests, { name = "Sound and music pass: 1 s bed crossfade, every act
 	expectEqual(M.FADE_TIME, 0.5, "beds crossfade over 0.5 s")
 	expectTrue(math.abs(M.stepTime(false) * M.STEPS - 0.5) < 1e-9 and math.abs(M.stepTime(true) * M.STEPS_CALM - 0.5) < 1e-9, "Calm and normal both span 0.5 s")
 	do -- Menu to table to Menu keeps one song, with no restart from zero (the level steps, the song is not swapped)
-		local screens = { "menu", "table", "menu", "map", "table", "menu" }
+		local screens = { "menu", "table", "menu", "table", "menu" } -- the map and run over now have their own songs (see "Music areas")
 		local playing = M.bedFor(screens[1], nil).key
 		for i = 2, #screens do
 			local nextKey = M.bedFor(screens[i], nil).key
@@ -38744,7 +38750,7 @@ table.insert(tests, { name = "Scoring row: an empty event line and the old pills
 	local pop = f:read("*a"); f:close()
 	expectTrue(pop:find("scorePopupEventLabel.Visible = scorePopupEventLabel.Text ~= \"\"", 1, true) ~= nil, "the empty event line is hidden, not only transparent")
 	expectTrue(pop:find("handPill.Visible = false; readoutPill.Visible = false", 1, true) ~= nil, "the old pills stay hidden on every layout pass")
-	expectTrue(pop:find("(okP and v2Pop) and 1 or 1.22", 1, true) ~= nil, "no size pop on the v2 table")
+	expectTrue(pop:find("1.22", 1, true) == nil, "no size pop on the v2 table (the old 1.22 pop is gone; the pop lives in Engine/ScoreSnap)")
 	expectTrue(pop:find("[ScoringLive]", 1, true) ~= nil, "Studio prints the live rects")
 end })
 
@@ -43197,7 +43203,8 @@ table.insert(tests, { name = "Run feel: deal, slide, slam and flip times sit in 
 	if not io then return end
 	local function read(path) local f = io.open(path, "r"); local t = f:read("*a"); f:close(); return t end
 	expectTrue(read("src/Client/DealFlip.lua"):find("FLIP_TIME = 0.15", 1, true) ~= nil, "flip 0.15 s")
-	expectTrue(read("src/Client/Gameplay2ScoreFX.lua"):find("TweenInfo.new(0.35, Enum.EasingStyle.Quad", 1, true) ~= nil, "burst 0.35 s")
+	-- the 0.35 s burst literal was replaced by Engine/ScoreSnap.finalPlan, driven by the slam times checked above
+	expectTrue(read("src/Client/Gameplay2ScoreFX.lua"):find("ScoreSnap", 1, true) ~= nil, "the final burst follows ScoreSnap.finalPlan")
 end })
 
 table.insert(tests, { name = "Patron cue: every kind a Patron can score shows text, the pill is 16 px or more and rises 24 px over 0.6 s", fn = function()
@@ -57679,7 +57686,7 @@ table.insert(tests, { name = "Map strip and walk beat: names, distance to the ne
 		expectTrue(src:find("mapBeat.update(state)", 1, true) ~= nil, "one beat per new Night is claimed inside MapBeat")
 		expectTrue(not src:find("FireServer", 1, true), "the strip only reads state")
 		for size in src:gmatch("TextSize = (%d+)") do expectTrue(tonumber(size) >= 15, "text 15 px or larger, found " .. size) end
-		expectTrue(src:find("Size = UDim2.fromOffset(340, 56)", 1, true) ~= nil, "the strip is a 56 px tall target")
+		expectTrue(src:find("strip.Size = UDim2.fromOffset(196, 48)", 1, true) ~= nil and src:find("phoneNow", 1, true) ~= nil, "the strip has its own header corner (48 px, off on a phone) and a hover tip for the next stop; it no longer sits over the Up next chips")
 		local rs = io.open("src/Client/RoundSelect.lua", "r"):read("*a")
 		expectTrue(rs:find("MapStrip", 1, true) ~= nil and rs:find("mapStrip.update", 1, true) ~= nil, "Round Select builds and feeds the strip")
 	end
@@ -57762,12 +57769,52 @@ table.insert(tests, { name = "UI sweep: Round Select has no drifting ember dots 
 	expectTrue(src:find("local EMBER_COUNT = 0", 1, true) ~= nil, "no ember dots over the Boss card art")
 end })
 
+table.insert(tests, { name = "Set plates: the middle of every set's wide button plate crop is clean, so a label never sits on a drift", fn = function()
+	local Audit = require(script.Parent.Parent.Engine.SetPlateAudit)
+	local Metrics = require(script.Parent.Parent.Engine.SetSkinMetrics)
+	local TS = require(script.Parent.Parent.Engine.ThemeScenes)
+	for _, id in ipairs(TS.ORDER) do
+		if Metrics[id] and Metrics[id].button_plate then
+			expectTrue(Audit[id] ~= nil, id .. " has a plate audit row (run tools/patron_art/audit_plate_mid.py)")
+			if Audit[id] then expectTrue(Audit[id].midOpaque <= 0.10, id .. " plate middle band is at most 10 percent opaque, got " .. Audit[id].midOpaque) end
+		end
+	end
+end })
+
 for _, t in ipairs(require(script.Parent.MapBeatTests)) do table.insert(tests, t) end -- map beat and road fork tests (Tests/MapBeatTests)
+
+table.insert(tests, { name = "Music areas: shop, map, run over and menu each have their own song, a change fades out in 0.4 s and in over 0.6 s, a repeat request never restarts a fade, and the shop song never becomes the table song", fn = function()
+	local M = require(script.Parent.Parent.Engine.MusicMix)
+	local SoundIds = require(script.Parent.Parent.Engine.SoundIds)
+	local R = require(script.Parent.Parent.Engine.MusicRotation)
+	local ids = {}
+	for _, screen in ipairs({ "menu", "map", "boss", "shop", "runover" }) do
+		local key = M.bedFor(screen).key
+		local id = key == "title" and SoundIds.Music.menu or SoundIds.Music[key]
+		expectTrue(SoundIds.isValidId(id), screen .. " bed has a real id, never an empty fallback")
+		expectTrue(ids[id] == nil, screen .. " has its own song")
+		ids[id] = screen
+	end
+	expectFalse(R.isRotationKey(M.bedFor("map").key), "the map bed is not the shared rotation")
+	expectFalse(R.isRotationKey(M.bedFor("runover").key), "the run over bed is not the shared rotation")
+	expectFalse(R.isRotationKey(M.bedFor("shop").key), "the shop bed is not the shared rotation")
+	expectTrue(math.abs(M.stepTimeFor("out", false) * M.STEPS - 0.4) < 1e-9 and math.abs(M.stepTimeFor("out", true) * M.STEPS_CALM - 0.4) < 1e-9, "fade out spans 0.4 s")
+	expectTrue(math.abs(M.stepTimeFor("in", false) * M.STEPS - 0.6) < 1e-9 and math.abs(M.stepTimeFor("in", true) * M.STEPS_CALM - 0.6) < 1e-9, "fade in spans 0.6 s")
+	expectTrue(M.sameFadeTarget("a", "a") and not M.sameFadeTarget("a", "b") and not M.sameFadeTarget(nil, "a"), "a repeat request for the song already fading in is ignored")
+	if not io then return end
+	local f = io.open("src/Client/Sound.lua", "r"); local src = f:read("a"); f:close()
+	expectTrue(src:find("if MusicRotation.isBossKey(key) or MusicRotation.isRotationKey(key) then rotKey = libKey end", 1, true) ~= nil, "only table and boss songs set the rotation song, so the shop song cannot come back as the table song")
+	expectTrue(src:find("MusicMix.sameFadeTarget(pendingId, id)", 1, true) ~= nil, "Sound.lua does not restart a fade for the song it is already fading to")
+end })
 
 -- the phone and window layout sweep (Tests/LayoutSweep.lua): Settings, Gear, Daily Quests, Card Sets, Flair, Legend, Badges, Stats, Tome tabs, Tutorial
 for _, t in ipairs(require(script.Parent.LayoutSweep)) do table.insert(tests, t) end
+for _, t in ipairs(require(script.Parent.PanelClickTests)) do table.insert(tests, t) end
 
 return tests
+
+
+
 
 
 

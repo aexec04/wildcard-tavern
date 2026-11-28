@@ -453,6 +453,7 @@ function NewsPanel.build(deps)
 	panel.BackgroundColor3 = CORK
 	panel.BorderSizePixel = 0
 	panel.ZIndex = 31
+	panel.Active = true -- the panel body sinks clicks: nothing reaches the game behind
 	panel.Parent = backdrop
 	deps.roundCorner(panel, 12)
 	local shade = Instance.new("UIGradient")

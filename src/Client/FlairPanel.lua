@@ -32,6 +32,7 @@ function FlairPanel.init(deps)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.BackgroundColor3 = Color3.fromRGB(40, 30, 22)
 	panel.ZIndex = 41
+	panel.Active = true -- the panel body sinks clicks: nothing reaches the game behind
 	panel.Parent = backdrop
 	deps.polishPanel(panel, 16, "wood")
 	deps.addSoftShadow(panel, 18)
