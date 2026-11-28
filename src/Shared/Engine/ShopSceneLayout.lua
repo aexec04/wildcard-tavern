@@ -709,34 +709,40 @@ function ShopSceneLayout.rects(W, H, counts)
 		local marloH = H * 0.24
 		local marloW = marloH * ShopSceneLayout.MARLO_RATIO
 		out.marlo = rect(8, counterY + counterH * 0.04 - marloH, marloW, marloH)
-		-- two wrapped rows of items on the counter (Patrons first, then packs)
+		-- Two rows on the counter: the Patrons, then the packs under them. Client/ShopCards centres each kind in its own row frame, so a
+		-- row never mixes Patrons and packs (a mixed row had both kinds centred over each other). A card is never drawn smaller than
+		-- SCALE_MIN (cardScales), so a row is never planned shorter than that card: when the counter is too low for two rows the top of
+		-- the rows rises over the wall (never above Marlo's speech plate) and, failing that, the rows run on down the screen rather than
+		-- lie on one another.
 		out.bandX0, out.bandX1 = 8, math.floor(W - 8)
-		local total = nOffers + nPacks
-		local perRow = 3
-		local rows = math.max(1, math.ceil(total / perRow))
+		local nRows = (nOffers > 0 and 1 or 0) + (nPacks > 0 and 1 or 0)
+		local widest = math.max(nOffers, nPacks, 1)
 		local top = out.surfaceY + 4
 		local bottom = out.leave.y - 8 - ShopSceneLayout.SHORT_PILL -- the packs' price plates hang under them, clear of Next Round
 		local gap = 8
-		if nPacks > 0 and rows > 1 and (bottom - top - (8 + ShopSceneLayout.SHORT_PILL) * (rows - 1)) / rows >= 110 then
+		local minH = ShopSceneLayout.cardH(ShopSceneLayout.SCALE_MIN * 220)
+		local function rowHeight(t, g) return (bottom - t - g * (math.max(nRows, 1) - 1)) / math.max(nRows, 1) end
+		if nRows > 1 and rowHeight(top, 8 + ShopSceneLayout.SHORT_PILL) >= 110 then
 			gap = 8 + ShopSceneLayout.SHORT_PILL -- the price plates hang clear of the row under them (when the rows stay big enough)
 		end
-		local rowH = (bottom - top - gap * (rows - 1)) / rows
-		local cardH = math.min(rowH, ((W - 16 - gap * (perRow - 1)) / perRow) / ShopSceneLayout.CARD_RATIO)
+		if rowHeight(top, gap) < minH then
+			local floorY = out.marlo.y + ShopSceneLayout.BUBBLE_H + 6 -- under Marlo's speech plate
+			local need = nRows * minH + gap * (nRows - 1)
+			top = math.min(top, math.max(floorY, bottom - need))
+		end
+		local rowH = math.max(rowHeight(top, gap), minH)
+		local cardH = math.max(math.min(rowH, ((W - 16 - 8 * (widest - 1)) / widest) / ShopSceneLayout.CARD_RATIO), minH)
 		local cardW = cardH * ShopSceneLayout.CARD_RATIO
-		for k = 1, total do
-			local row = math.ceil(k / perRow)
-			local inRow = math.min(perRow, total - (row - 1) * perRow)
-			local col = k - (row - 1) * perRow
-			local rowW = cardW * inRow + gap * (inRow - 1)
-			local x = (W - rowW) / 2 + (col - 1) * (cardW + gap)
-			local y = top + (row - 1) * (cardH + gap)
-			local r = rect(x, y, cardW, cardH)
-			if k <= nOffers then
-				out.offers[k] = r
-				out.shadows[k] = rect(x + cardW * 0.1, y + cardH - 6, cardW * 0.8, 8)
-			else
-				out.packs[k - nOffers] = r
-			end
+		local y = top
+		for k = 1, nOffers do
+			local x = (W - (cardW * nOffers + 8 * (nOffers - 1))) / 2 + (k - 1) * (cardW + 8)
+			out.offers[k] = rect(x, y, cardW, cardH)
+			out.shadows[k] = rect(x + cardW * 0.1, y + cardH - 6, cardW * 0.8, 8)
+		end
+		if nOffers > 0 then y = y + cardH + gap end
+		for k = 1, nPacks do
+			local x = (W - (cardW * nPacks + 8 * (nPacks - 1))) / 2 + (k - 1) * (cardW + 8)
+			out.packs[k] = rect(x, y, cardW, cardH)
 		end
 		-- bell and ledger sit on the counter's back edge, right of Marlo
 		-- (each control's hit area is wider than its prop: the bell's as wide as its name plate, the ledger's HAGGLE_MIN_W: they sit
@@ -896,6 +902,34 @@ function ShopSceneLayout.rows(r, hP, hK)
 		out.pack = rect(b.x0, r.packs[1].y - 16, b.x1 - b.x0, hK)
 	end
 	return out
+end
+
+-- The "Your table: n/5 Patrons" plate (Client/ShopStage places it, the overlap test reads the same function): 28 px tall, left on the
+-- counter front under Marlo. It goes to the first spot that touches no card (a card's footprint is its rect plus 16 px of headroom and the
+-- 30 px price plate under it), no prop with its name plate, no control; nil when no spot is clear (the plate is then hidden).
+ShopSceneLayout.TABLE_LABEL_H = 28
+function ShopSceneLayout.tableLabelRect(r, W, H)
+	local w, h = math.min(420, math.floor(W * 0.4)), ShopSceneLayout.TABLE_LABEL_H
+	local avoid = {}
+	for _, list in ipairs({ r.offers or {}, r.packs or {} }) do
+		for _, c in ipairs(list) do avoid[#avoid + 1] = { x = c.x - 12, y = c.y - 16, w = c.w + 24, h = c.h + 16 + 30 } end
+	end
+	for _, k in ipairs({ r.leave, r.tabs, r.nextBoss, r.marlo }) do if k then avoid[#avoid + 1] = k end end
+	for _, k in pairs(r.props or {}) do avoid[#avoid + 1] = { x = k.x - 30, y = k.y, w = k.w + 60, h = k.h + 40 } end
+	local x = math.floor(W * 0.02)
+	local cy = (r.counter and r.counter.y or r.surfaceY) + ((r.counter and r.counter.h or 0) * 0.3)
+	local tries = { r.surfaceY + math.floor((r.counter and r.counter.h or 0) * 0.3), cy, H - h - 12, H - h - 56 }
+	for _, y in ipairs(tries) do
+		local c = rect(x, y, w, h)
+		if c.y >= 0 and c.y + c.h <= H then
+			local clear = true
+			for _, a in ipairs(avoid) do
+				if ShopSceneLayout.intersects(c, a) then clear = false break end
+			end
+			if clear then return c end
+		end
+	end
+	return nil
 end
 
 -- Free zone for the My Patrons / My Recipes tabs: right of Marlo, below the tab bar, above Next Round.

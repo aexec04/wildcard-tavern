@@ -387,7 +387,7 @@ function ShopStage.new(deps)
 		if layout then layout.Parent = nil end -- UIListLayout has no Enabled; unparent so children keep manual positions
 
 		for _, child in ipairs(buyList:GetChildren()) do
-			if child:IsA("GuiObject") and child ~= parts.patronRow and child ~= parts.packRow and child ~= parts.rerollRow
+			if child:IsA("GuiObject") and child ~= parts.patronRow and child ~= parts.packRow and child ~= parts.rerollRow and child ~= parts.tableLabel
 				and child.Name ~= "OfferShadow" and child.Name ~= "EmptyScene" then
 				child.Visible = false -- section headers
 			end
@@ -440,8 +440,9 @@ function ShopStage.new(deps)
 			if parts.tableLabel then
 				parts.tableLabel.Parent = buyList
 				parts.tableLabel.AnchorPoint = Vector2.new(0, 0)
-				parts.tableLabel.Position = UDim2.fromOffset(math.floor(W * 0.02), r.surfaceY + math.floor(r.counter.h * 0.3))
-				parts.tableLabel.Size = UDim2.fromOffset(math.min(420, math.floor(W * 0.4)), 28)
+				local tl = Layout.tableLabelRect(r, W, H) -- the same spot the overlap test checks: clear of every card, prop and control
+				parts.tableLabel.Visible = tl ~= nil
+				if tl then place(parts.tableLabel, tl) end
 				parts.tableLabel.TextSize = 14
 				parts.tableLabel.TextXAlignment = Enum.TextXAlignment.Left
 				parts.tableLabel.TextStrokeTransparency = 1

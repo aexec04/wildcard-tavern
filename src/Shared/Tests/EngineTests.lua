@@ -57814,6 +57814,7 @@ for _, t in ipairs(require(script.Parent.RunOverSkinTests)) do table.insert(test
 for _, t in ipairs(require(script.Parent.RoundStripTests)) do table.insert(tests, t) end -- the one Round Select strip (Tests/RoundStripTests)
 for _, t in ipairs(require(script.Parent.ShopkeeperActsTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ShopPropsTests)) do table.insert(tests, t) end
+for _, t in ipairs(require(script.Parent.ShopCounterOverlapTests)) do table.insert(tests, t) end
 
 return tests
 
