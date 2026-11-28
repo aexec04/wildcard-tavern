@@ -28,9 +28,6 @@ SoundIds.Cues = {
 	button_click = { id = "rbxassetid://9118728158", volume = 0.35, maxLength = 0.25 },
 	hover = { id = "rbxassetid://9118728158", volume = 0.08 },
 	boss_intro = { id = "", volume = 0.6 },
-	boss_sting = { id = "rbxassetid://81789606015133", volume = 0.55, maxLength = 4 }, -- Floating Noir sting, layered under boss_intro
-	night_sting = { id = "rbxassetid://9041792228", volume = 0.5, maxLength = 5 }, -- How The Story Goes, layered into night_clear
-	start_door = { id = "rbxassetid://82809472628779", volume = 0.5, maxLength = 2.5 }, -- Door2DecayOpen, the run start door
 	boss_defeat = { id = "", volume = 0.6 },
 	win = { id = "rbxassetid://1170853519", volume = 0.5 },
 	lose = { id = "rbxassetid://7381722902", volume = 0.5 },
@@ -68,7 +65,7 @@ SoundIds.CoinAlternates = { "rbxassetid://9113849583", "rbxassetid://9121189379"
 -- Display/iteration order (pairs order is not stable).
 SoundIds.CueOrder = {
 	"card_deal", "card_select", "card_play", "shuffle", "card_flip", "discard", "chip", "chip_big", "coin", "buy", "button_click",
-	"hover", "boss_intro", "boss_sting", "night_sting", "start_door", "boss_defeat", "win", "lose", "map_open", "road_choose", "compass_turn",
+	"hover", "boss_intro", "boss_defeat", "win", "lose", "map_open", "road_choose", "compass_turn",
 	"shop_enter", "shop_buy", "shop_reroll", "shop_cant", "page_turn", "scroll_open", "scroll_close",
 	"score_tick", "score_total", "patron_trigger", "round_clear", "defeat",
 	"card_deselect", "shop_sell", "pack_open", "reward_claim", "night_clear", "jingle_run", "jingle_boss", "jingle_round",
@@ -93,7 +90,6 @@ SoundIds.Music = {
 	dragon_hearth = "rbxassetid://111233827644639",
 	through_the_trees = "rbxassetid://88648897274533",
 	would_have_followed = "rbxassetid://119001521651646",
-	folk_tavern = "rbxassetid://80194136724318", -- Medieval Folk Tavern Ambient Melody (187 s)
 	victory_fanfare = "rbxassetid://1845466596", -- listed in Music tracks so it can be heard; the jingle cue plays it once at the right moment
 	region_road = "",
 	region_meadow = "",
@@ -113,7 +109,7 @@ SoundIds.Cues.jingle_round = { id = "rbxassetid://83315768373322", volume = 0.5,
 
 SoundIds.MusicOrder = {
 	"menu", "gameplay", "shop", "boss", "boss_b", "lantern_waltz", "midnight_fiddle", "harvest_jig", "dragons_breath_inn", "dragon_hearth",
-	"through_the_trees", "would_have_followed", "folk_tavern", "victory_fanfare", "region_road", "region_meadow", "region_river", "region_peaks",
+	"through_the_trees", "would_have_followed", "victory_fanfare", "region_road", "region_meadow", "region_river", "region_peaks",
 	"region_desert", "region_swamp", "region_snow", "region_coast", "region_tavern",
 }
 

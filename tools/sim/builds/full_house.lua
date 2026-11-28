@@ -2,10 +2,8 @@
 -- Contract: tools/sim/builds/README.lua.
 
 local FH_PATRONS = {
-	second_course = 1.4, banquet_hall = 2.0,
 	house_special = 2.5,     -- +22 Mult on a Full House
 	kitchen_duo = 1.8,       -- +110 Chips on a Full House
-	twin_spoons = 1.5,       -- +8 Mult and +9 per Full House Level on a Two Pair
 	triple_scoop = 1.8,      -- +30 Mult on Three of a Kind or Full House
 	threes_company = 1.0,    -- +18 Mult when the hand holds three of a rank
 	regulars_round = 0.9,    -- +10 Mult with a Pair (a Full House holds one)
@@ -34,7 +32,7 @@ local GENERIC = {
 
 -- Pay only for other hands, or for 3 or fewer cards, or for four of a kind.
 local OTHER_HANDS = {
-	double_down = true, all_hands_in = true, foursome_table = true,
+	double_down = true, twin_spoons = true, all_hands_in = true, foursome_table = true,
 	straight_shooter = true, long_road = true, stair_climber = true, ladder_builder = true, royal_road = true,
 	all_matching = true, flush_fan = true, full_palette = true, full_suit_feast = true, color_matcher = true,
 	sand_merchant = true, marsh_gardener = true, lone_wolf = true,
@@ -58,7 +56,7 @@ local function rankGroups(hand)
 	return by, ranks
 end
 
-local PROFILE = {
+return {
 	id = "full_house",
 	label = "Full House build",
 	hands = {
@@ -67,9 +65,8 @@ local PROFILE = {
 		["Three of a Kind"] = 0.9,  -- stepping stone while no Full House shows
 		["Pair"] = 0.2,
 	},
-	playBias = 0.0,
+	playBias = 0.3,
 	recipeHand = "Full House",
-	drawFirst = false,
 	patronBonus = function(def, owned)
 		local id = def.id
 		if FH_PATRONS[id] then return FH_PATRONS[id] end
@@ -107,13 +104,3 @@ local PROFILE = {
 		return keep
 	end,
 }
-
--- Commitment: a build Patron (bonus 0.8 or more) is worth three times what the neutral probe says, like a player who chases the build.
-local innerBonus = PROFILE.patronBonus
-PROFILE.patronBonus = function(def, owned)
-	local b = innerBonus(def, owned)
-	if b < 0 then return b * 0.25 end -- a Patron for another hand is a small loss, not a ban: the build still plays other hands half the time
-	if b >= 0.8 then return b * 3 end
-	return b
-end
-return PROFILE

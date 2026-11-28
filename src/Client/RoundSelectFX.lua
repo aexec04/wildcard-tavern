@@ -31,7 +31,7 @@ local HOVER_SCALE_ACTIVE = 1.04
 local HOVER_SCALE_LOCKED = 1.02
 local ZOOM_MAX = 1.08
 local ZOOM_SECONDS = 6
-local EMBER_COUNT = 0 -- no drifting dots over the Boss card art: they read as stray specks
+local EMBER_COUNT = 5
 
 local FX = {}
 
@@ -343,8 +343,8 @@ function FX.new(deps)
 		img.AnchorPoint = Vector2.new(0.5, 0.5)
 		img.Position = UDim2.new(0.5, 0, 0.5, 0)
 		img.Parent = artClip
-		-- Keep the status chip on the top edge of the card (it must not zoom with the art, nor cover it).
-		entry.statusChip.Parent = panel -- on the card edge, outside the art clip, so it never sits on the painted face
+		-- Keep the status chip at the card corner (it must not zoom with the art).
+		entry.statusChip.Parent = artClip
 
 		-- Brighten overlay (art tint itself is owned by RoundSelect's dimming).
 		local glow = Instance.new("Frame")

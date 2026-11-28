@@ -227,7 +227,7 @@ local function listProfiles()
 	if pipe then
 		for name in pipe:lines() do
 			local id = name:match("^(.+)%.lua$")
-			if id and id ~= "README" and (id:sub(1, 1) ~= "_" or id == "_baseline" or id == "_random") then ids[#ids + 1] = id end
+			if id and id ~= "README" and (id:sub(1, 1) ~= "_" or id == "_baseline") then ids[#ids + 1] = id end
 		end
 		pipe:close()
 	end

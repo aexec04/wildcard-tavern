@@ -71,7 +71,7 @@ local function covered(host)
 	if not gui then return false end
 	for _, child in ipairs(gui:GetChildren()) do
 		if child:IsA("GuiObject") and child.Visible and child ~= host and string.sub(child.Name, -8) == "Backdrop"
-			and not host:IsDescendantOf(child) then -- Your Deck (DeckTrackerBackdrop) covers the table too: no flakes behind it
+			and child.Name ~= "DeckTrackerBackdrop" and not host:IsDescendantOf(child) then
 			return true
 		end
 	end

@@ -19,7 +19,6 @@ local BiomeRewards = require(Engine:WaitForChild("BiomeRewards"))
 local CardBacks = require(Engine:WaitForChild("CardBacks"))
 local CosmeticSets = require(Engine:WaitForChild("CosmeticSets"))
 local Achievements = require(Engine:WaitForChild("Achievements"))
-local MapBeatRules = require(Engine:WaitForChild("MapBeatRules"))
 local CompassWheel = require(script.Parent.CompassWheel)
 local RoadLock = require(script.Parent.RoadLock)
 local ModalStage = require(script.Parent.ModalStage)
@@ -229,7 +228,7 @@ return function(deps)
 		cardByStop = {}
 	end
 
-	local function buildCard(order, stopId, route)
+	local function buildCard(order, stopId)
 		local stop = WorldMap.Stops[stopId]
 		local region = WorldMap.Regions[stop.region]
 		local tint = region and region.tint or { 200, 190, 150 }
@@ -263,15 +262,6 @@ return function(deps)
 			Size = UDim2.fromScale(1, 1), Text = stop.icon or "?", TextSize = 56, ZIndex = 25,
 			TextWrapped = false, Font = Enum.Font.GothamBold,
 		})
-		-- The reward icon: what waits at the end of this road, readable at a glance on the art (data: Engine/MapBeatRules.forkRoutes).
-		if route then
-			local badge = label(strip, {
-				Name = "RewardIcon", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 6, 1, -6), Size = UDim2.fromOffset(44, 44),
-				Text = route.rewardIcon, TextSize = 24, ZIndex = 29, BackgroundTransparency = 0.15,
-				BackgroundColor3 = Color3.fromRGB(40, 28, 18), TextColor3 = CREAM,
-			})
-			roundCorner(badge, 22)
-		end
 		local artId = ContentArt.getImageId("map_nodes", stop.art)
 		if artId then
 			local img = Instance.new("ImageLabel")
@@ -308,10 +298,10 @@ return function(deps)
 		label(card, at(L.rows.region, { Text = region and region.name or "", TextSize = 15, TextColor3 = rgb(RoadSkin.SUBTEXT), Font = Enum.Font.GothamMedium }))
 		label(card, at(L.rows.hint, { Text = stop.hint or "", TextSize = 15, TextColor3 = rgb(RoadSkin.TEXT), Font = Enum.Font.GothamMedium, TextYAlignment = Enum.TextYAlignment.Top }))
 		local rewardLabel = label(card, at(L.rows.reward, {
-			Text = route and ("Reward: " .. route.rewardName) or ("At the end of this road: a " .. (region and region.name or "biome") .. " reward"),
+			Text = "At the end of this road: a " .. (region and region.name or "biome") .. " reward",
 			TextSize = 15, TextColor3 = rgb(RoadSkin.REWARD), TextYAlignment = Enum.TextYAlignment.Top,
 		}))
-		cardByStop[stopId] = { stroke = stroke, rewardLabel = rewardLabel, region = stop.region, take = nil, lock = nil, headline = route and ("Reward: " .. route.rewardName) or nil }
+		cardByStop[stopId] = { stroke = stroke, rewardLabel = rewardLabel, region = stop.region, take = nil, lock = nil }
 
 		local take = Instance.new("TextButton")
 		take.Name = "TakeRoad"
@@ -406,7 +396,7 @@ return function(deps)
 			local c = cardByStop[id]
 			if c then
 				c.rewardLabel.Text = revealed[id] and ("Reward: " .. rewardText(c.region))
-					or c.headline or ("At the end of this road: a " .. (WorldMap.Regions[c.region] and WorldMap.Regions[c.region].name or "biome") .. " reward")
+					or ("At the end of this road: a " .. (WorldMap.Regions[c.region] and WorldMap.Regions[c.region].name or "biome") .. " reward")
 			end
 		end
 		local canUse = (state.compassCharges or 0) > 0 and next(revealed) == nil
@@ -447,11 +437,9 @@ return function(deps)
 			currentKey = key
 			clearCards()
 			subtitle.Text = string.format("Night %d: the road splits. Turn the compass or pick a card.", math.floor(state.night or 1))
-			local byId = {}
-			for _, r in ipairs(MapBeatRules.forkRoutes(state) or {}) do byId[r.stopId] = r end
 			for i, id in ipairs(choices) do
 				if WorldMap.Stops[id] then
-					buildCard(i, id, byId[id])
+					buildCard(i, id)
 				end
 			end
 			refreshCompass(state, choices)

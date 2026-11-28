@@ -1,1 +1,0 @@
-Game-style Creator Hub art (warm candlelit painted look, same as the in-game store). Upload: products and passes (product_*.png, pass_*.png, 512x512), game thumbnails (thumb_*.png, 1920x1080; hero first, then boss, map), game icon (icon_cards.png first). The older purple set in claude/launch-art does not match the game; do not use it.

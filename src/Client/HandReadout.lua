@@ -21,7 +21,7 @@ local function ensure(playButton)
 	label = Instance.new("TextLabel")
 	label.Name = "HandReadout"
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.Merriweather
+	label.Font = Enum.Font.Garamond
 	label.TextSize = Rules.TEXT_SIZE
 	label.TextColor3 = Color3.fromRGB(242, 207, 114)
 	label.TextStrokeColor3 = Color3.fromRGB(30, 18, 8)

@@ -190,9 +190,6 @@ function ShopCards.new(deps)
 		local function alignFor()
 			local overflow = layout.AbsoluteContentSize.X + 28 > row.AbsoluteSize.X
 			layout.HorizontalAlignment = overflow and Enum.HorizontalAlignment.Left or Enum.HorizontalAlignment.Center
-			-- a centred list is centred over the whole row and the left padding then pushes it right (measured: cards sat 14 px right of the
-			-- layout rect and the last card ran under Next Round); only the left-aligned overflow case needs the left padding
-			pad.PaddingLeft = UDim.new(0, overflow and 14 or 0)
 		end
 		layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(alignFor)
 		row:GetPropertyChangedSignal("AbsoluteSize"):Connect(alignFor)

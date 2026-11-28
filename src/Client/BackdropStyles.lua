@@ -65,22 +65,6 @@ local function calm()
 	return ClientSettings.get("reduceShake") == true
 end
 
--- Any visible "...Backdrop" popup on the same ScreenGui (Your Deck included) covers the table: the specks pause and hide under it.
-local function isCovered(host)
-	local gui = host:FindFirstAncestorWhichIsA("ScreenGui")
-	if not gui then return false end
-	for _, child in ipairs(gui:GetChildren()) do
-		if child:IsA("GuiObject") and child.Visible and child ~= host and string.sub(child.Name, -8) == "Backdrop"
-			and not host:IsDescendantOf(child) then
-			return true
-		end
-	end
-	return false
-end
-
--- Table snow is soft and sparse (the Living backdrop adds its own flakes on top): at most this many drifting specks per layer.
-local SNOW_CAP = 14
-
 local function speedFactor()
 	return PlayerProfile.animationPaceDivisor(ClientSettings.get("animSpeed"), false)
 end
@@ -107,14 +91,13 @@ end
 local function buildParticles(fx, layer)
 	local items = {}
 	local count = math.min(layer.count, CosmeticSets.BackdropLimits.maxParticles)
-	if layer.kind == "snow" then count = math.min(count, SNOW_CAP) end
 	local rng = Random.new(count * 7919 + #layer.kind)
 	for i = 1, count do
 		local item = { x = rng:NextNumber(), y = rng:NextNumber(), phase = rng:NextNumber() * 6.28, vx = 0, vy = 0 }
 		local frame
 		if layer.kind == "snow" then
 			item.vy = 0.05 + rng:NextNumber() * 0.05
-			frame = newDot(fx, fx.ZIndex, Color3.fromRGB(235, 245, 255), rng:NextInteger(2, 4), 0.6 + rng:NextNumber() * 0.25)
+			frame = newDot(fx, fx.ZIndex, Color3.fromRGB(235, 245, 255), rng:NextInteger(3, 6), 0.2 + rng:NextNumber() * 0.3)
 		elseif layer.kind == "sparks" then
 			item.vy = -(0.04 + rng:NextNumber() * 0.06)
 			frame = newDot(fx, fx.ZIndex, Color3.fromRGB(255, 190 + rng:NextInteger(0, 50), 90), rng:NextInteger(2, 4), 0.3)
@@ -172,7 +155,7 @@ local function loop(dt)
 	local factor = speedFactor()
 	for controller in pairs(active) do
 		if recheck then
-			local run = isShown(controller.host) and not calm() and not isCovered(controller.host)
+			local run = isShown(controller.host) and not calm()
 			controller.running = run
 			for _, layer in ipairs(controller.layers) do
 				for _, item in ipairs(layer.items) do

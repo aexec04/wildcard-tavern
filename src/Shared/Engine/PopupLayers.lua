@@ -39,7 +39,7 @@ PopupLayers.PARTIAL = {
 	ChoiceBackdrop = true, SeasonPreviewBackdrop = true, VolumeBackdrop = true,
 	TwistPopupBackdrop = true, SettingsBackdrop = true,
 	RunSetupBackdrop = true, WinCardBackdrop = true, RestartConfirmBackdrop = true,
-	NewsBackdrop = true, MapBeatBackdrop = true, -- MapBeatBackdrop: the map walk after a cleared Night (Client/MapBeat), click or Escape skips
+	NewsBackdrop = true,
 }
 function PopupLayers.isClassified(name)
 	return PopupLayers.FULL_SCREEN[name] == true or PopupLayers.PARTIAL[name] == true

@@ -1,9 +1,7 @@
 -- FLUSH build: play Flush and Straight Flush, lean on suit Patrons. Contract in README.lua.
 
 local FLUSH_PATRONS = {
-	pantry_shelf = 1.2,     -- +3 Mult per Flush played
-	grand_larder = 1.6,     -- x0.25 more per Flush Level
-	flush_fan = 1.5,        -- +12 Mult, +24 per Level on a Flush
+	flush_fan = 1.5,        -- +80 chips on Flush / Straight Flush
 	all_matching = 1.3,     -- +18 mult if the hand contains a Flush
 	full_palette = 1.5,     -- x1.5 mult on Flush / Straight Flush
 	full_suit_feast = 1.0,  -- x1.5 if 4+ scoring cards share a suit
@@ -31,13 +29,12 @@ local function hasTag(def, tag)
 	return false
 end
 
-local PROFILE = {
+return {
 	id = "flush",
 	label = "Flush build",
 	hands = { ["Flush"] = 1.0, ["Straight Flush"] = 1.1 },
-	playBias = 0.0,
+	playBias = 0.35,
 	recipeHand = "Flush",
-	drawFirst = false,
 
 	patronBonus = function(def, owned)
 		local id = def.id
@@ -83,13 +80,3 @@ local PROFILE = {
 
 	reroll = true,
 }
-
--- Commitment: a build Patron (bonus 0.8 or more) is worth three times what the neutral probe says, like a player who chases the build.
-local innerBonus = PROFILE.patronBonus
-PROFILE.patronBonus = function(def, owned)
-	local b = innerBonus(def, owned)
-	if b < 0 then return b * 0.25 end -- a Patron for another hand is a small loss, not a ban: the build still plays other hands half the time
-	if b >= 0.8 then return b * 3 end
-	return b
-end
-return PROFILE

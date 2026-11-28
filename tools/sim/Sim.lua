@@ -651,14 +651,7 @@ local function playRound(state, cfg, rng, rec)
 			local bestScore, combo, rawBest = Sim.bestPlay(state, profile)
 			local pace = (state.targetScore - state.roundScore) / state.handsRemaining
 			local toss = {}
-			-- DISCARD PLAN (profile.drawFirst, default on for a build with preferred hands): while the best play is not a preferred
-			-- hand, spend discards drawing toward the build even when the hand already beats the pace; the rollouts still decide
-			local drawFirst = false
-			if profile and profile.drawFirst ~= false and profile.hands and next(profile.hands) and state.discardsRemaining > 0 then
-				local bestName = E.HandEvaluator.evaluate(pickCards(state.hand, combo.played)).name
-				drawFirst = handWeight(profile, bestName) <= 0 and rawBest < pace * (profile.drawFirstPace or 2)
-			end
-			if (rawBest < pace or drawFirst) and state.discardsRemaining > 0 then
+			if rawBest < pace and state.discardsRemaining > 0 then
 				if cfg.bot == "decent" then
 					toss = discardList(state.hand)
 				elseif cfg.bot == "builder" then
@@ -1012,29 +1005,6 @@ local function resolveOpenPack(state, rng, rec)
 	end
 	local gains = #patrons > 0 and patronGains(state, rng, patrons) or {}
 	local topHand = mostPlayedHand(rec)
-	if state.simProfile and state.simProfile.randomShop then -- random control: pick random items, no value judgement
-		local order = {}
-		for i = 1, #pending.items do order[i] = i end
-		for i = #order, 2, -1 do
-			local j = rng(i)
-			order[i], order[j] = order[j], order[i]
-		end
-		local chosen = {}
-		for i = 1, pending.pickCount do
-			if order[i] then table.insert(chosen, pending.items[order[i]].id) end
-		end
-		local ok, why = E.RunState.resolvePack(state, chosen)
-		if not ok then
-			chosen = {}
-			ok, why = E.RunState.resolvePack(state, chosen)
-		end
-		assert(ok, why)
-		for _, id in ipairs(chosen) do
-			local def = E.Patrons.getById(id)
-			if def then rec.patronsBought[id] = true end
-		end
-		return
-	end
 
 	local ranked = {}
 	for i, item in ipairs(pending.items) do
@@ -1081,8 +1051,7 @@ local function buyPatrons(state, offers, cfg, rng, rec)
 	if #offers.patrons == 0 then
 		return
 	end
-	local randomShop = state.simProfile and state.simProfile.randomShop
-	if cfg.randomPatrons or randomShop then -- variety audit and the random control profile: buy whatever is on offer in a random order, never sell, no value judgement
+	if cfg.randomPatrons then -- variety audit: buy whatever is on offer in a random order, never sell, no value judgement
 		for i = #offers.patrons, 2, -1 do
 			local j = rng(i)
 			offers.patrons[i], offers.patrons[j] = offers.patrons[j], offers.patrons[i]
@@ -1204,23 +1173,12 @@ function Sim.shopVisit(state, cfg, rng, rec)
 		buyPacks(state, offers, cfg, rng, rec)
 		local cost = E.RunState.rerollCost(state, rerollCost)
 		local noReroll = state.simProfile and state.simProfile.reroll == false
-		-- a deliberate builder keeps rerolling while no unsold Patron on the shelf fits the build, down to a small reserve
-		local hunting = false
-		local profile = state.simProfile
-		if profile and profile.patronBonus and profile.rerollHunt ~= false and cfg.bot == "build" and rerolls < 3
-			and #state.ownedPatrons < E.RunState.patronSlotLimit(state) then
-			hunting = true
-			for _, patron in ipairs(offers.patrons) do
-				if (tonumber(profile.patronBonus(patron, state.ownedPatrons)) or 0) >= 0.8 then hunting = false end
-			end
-		end
-		local reserve = hunting and 6 or RICH_MARGIN
-		if noReroll or rerolls == MAX_REROLLS_PER_VISIT or state.tips - cfg.bank < cost + reserve then
+		if noReroll or rerolls == MAX_REROLLS_PER_VISIT or state.tips - cfg.bank < cost + RICH_MARGIN then
 			break
 		end
 		state.tips = state.tips - cost
 		rerollCost = rerollCost + E.Shop.REROLL_COST_STEP
-		offers = E.Shop.rollOffers(state, offers)
+		offers = E.Shop.rollOffers(state)
 		rec.rerolls = rec.rerolls + 1
 	end
 	if cfg.marks == 1 and offers.mark then -- the bot marks an Ace with leftover Tips only, after Patrons and packs (--marks 1)

@@ -14,6 +14,7 @@
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local Rules = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("MapStripRules"))
 
 local INK = Color3.fromRGB(60, 40, 22)
@@ -65,22 +66,103 @@ return function(deps)
 	end)
 
 	-- ===== beat =====
-	-- the post-Night walk lives in Client/MapBeat (Heartbeat driven, skippable, 6 s hard timeout, Calm snaps to the end)
-	local mapBeat = require(script.Parent.MapBeat)({ root = root, roundCorner = roundCorner })
+	local beat = Instance.new("TextButton") -- a full screen button so one click skips
+	beat.Name = "MapBeat"
+	beat.Text = ""
+	beat.AutoButtonColor = false
+	beat.BackgroundColor3 = Color3.fromRGB(30, 20, 12)
+	beat.BackgroundTransparency = 0.25
+	beat.Size = UDim2.fromScale(1, 1)
+	beat.ZIndex = 40
+	beat.Visible = false
+	beat.Parent = root
+	local roadBar = Instance.new("Frame")
+	roadBar.AnchorPoint = Vector2.new(0.5, 0.5)
+	roadBar.Position = UDim2.fromScale(0.5, 0.5)
+	roadBar.Size = UDim2.fromOffset(360, 10)
+	roadBar.BackgroundColor3 = ROAD
+	roadBar.ZIndex = 41
+	roadBar.Parent = beat
+	roundCorner(roadBar, 5)
+	local dotFrom = Instance.new("Frame")
+	local dotTo = Instance.new("Frame")
+	for i, d in ipairs({ dotFrom, dotTo }) do
+		d.AnchorPoint = Vector2.new(0.5, 0.5)
+		d.Position = UDim2.new(i == 1 and 0 or 1, 0, 0.5, 0)
+		d.Size = UDim2.fromOffset(22, 22)
+		d.BackgroundColor3 = CREAM
+		d.ZIndex = 42
+		d.Parent = roadBar
+		roundCorner(d, 11)
+	end
+	local hero = Instance.new("Frame")
+	hero.Name = "Hero"
+	hero.AnchorPoint = Vector2.new(0.5, 0.5)
+	hero.Size = UDim2.fromOffset(28, 28)
+	hero.BackgroundColor3 = GOLD
+	hero.ZIndex = 43
+	hero.Parent = roadBar
+	roundCorner(hero, 14)
+	local regionLabel = text(beat, {
+		Name = "Region", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 40), Size = UDim2.fromOffset(420, 40),
+		TextSize = 28, TextColor3 = CREAM, ZIndex = 41,
+	})
+	local nightLabel = text(beat, {
+		Name = "NightLabel", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0.5, -30), Size = UDim2.fromOffset(420, 30),
+		TextSize = 20, TextColor3 = CREAM, ZIndex = 41,
+	})
+	text(beat, {
+		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -24), Size = UDim2.fromOffset(300, 24), Text = "Click to skip",
+		TextColor3 = CREAM, Font = Enum.Font.GothamMedium, ZIndex = 41,
+	})
 
-	local M = { strip = strip }
+	local token = 0
+	local function closeBeat()
+		token = token + 1
+		beat.Visible = false
+	end
+	beat.MouseButton1Click:Connect(closeBeat)
+
+	local function playBeat(clearedNight)
+		local b = Rules.beat(clearedNight)
+		token = token + 1
+		local mine = token
+		nightLabel.Text = string.format("Night %d cleared", b.from)
+		regionLabel.Text = string.format("Night %d: %s", b.to, b.region)
+		beat.Visible = true
+		local snap = calm()
+		regionLabel.TextTransparency = snap and 0 or 1
+		if snap then
+			hero.Position = UDim2.new(1, 0, 0.5, 0)
+		else
+			hero.Position = UDim2.new(0, 0, 0.5, 0)
+			TweenService:Create(hero, TweenInfo.new(Rules.BEAT_SECONDS * 0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), { Position = UDim2.new(1, 0, 0.5, 0) }):Play()
+			TweenService:Create(regionLabel, TweenInfo.new(Rules.BEAT_SECONDS * 0.5), { TextTransparency = 0 }):Play()
+		end
+		task.delay(snap and 0.9 or Rules.BEAT_SECONDS + 0.4, function()
+			if token == mine then closeBeat() end
+		end)
+	end
+
+	local lastBeatNight = 0
+	local M = { strip = strip, beat = beat }
 
 	function M.update(state)
 		local active = type(state) == "table" and state.phase == "roundSelect"
 		strip.Visible = active
 		if not active then
-			mapBeat.stop()
+			if beat.Visible then closeBeat() end
 			return
 		end
 		local s = Rules.strip(state)
 		here.Text = s.here
 		nxt.Text = s.next
-		mapBeat.update(state)
+		local night = math.floor(tonumber(state.night) or 1)
+		if night <= 1 then lastBeatNight = 0 end -- a new run starts the count again
+		if night > 1 and state.round == 1 and lastBeatNight ~= night and not state.choice then
+			lastBeatNight = night
+			playBeat(night - 1)
+		end
 	end
 
 	return M

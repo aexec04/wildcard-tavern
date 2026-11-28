@@ -816,21 +816,9 @@ return function(deps)
 		return string.format("%s\n%s", tag.name, tag.description)
 	end
 
-	-- lastStageKeyForConfirm/lastTagForConfirm/lastTipsForConfirm: same "only
-	-- trust a CONFIRMED state change, never the click itself" pattern
-	-- Journey.lua's old Skip button used -- a skip fired from here can
-	-- equally be rejected server-side (stale canSkipRound between click and
-	-- processing), so the confirmation popup only fires once the round has
-	-- actually, provably advanced while this screen stayed up the whole
-	-- time (see rebuildRoundSelect's `previousPhase` param above for how
-	-- "stayed up the whole time" is actually verified).
-	--
-	-- lastTipsForConfirm exists so the Tip Jar Tag (and On the House's Tips
-	-- fallback) can show the RIGHT amount without RoundSelect needing the
-	-- server to separately ship its skip result: between two consecutive
-	-- roundSelect-phase renders, the ONLY thing that can change state.tips
-	-- is the Tag we just applied (no shop, no round win -- both require
-	-- leaving this screen first), so the diff IS the amount.
+	-- Only trust a CONFIRMED state change, never the click itself: the popup fires once the round
+	-- provably advanced while this screen stayed up (see rebuildRoundSelect's previousPhase).
+	-- lastTipsForConfirm: between two roundSelect renders only the applied Tag can change state.tips, so the diff is the amount.
 	local lastStageKeyForConfirm = nil
 	local lastTagForConfirm = nil
 	local lastTipsForConfirm = nil
@@ -839,19 +827,8 @@ return function(deps)
 		if not tag then
 			return
 		end
-		if tag.id == "tip_jar" then
-			if showRoundReward and amount and amount > 0 then
-				showRoundReward(amount)
-			end
-		elseif tag.id == "on_the_house" then
-			-- On the House normally grants a Patron -- that's already
-			-- covered by init.client.lua's own "Unlocked!" popup (FEATURE
-			-- 12, the ownedPatrons diff), which fires off the SAME render()
-			-- pass this confirmation does, so showing another popup here
-			-- would double up. Only the Tips FALLBACK (table full / every
-			-- Patron already owned) needs its own popup here -- and that's
-			-- exactly the case where `amount` is nonzero, since a Patron
-			-- grant never touches state.tips.
+		-- On the House's Patron grant has its own Unlocked popup in init.client.lua; only the Tips fallback (nonzero amount) shows here.
+		if tag.id == "tip_jar" or tag.id == "on_the_house" then
 			if showRoundReward and amount and amount > 0 then
 				showRoundReward(amount)
 			end

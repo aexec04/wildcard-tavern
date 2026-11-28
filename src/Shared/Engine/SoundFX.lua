@@ -175,12 +175,11 @@ SoundFX.Layers = {
 	shop_reroll = { { cue = "card_deal", speed = 1.0 }, { cue = "card_deal", delay = 0.09, speed = 1.18 } },
 	shop_cant = { { cue = "lose", volume = 0.15, semis = 4, maxLength = 0.25 } },
 	-- boss entrance: a low thud under a page sweep, both quiet (SFX 0.4 or less), existing ids only
-	boss_intro = { { cue = "chip_big", volume = 0.35, speed = 0.5 }, { cue = "scroll_open", delay = 0.05, volume = 0.25, maxLength = 1.0 }, { cue = "boss_sting", delay = 0.1, volume = 0.4 } },
+	boss_intro = { { cue = "chip_big", volume = 0.35, speed = 0.5 }, { cue = "scroll_open", delay = 0.05, volume = 0.25, maxLength = 1.0 } },
 	boss_defeat = { { cue = "win" }, { cue = "chip_big", delay = 0.1, volume = 0.45, speed = 0.6 } },
 	-- sound pass: a claimed reward is a buy chime with two coins; a cleared Night is the win sting under a low thud
 	reward_claim = { { cue = "buy", volume = 0.8 }, { cue = "coin", delay = 0.1, volume = 0.3, speed = 1.09 }, { cue = "coin", delay = 0.17, volume = 0.25, speed = 1.0 } },
-	night_clear = { { cue = "win", volume = 0.7 }, { cue = "chip_big", delay = 0.05, volume = 0.4, speed = 0.7 }, { cue = "night_sting", delay = 0.15 } },
-	run_start = { { cue = "start_door" } },
+	night_clear = { { cue = "win", volume = 0.7 }, { cue = "chip_big", delay = 0.05, volume = 0.4, speed = 0.7 } },
 	-- a beaten round target: a soft chime; a missed one: a gentle low note (never harsh)
 	round_clear_soft = { { cue = "win", volume = 0.35, semis = 4, maxLength = 0.9 } },
 	round_fail_soft = { { cue = "lose", volume = 0.2, semis = 2, maxLength = 0.7 } },

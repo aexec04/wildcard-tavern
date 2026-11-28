@@ -1032,14 +1032,13 @@ return function(deps)
 		scroll:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(refurnish)
 	end)
 
-	local function makeTile(item, order, view, shell)
+	local function makeTile(item, order, view)
 		local found = CollectionBook.isDiscovered(view.sets, item)
 		local rarity = CollectionBook.Rarities[CollectionBook.rarityOf(item)]
 
-		local tile = shell or Instance.new("TextButton") -- a shell (lazy grid) is the same button, still empty, already in its cell
+		local tile = Instance.new("TextButton")
 		tile.Text = ""
 		tile.AutoButtonColor = true
-		tile.BackgroundTransparency, tile.Active = 0, true
 		tile.LayoutOrder = order
 		tile.BackgroundColor3 = found and Color3.fromRGB(58, 44, 30) or Color3.fromRGB(22, 18, 15)
 		tile.ZIndex = 21
@@ -1203,21 +1202,13 @@ return function(deps)
 	-- One tile that cannot be built must not stop the other tiles or the panel opening. The first failure of a refresh is warned (not one
 	-- warning per tile).
 	local tileFailed = false
-	local function safeTile(item, order, view, shell)
-		local ok, err = pcall(makeTile, item, order, view, shell)
+	local function safeTile(item, order, view)
+		local ok, err = pcall(makeTile, item, order, view)
 		if not ok and not tileFailed then
 			tileFailed = true
 			warn("[Collection] tile " .. tostring(item and item.id) .. " could not be built: " .. tostring(err))
 		end
 	end
-
-	-- Lazy grid (Client/CollectionLazyGrid): an empty shell per entry in its cell (layout, canvas and scroll bar as before); the tile is
-	-- built in its shell only for the rows near the visible window.
-	local lazy = require(script.Parent.CollectionLazyGrid).new({
-		scroll = scroll, grid = grid, gridPadding = gridPadding, window = require(Engine:WaitForChild("CollectionTileWindow")),
-		sidePad = function() return currentKind and Furn.padding(currentKind).side or 0 end,
-		build = function(item, i, view, shell) safeTile(item, i, view, shell) end,
-	})
 
 	-- ===== Painted section scenes: the entries sit in the painted slots of the section's own close-up =====
 	do
@@ -1362,12 +1353,10 @@ return function(deps)
 				child:Destroy()
 			end
 		end
-		lazy.reset({}, nil)
 		-- Build tiles in small batches (12 per frame, Engine/CollectionLoadJob) so opening the Collection does not stutter; a newer
 		-- refresh, a tab switch or closing the Collection cancels the job and the old batch loop stops.
 		if mode ~= "section" then
 			currentItems, furnRecords = {}, {} -- the room is showing: no section tiles are kept
-			lazy.reset({}, nil)
 			Sec.painted = false
 			Sec.scene.hide()
 			return
@@ -1395,8 +1384,7 @@ return function(deps)
 			gridPadding.PaddingLeft = UDim.new(0, pad and pad.side or 0)
 			gridPadding.PaddingRight = UDim.new(0, pad and pad.side or 0)
 		end
-		lazy.reset(items, view)
-		local function buildChunk(from, to) lazy.shells(from, to) end -- empty shells in their cells, then the tiles near the window fill in
+		local function buildChunk(from, to) for j = from, to do safeTile(items[j], j, view) end end
 		local function finishBuild(tabName)
 			gridDone = true
 			print(string.format("[Collection] tab=%s build_ms=%d", tostring(tabName), math.floor((os.clock() - refreshT0) * 1000 + 0.5)))

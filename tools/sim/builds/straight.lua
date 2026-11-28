@@ -6,11 +6,9 @@
 ]]
 
 local DIRECT = {
-	express_line = 2.2,     -- x0.25 more per Straight Level
 	straight_shooter = 2.4, -- +18 Mult on Straight / Straight Flush
 	long_road = 2.0,        -- +12 Mult on Straight
 	stair_climber = 2.0,    -- +80 Chips on Straight / Straight Flush
-	trail_boss = 2.0,       -- +2 Mult per Discard used on a Straight
 	ladder_builder = 2.0,   -- +2 Mult per scoring card
 	royal_road = 1.8,       -- x2 Mult with an Ace in the straight
 	steady_hand = 1.2,      -- +5 Mult for exactly 5 cards (every straight)
@@ -45,13 +43,12 @@ local DEAD = {
 	house_special = -0.9, full_house_crowd = -0.8, pair_bonds = -0.8, ferry_captain = -0.8, the_regular = -0.5,
 }
 
-local PROFILE = {
+return {
 	id = "straight",
 	label = "Straight build",
 	hands = { ["Straight"] = 1.0, ["Straight Flush"] = 1.1 },
-	playBias = 0.0, -- a straight is the plan: play it unless something else scores 40% better
+	playBias = 0.4, -- a straight is the plan: play it unless something else scores 40% better
 	recipeHand = "Straight",
-	drawFirst = false,
 
 	patronBonus = function(def, owned)
 		local id = def.id
@@ -125,13 +122,3 @@ local PROFILE = {
 
 	reroll = true,
 }
-
--- Commitment: a build Patron (bonus 0.8 or more) is worth three times what the neutral probe says, like a player who chases the build.
-local innerBonus = PROFILE.patronBonus
-PROFILE.patronBonus = function(def, owned)
-	local b = innerBonus(def, owned)
-	if b < 0 then return b * 0.25 end -- a Patron for another hand is a small loss, not a ban: the build still plays other hands half the time
-	if b >= 0.8 then return b * 3 end
-	return b
-end
-return PROFILE

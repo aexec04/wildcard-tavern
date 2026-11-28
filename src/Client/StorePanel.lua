@@ -128,8 +128,8 @@ local function buildCard(row, order)
 		TextTruncate = Enum.TextTruncate.AtEnd, -- three lines at most, so every card lines up
 	})
 	local perksLabel = label(card, {
-		Name = "Perks", Size = UDim2.new(1, -20, 0, 58), Position = UDim2.fromOffset(10, 198), Text = "• " .. table.concat(row.perks or {}, "\n• "),
-		TextSize = 15, Font = Enum.Font.GothamMedium, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
+		Name = "Perks", Size = UDim2.new(1, -20, 0, 54), Position = UDim2.fromOffset(10, 200), Text = "• " .. table.concat(row.perks or {}, "\n• "),
+		TextSize = 14, Font = Enum.Font.GothamMedium, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = Color3.fromRGB(90, 66, 40),
 	})
 	local priceLabel = label(card, {

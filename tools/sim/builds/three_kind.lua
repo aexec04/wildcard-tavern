@@ -8,7 +8,6 @@
 ]]
 
 local DIRECT = {
-	trio_tally = 1.4, triple_crown = 1.8,
 	triple_scoop = 1.3,    -- +30 Mult on Three of a Kind or Full House
 	threes_company = 1.2,  -- +18 Mult on trips, Full House, quads
 	triple_treat = 0.6,    -- +12 Mult on exactly Three of a Kind
@@ -53,7 +52,7 @@ local DEAD = {
 	lone_wolf = -0.9,
 }
 
-local PROFILE = {
+return {
 	id = "three_kind",
 	label = "Three of a Kind build",
 	hands = {
@@ -61,9 +60,8 @@ local PROFILE = {
 		["Four of a Kind"] = 1.3,
 		["Full House"] = 0.7, -- holds trips, so Three's Company and Triple Scoop still fire
 	},
-	playBias = 0.0,
+	playBias = 0.35,
 	recipeHand = "Three of a Kind",
-	drawFirst = false,
 
 	patronBonus = function(def, owned)
 		local id = def.id
@@ -118,13 +116,3 @@ local PROFILE = {
 
 	reroll = true,
 }
-
--- Commitment: a build Patron (bonus 0.8 or more) is worth three times what the neutral probe says, like a player who chases the build.
-local innerBonus = PROFILE.patronBonus
-PROFILE.patronBonus = function(def, owned)
-	local b = innerBonus(def, owned)
-	if b < 0 then return b * 0.25 end -- a Patron for another hand is a small loss, not a ban: the build still plays other hands half the time
-	if b >= 0.8 then return b * 3 end
-	return b
-end
-return PROFILE

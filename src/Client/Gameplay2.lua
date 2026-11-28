@@ -352,36 +352,11 @@ function M.install(deps)
 
 	-- the label is its own TextLabel above the button's plate: the button's own Text is blanked so the word is drawn once, on top
 	local function buttonLabel(b, text)
-		-- the word is cream or dark ink, whichever reads at 4.5:1 on the equipped set's plate (Engine/TavernStyle.labelLook, the same call the test pins)
-		local okL, look = pcall(function()
-			local sid = Kit.plateSetId()
-			local bp = b:GetAttribute("BasePiece") -- a button this shape wears the ornate nine-slice, which only Golden Gala repaints: every other set keeps the classic plate, so the word is judged on that
-			if sid and type(bp) == "string" and bp:sub(1, 4) == "orn_" then sid = nil end
-			return Style.labelLook(b == deps.playButton and "play" or "discard", sid)
-		end)
-		local cream = okL and look and look.text or Style.rgb("cream")
+		local cream = Style.rgb("cream")
 		local l = require(script.Parent.ButtonLabelTop).own(b, text, math.max(Style.TEXT.button, math.min(24, math.floor(b.AbsoluteSize.Y * 0.4))), Z_BTN + 1, Color3.fromRGB(cream[1], cream[2], cream[3]))
 		l.Font = Enum.Font[Style.FONTS.ui]
-		l.TextColor3 = Color3.fromRGB(cream[1], cream[2], cream[3])
-		local o = okL and look and look.dark and { 250, 240, 220 } or Style.rgb("outline")
-		l.TextStrokeColor3 = Color3.fromRGB(o[1], o[2], o[3])
-		l.TextStrokeTransparency = okL and look and look.dark and 0.75 or l.TextStrokeTransparency
+		l.TextStrokeColor3 = Color3.fromRGB(Style.rgb("outline")[1], Style.rgb("outline")[2], Style.rgb("outline")[3])
 	end
-	pcall(function() -- a set change recolours the words at once (the plates repaint through TavernKit.restyleButtons)
-		require(script.Parent.HudTheme).onSkin(function()
-			for b, text in pairs({ [deps.playButton] = "Play Hand", [deps.discardButton] = "Discard" }) do
-				if b.Parent and b:FindFirstChild("KitLabel") then pcall(buttonLabel, b, text) end
-			end
-		end)
-	end)
-
-	pcall(function() -- a Card Set preview starting or ending repaints the plates too, so the word is recoloured then as well (cream on the new green, not the old ink)
-		require(script.Parent.CosmeticSetsView).onPreview(function()
-			for b, text in pairs({ [deps.playButton] = "Play Hand", [deps.discardButton] = "Discard" }) do
-				if b.Parent and b:FindFirstChild("KitLabel") then pcall(buttonLabel, b, text) end
-			end
-		end)
-	end)
 
 	local function restoreOld()
 		for _, b in ipairs({ deps.playButton, deps.discardButton }) do
@@ -685,8 +660,7 @@ function M.install(deps)
 					if k.Name == "PlatePaint" and k:IsA("GuiObject") then k.Visible = false
 					elseif k:IsA("TextLabel") then k.Visible = false
 					elseif k.Name == "SortToggle" then
-						k.Visible = true
-							k:SetAttribute("Flat", true)
+						k:SetAttribute("Flat", true)
 						k.BackgroundTransparency = 0
 						splitSort(k, r) -- each half takes its layout rect (44 px tall), so the hit box is the painted plate
 					end
@@ -1004,12 +978,6 @@ function M.install(deps)
 			end
 			pcall(function() require(script.Parent.NightIntroFX).reset(layer) end) -- the next round shows its intro again
 			fanHand(false, size.Y); restoreOld()
-				for _, c in ipairs(deps.actionFrame:GetChildren()) do -- the restored Rank | Suit toggle only shows on the play screen
-					if c:IsA("Frame") and c.LayoutOrder == 0 then
-						local tg = c:FindFirstChild("SortToggle")
-						if tg and tg:IsA("GuiObject") then tg.Visible = Layout.sortToggleShown(lastState and lastState.phase) end
-					end
-				end
 			if game:GetService("RunService"):IsStudio() and lastState and lastState.phase ~= "playing" then -- Studio only: no gold frame may stay lit off the table
 				for _, d in ipairs(deps.actionFrame:GetDescendants()) do
 					if (d.Name == "GoldFrame" or d.Name == "GoldInner") and d.Visible then warn("[SortChrome] visible off the table: " .. d:GetFullName()) end
@@ -1034,7 +1002,6 @@ function M.install(deps)
 			scene:SetAttribute("SetRoomId", own and okS and sk and sk.id or nil)
 			if own then img = setImg; bossRef = nil end
 		end
-		pcall(function() require(script.Parent.RoomGrade).apply(scene, layer) end) -- a set whose painted room is not in its colours: code grade (Client/RoomGrade)
 		if scene.Image ~= img then
 			scene.Image = img
 			if game:GetService("RunService"):IsStudio() then print(string.format("[PlayTableBg] bg=%s %s", key == "table_play" and "table_play_ref" or (bossRef and "table_boss_ref" or key), img)) end

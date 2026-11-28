@@ -1,6 +1,6 @@
 --[[
 	WelcomeEase.lua
-	A gentler start for new profiles: for the first few normal runs, Night 1 targets are a bit lower, and a
+	A gentler start for new profiles: for the first few normal runs, Night 1 and Night 2 targets are a bit lower, and a
 	run that ends on Night 1 banks one extra Tip bonus for the next run. Server authoritative, never on Daily, Weekly,
 	Seed, Boss Rush, Quick or challenge runs (so every shared board stays fair). The counter is saved with the profile.
 ]]
@@ -9,7 +9,7 @@ local WelcomeEase = {}
 
 WelcomeEase.DATA = {
 	runs = 3, -- eased runs per profile
-	lastNight = 1, -- only Night 1 is eased (was Nights 1 and 2: testers found the first Nights too easy; set 2 to restore)
+	lastNight = 2, -- Nights 1 and 2 are eased
 	multiplier = 0.85, -- 15 percent lower
 	roundTo = 5, -- targets land on a multiple of this
 	nightOneLossTips = 5, -- extra Tips banked when an eased run ends on Night 1
