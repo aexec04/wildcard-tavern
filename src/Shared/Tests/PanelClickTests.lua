@@ -62,4 +62,18 @@ table.insert(tests, { name = "Main menu: New Run hides until a hand is played; t
 	expectTrue(read("src/Client/init.client.lua"):find("MenuNewRunGate", 1, true) ~= nil, "the hub feeds the New Run gate")
 end })
 
+table.insert(tests, { name = "Hand card selection border: child strokes with the card's own corner radius; tutorial Skip is readable and 44 px", fn = function()
+	if not io then return end
+	local function read(p) local f = io.open(p, "r"); if not f then return nil end local s = f:read("a"); f:close(); return s end
+	local hub = read("src/Client/init.client.lua")
+	local corner = hub:find('bc.Name = "CardCorner"; bc.CornerRadius = UDim.new(0.06, 0); bc.Parent = button', 1, true)
+	local stroke = hub:find('cardStroke.Name = "SelectionStroke"', 1, true)
+	expectTrue(corner and stroke and corner < stroke, "the card button gets its corner before the SelectionStroke")
+	expectTrue(hub:find('ec.CornerRadius = UDim.new(0.06, 0)', 1, true) ~= nil, "the pick edge uses the same 0.06 radius as the card corner")
+	expectTrue(hub:find('e.Name = "PickEdge"', 1, true) ~= nil and hub:find("e.ZIndex = button.ZIndex + 60", 1, true) ~= nil, "the pick edge is a child of the card above its neighbours")
+	local hint = read("src/Client/GuidedHint.lua")
+	expectTrue(hint:find("skipBtn.BackgroundTransparency = 0", 1, true) ~= nil and hint:find("skipBtn.TextColor3 = Color3.fromRGB(250, 235, 200)", 1, true) ~= nil, "Skip has a solid plate and cream text")
+	expectTrue(hint:find("math.max(44, sr.h)", 1, true) ~= nil, "Skip is at least 44 px tall")
+end })
+
 return tests

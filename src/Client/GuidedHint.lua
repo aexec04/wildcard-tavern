@@ -70,6 +70,15 @@ local function build(layer)
 	pcall(function() require(script.Parent.TavernKit).skin(skipBtn, "Skip", "secondary") end)
 	skipBtn.Parent = layer
 	pcall(function() require(script.Parent.TavernKit).painted(skipBtn, "wh_btn_dark") end)
+	-- readable on any plate: solid dark fill, cream text, 16 px (the painted dark plate alone left dim text on dark)
+	skipBtn.BackgroundColor3 = Color3.fromRGB(44, 30, 18)
+	skipBtn.BackgroundTransparency = 0
+	skipBtn.TextColor3 = Color3.fromRGB(250, 235, 200)
+	skipBtn.TextTransparency = 0
+	skipBtn.TextStrokeTransparency = 1
+	skipBtn.TextSize = 16
+	skipBtn.Font = Enum.Font.GothamBold
+	skipBtn.ZIndex = 34
 	skipBtn.MouseButton1Click:Connect(function() skipped = true; M.hide() end)
 end
 
@@ -104,7 +113,7 @@ function M.update(layer, state, selectedCount, firstCard, playButton, r, cards)
 	plate.Position = UDim2.fromOffset(pr.x + pr.w / 2, pr.y)
 	local sr = Guided.skipRect(pr, layer.AbsoluteSize.X)
 	skipBtn.Visible = true
-	skipBtn.Size = UDim2.fromOffset(sr.w, sr.h)
+	skipBtn.Size = UDim2.fromOffset(math.max(44, sr.w), math.max(44, sr.h))
 	skipBtn.Position = UDim2.fromOffset(sr.x, sr.y)
 	local best = hint.target == "card" and state and Guided.bestPlay(state.hand) or nil
 	local target = hint.target == "card" and firstCard or playButton

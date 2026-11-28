@@ -2197,6 +2197,9 @@ local function rebuildHand(handData, phase)
 		-- art image, and reads at least as clearly as the old color swap
 		-- did. Starts fully transparent; refreshCardVisual dials it in the
 		-- moment this card is first hovered/selected.
+		do -- the card button has no corner of its own: give it the pick edge's radius so the selection stroke follows the card shape and its rotation
+			local bc = Instance.new("UICorner"); bc.Name = "CardCorner"; bc.CornerRadius = UDim.new(0.06, 0); bc.Parent = button
+		end
 		local cardStroke = Instance.new("UIStroke")
 		cardStroke.Name = "SelectionStroke"
 		cardStroke.Color = currentTheme.colors.cardSelected
