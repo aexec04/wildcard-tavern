@@ -300,6 +300,7 @@ function QuestsPanel.init(deps)
 		OverlayManager.closeAllExcept("quests")
 		refresh()
 		deps.popIn(backdrop, panel)
+		pcall(function() require(script.Parent.FullScreenSkin).apply(panel, { title = header }) end) -- the Card Set's plate (classic keeps the wood)
 	end
 	local function closePanel()
 		deps.playClickSfx()
