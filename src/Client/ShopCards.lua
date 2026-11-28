@@ -311,6 +311,25 @@ function ShopCards.new(deps)
 		local tilt = frame(slot, { Name = "Tilt", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
 		card.tilt = tilt
 
+		-- The card rests on a painted felt tray (it stays put when the card lifts off it). No picture recorded: no tray, the card is as before.
+		local matId = ContentArt.getImageId("shop_scene", "shop_card_mat")
+		if matId then
+			local m = SceneLayout.cardMat(W, shape.h)
+			local mat = Instance.new("ImageLabel")
+			mat.Name = "CardMat"
+			mat.BackgroundTransparency = 1
+			mat.BorderSizePixel = 0
+			mat.Active = false
+			mat.ZIndex = Z
+			mat.Image = matId
+			mat.ScaleType = Enum.ScaleType.Stretch
+			mat.ImageTransparency = 0
+			mat.Position = UDim2.fromOffset(m.x, HEAD + m.y)
+			mat.Size = UDim2.fromOffset(m.w, m.h)
+			mat.Parent = tilt
+			card.mat = mat
+		end
+
 		-- Shadow stays put while the card lifts, so the gap reads as height. It hugs the card (3 px down, 2 px in) instead of showing as a
 		-- dark slab under it: the card lies on the felt, it does not float over it.
 		local shadow = frame(tilt, { Position = UDim2.fromOffset(3, HEAD + 3), Size = UDim2.fromOffset(W - 6, shape.h),

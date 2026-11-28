@@ -17194,7 +17194,7 @@ table.insert(tests, { name = "ShopSceneLayout: bob is gentle, staggered and off 
 		shop_marlo_dune_behind = true, shop_marlo_dune_wave = true, shop_marlo_marsh_behind = true, shop_marlo_marsh_wave = true, shop_marlo_hearth_behind = true, shop_marlo_hearth_wave = true, shop_marlo_harbor_behind = true, shop_marlo_harbor_wave = true,
 		shop_marlo_feast_behind = true, shop_marlo_feast_wave = true, shop_marlo_harvest_behind = true, shop_marlo_harvest_wave = true, shop_marlo_wtable_behind = true, shop_marlo_wtable_wave = true, shop_marlo_meadow_behind = true, shop_marlo_meadow_wave = true,
 		shop_marlo_river_behind = true, shop_marlo_river_wave = true, shop_marlo_summit_behind = true, shop_marlo_summit_wave = true,
-		shop_offer_scroll_a = true, shop_offer_scroll_b = true, shop_offer_scroll_frost = true, shop_offer_scroll_gala = true, shop_offer_scroll_harvest = true, run_over_scroll_a = true, run_over_scroll_b = true }
+		shop_card_mat = true, shop_offer_scroll_a = true, shop_offer_scroll_b = true, shop_offer_scroll_frost = true, shop_offer_scroll_gala = true, shop_offer_scroll_harvest = true, run_over_scroll_a = true, run_over_scroll_b = true }
 	for k in pairs(Art) do expectTrue(known[k] or tostring(k):sub(1, 19) == "shop_counter_props_", "known scene piece " .. tostring(k)) end
 	local f = io and io.open and io.open("src/Client/ShopBackdrop.lua", "r")
 	if f then
@@ -57581,6 +57581,21 @@ table.insert(tests, { name = "House fonts: no Garamond or Antique on player scre
 		end
 	end
 	expectEqual(require(script.Parent.Parent.Engine.ConceptTSkin).TITLE_FONT, "Merriweather", "title plates use the house serif")
+end })
+
+table.insert(tests, { name = "Counter offers rest on a felt tray: the tray is recorded, covers each card, leaves a gap to its neighbour and never clips under the row", fn = function()
+	local SL = require(script.Parent.Parent.Engine.ShopSceneLayout)
+	local id = require(script.Parent.Parent.Engine.ShopSceneArt)["shop_card_mat"]
+	expectTrue(type(id) == "string" and id:find("^rbxassetid://%d+$") ~= nil, "shop_card_mat has an image id")
+	for _, w in ipairs({ 90, 140, 190, 250 }) do
+		local h = math.floor(w / SL.CARD_RATIO + 0.5)
+		local m = SL.cardMat(w, h)
+		local overX, overY = (m.trayW - w) / 2, (m.trayH - h) / 2
+		expectTrue(overX >= 2 and overY >= 2, "the tray sticks out past the card on every side at width " .. w)
+		expectTrue(SL.ROW_GAP - 2 * overX >= 4, "neighbouring trays keep a gap at width " .. w)
+		expectTrue(overY <= 12, "the tray's lower edge stays inside the row's padding at width " .. w)
+		expectTrue(m.w > 0 and m.h > 0 and math.abs((m.x + m.w / 2) - w / 2) <= 1, "the picture is centred on the card at width " .. w)
+	end
 end })
 
 return tests

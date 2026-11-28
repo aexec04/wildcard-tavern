@@ -8,6 +8,7 @@
 return {
 	["run_over_scroll_a"] = "rbxassetid://70375192295163",
 	["run_over_scroll_b"] = "rbxassetid://86086833738078",
+	["shop_card_mat"] = "rbxassetid://103732213885383",
 	["shop_counter_props"] = "rbxassetid://123428355829059",
 	["shop_counter_props_closing_time"] = "rbxassetid://72828067708479",
 	["shop_counter_props_dune_market"] = "rbxassetid://135702467933774",

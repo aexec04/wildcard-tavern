@@ -69,6 +69,20 @@ function ShopSceneLayout.cardTilt(index)
 	return TILTS[((math.max(1, math.floor(index)) - 1) % #TILTS) + 1]
 end
 
+-- The felt placemat (shop_card_mat, a wooden tray with a felt bed) every offer card rests on. The painted tray fills 0.918 of the picture's
+-- width and 0.72 of its height, centred; the picture is stretched so the tray sticks out a few pixels past the card (4 percent, 3 to 5 px
+-- sideways so neighbouring trays keep a gap inside ROW_GAP, 5 percent and 4 to 9 px vertically so the row's bottom padding shows it all).
+ShopSceneLayout.MAT_FILL_X, ShopSceneLayout.MAT_FILL_Y = 0.918, 0.72
+-- x, y (card-local, y counted from the card's top) and w, h of the picture for a card of w x h
+function ShopSceneLayout.cardMat(w, h)
+	local ox = math.min(5, math.max(3, w * 0.04))
+	local oy = math.min(9, math.max(4, h * 0.05))
+	local tw, th = w + 2 * ox, h + 2 * oy
+	local iw, ih = tw / ShopSceneLayout.MAT_FILL_X, th / ShopSceneLayout.MAT_FILL_Y
+	return { x = math.floor(w / 2 - iw / 2 + 0.5), y = math.floor(h / 2 - ih / 2 + 0.5), w = math.floor(iw + 0.5), h = math.floor(ih + 0.5),
+		trayW = tw, trayH = th }
+end
+
 -- Crop rects (fractions of the generated 3:2 picture) for the pieces the model drew with empty margin.
 -- shop_counter_props is one image with four props in a row; ImageRectOffset/Size are in the picture's pixels.
 ShopSceneLayout.PROP_CROP = {
@@ -534,9 +548,11 @@ local function roomRects(W, H, out, nOffers, nPacks)
 	out.offers, out.packs, out.fitted, out.sideBySide, out.cardGap = dealInRoom(region, out.keepOut, nOffers, nPacks, wMax, out.felt, out.surfaceY, out.table, keepLoose)
 	out.deal = region
 	-- on a small screen an unfitted row can graze the Next Round plate: slide the plate down just clear of the cards it touches
-	for _, o in ipairs(out.offers) do
-		if ShopSceneLayout.intersects(o, out.leave) then
-			out.leave = rect(out.leave.x, math.min(o.y + o.h + 4, H - leaveH - 8), out.leave.w, leaveH)
+	for _, list in ipairs({ out.offers, out.packs }) do -- the pack row too: on a 4:3 window House Recipe Pack sat under the plate
+		for _, o in ipairs(list) do
+			if ShopSceneLayout.intersects(o, out.leave) then
+				out.leave = rect(out.leave.x, math.min(o.y + o.h + 4, H - leaveH - 8), out.leave.w, leaveH)
+			end
 		end
 	end
 	out.bandX0, out.bandX1 = region.x, region.x + region.w
