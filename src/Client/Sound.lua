@@ -331,9 +331,10 @@ return function(deps)
 	-- same fade in fewer, bigger steps; `bedGain` is the screen's share (the Night map and Run Over beds are quieter).
 	local MusicMix = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("MusicMix"))
 	local bedGain = 1
+	local pendingId = nil -- the song a running fade will swap to (a repeat request for it must not restart the fade)
 	local function stepFade(from, to, calm, token, done)
 		local list = MusicMix.fade(calm)
-		local dt = MusicMix.stepTime(calm)
+		local dt = MusicMix.stepTimeFor(to > from and "in" or "out", calm)
 		task.spawn(function()
 			for i, pair in ipairs(list) do
 				if token ~= fadeToken then return end -- a newer request took over
@@ -359,8 +360,8 @@ return function(deps)
 					libKey = lastTavernKey and MusicRotation.nextTavern(lastTavernKey) or "lantern_waltz"
 				end
 			end
-			rotKey = libKey
-			if not MusicRotation.isBossKey(libKey) and MUSIC_IDS[libKey] and MUSIC_IDS[libKey] ~= "" then lastTavernKey = libKey end
+			if MusicRotation.isBossKey(key) or MusicRotation.isRotationKey(key) then rotKey = libKey end -- shop, map and run over songs never become the table song
+			if MusicRotation.isRotationKey(key) and not MusicRotation.isBossKey(libKey) and MUSIC_IDS[libKey] and MUSIC_IDS[libKey] ~= "" then lastTavernKey = libKey end
 		end
 		local id = customTrackId or MUSIC_IDS[libKey]
 		if not customTrackId and not playlistQueue then backgroundMusic.Looped = not (MusicRotation.isBossKey(libKey) or MusicRotation.isRotationKey(key)) end -- library tracks play through, then Ended picks the next
@@ -368,7 +369,9 @@ return function(deps)
 			return
 		end
 		local newGain = gain or 1
+		if MusicMix.sameFadeTarget(pendingId, id) then bedGain = newGain; return end -- already fading to it
 		if id == currentTrackId then
+			pendingId = nil
 			if MusicMix.needsLevelStep(fadeGroup.Volume, bedGain, newGain) then -- same song, new screen (or a cut short fade): only the bed's level changes, stepped
 				bedGain = newGain
 				fadeToken += 1
@@ -381,12 +384,15 @@ return function(deps)
 		local calm = ClientSettings.get("reduceMotion") == true
 		if currentTrackId ~= nil and not customTrackId and not calm and MusicMix.shouldFade(previousKey, key) then
 			local startVolume = fadeGroup.Volume
+			pendingId = id
 			stepFade(startVolume, 0, calm, mine, function()
 				swapTo(id)
 				bedGain = newGain
+				pendingId = nil
 				stepFade(0, bedGain, calm, mine)
 			end)
 		else
+			pendingId = nil
 			bedGain = newGain
 			fadeGroup.Volume = bedGain
 			swapTo(id)

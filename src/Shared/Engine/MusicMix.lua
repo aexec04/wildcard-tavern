@@ -8,6 +8,7 @@ MusicMix.TENSION_BELOW = 0.5 -- the tension layer starts when the round score is
 MusicMix.FADE_TIME = 0.5 -- seconds for a bed crossfade (a screen change only steps the level; the song keeps its place)
 MusicMix.STEPS, MusicMix.STEPS_CALM = 12, 4 -- volume steps in a crossfade (no tween either way; Calm uses fewer, bigger steps)
 MusicMix.MIN_CLEAR_STEP = 0.01
+MusicMix.FADE_OUT, MusicMix.FADE_IN = 0.4, 0.6 -- a change of area: the old song is silent in 0.4 s, the new one is full in 0.6 s
 
 -- the screen a state is on: "menu" (not in a run, the caller says so), "map", "table", "boss", "shop", "runover"
 MusicMix.MAP_PHASES = { roundSelect = true, roundselect = true, road = true, map = true }
@@ -25,11 +26,11 @@ end
 -- Run Over a quieter menu bed; a Boss round keeps the boss track.
 MusicMix.BEDS = {
 	menu = { key = "title", gain = 1 },
-	map = { key = "gameplay", gain = 0.6 },
+	map = { key = "map", gain = 0.7 },
 	table = { key = "gameplay", gain = 1 },
 	boss = { key = "boss", gain = 1 },
 	shop = { key = "shop", gain = 1 },
-	runover = { key = "title", gain = 0.6 },
+	runover = { key = "runover", gain = 0.7 },
 }
 
 -- bed for a screen; `regionKey` replaces "gameplay" on the table and map when the Night's region has its own track
@@ -85,6 +86,17 @@ end
 -- seconds between steps
 function MusicMix.stepTime(calm)
 	return MusicMix.FADE_TIME / (calm and MusicMix.STEPS_CALM or MusicMix.STEPS)
+end
+
+-- seconds between steps of a fade out (dir "out") or a fade in (dir "in")
+function MusicMix.stepTimeFor(dir, calm)
+	return (dir == "in" and MusicMix.FADE_IN or MusicMix.FADE_OUT) / (calm and MusicMix.STEPS_CALM or MusicMix.STEPS)
+end
+
+-- a change to the song already on its way in (same target id mid fade) must not restart the fade: restarting on every state push
+-- kept the old song audible. `pendingId` is the id a running fade will swap to.
+function MusicMix.sameFadeTarget(pendingId, id)
+	return pendingId ~= nil and pendingId == id
 end
 
 -- final volume of a voice: the player's Music slider and Mute always win
