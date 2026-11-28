@@ -228,8 +228,8 @@ end
 
 -- Known findings per page and size (see reportBudget). Counts only go down.
 M.BUDGETS = {
-	-- Stats book tabs (28x43 and 56x22 on a phone book) and the Flair title and mirror labels on a phone.
-	statsFlair = { ["Stats 360x640"] = 3, ["Stats 640x360"] = 3, ["Flair 360x640"] = 3, ["Flair 640x360"] = 3 },
+	-- The Flair title and mirror labels on a phone (the Stats book tabs are 44 px plates now).
+	statsFlair = { ["Flair 360x640"] = 3, ["Flair 640x360"] = 3 },
 	cardSets = {},
 	-- The three Tome group tabs are 34 px tall (44 px broke the painted-scene fit at 1280x720): a reported exception.
 	tabs = { ["tabs 360x640"] = 9, ["tabs 640x360"] = 9, ["tabs 1280x720"] = 9, ["tabs 1920x1080"] = 9 },
@@ -529,6 +529,25 @@ table.insert(tests, { name = "Layout sweep: Stats ledger and Flair dressing room
 		end
 	end
 	reportBudget("Stats and Flair", found, seen, M.BUDGETS.statsFlair, 3)
+end })
+
+table.insert(tests, { name = "Stats book on a phone: the three page tabs are 44 px plates (a row above the book, or a column beside it), 15 px words, clear of the title and the book", fn = function()
+	local LL, Pages = require(Engine.LedgerLayout), require(Engine.LedgerPages)
+	local slot = Pages.LAYOUT.bookCompact
+	for _, size in ipairs({ { 320, 568 }, { 360, 578 }, { 390, 780 }, { 640, 298 }, { 568, 258 }, { 844, 330 } }) do
+		local w, h = size[1], size[2]
+		local T = LL.phoneTabs(w, h, slot, Pages.PAGES)
+		local book = LL.bookRect(w, h, slot)
+		expectEqual(#T.rects, #Pages.PAGES, "a tab for every page at " .. w .. "x" .. h)
+		for i, r in ipairs(T.rects) do
+			expectTrue(r.w >= 44 and r.h >= 44, "tab " .. i .. " is 44 px or more at " .. w .. "x" .. h .. " (" .. r.w .. "x" .. r.h .. ")")
+			expectTrue(r.x >= 0 and r.x + r.w <= w and r.y >= LL.TAB_TOP_CLEAR - 0.5 and r.y + r.h <= h, "tab " .. i .. " on screen and under the title at " .. w .. "x" .. h)
+			expectTrue(overlap(r, book) == 0, "tab " .. i .. " clear of the book at " .. w .. "x" .. h)
+			if i > 1 then expectTrue(overlap(r, T.rects[i - 1]) == 0, "tabs apart at " .. w .. "x" .. h) end
+		end
+	end
+	expectEqual(LL.phoneTabs(360, 578, slot, Pages.PAGES).mode, "strip", "portrait phones get a row above the book")
+	expectEqual(LL.phoneTabs(640, 298, slot, Pages.PAGES).mode, "column", "a short landscape phone gets a column beside the book")
 end })
 
 table.insert(tests, { name = "Layout sweep: Settings board at 360x640, 640x360, 1280x720 and 1920x1080", fn = function()
