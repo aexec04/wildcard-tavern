@@ -92,6 +92,19 @@ local function paintedFit(spec, w, h, contain)
 		local rad = math.max(0, math.min(M.PAINTED_RADIUS * iw, obj.w / 2, obj.h / 2))
 		spots[id] = { object = obj, plate = { x = px, y = py, w = plateW, h = M.PLATE_H }, hit = obj, rad = rad }
 	end
+	-- spec.cols: the plates of one row of objects share ONE height (the lowest one in the row), so the names line up like shelf labels
+	if spec.cols and spec.cols > 0 then
+		for r0 = 1, #spec.order, spec.cols do
+			local lowest = 0
+			for i = r0, math.min(#spec.order, r0 + spec.cols - 1) do
+				local sp = spots[spec.order[i]]
+				if sp.plate.y >= sp.object.y + sp.object.h then lowest = math.max(lowest, sp.plate.y) else lowest = nil break end
+			end
+			if lowest and lowest + M.PLATE_H <= h then
+				for i = r0, math.min(#spec.order, r0 + spec.cols - 1) do spots[spec.order[i]].plate.y = lowest end
+			end
+		end
+	end
 	return { image = { x = ix, y = iy, w = iw, h = ih }, spots = spots, order = spec.order, ok = ok, contained = contain == true }
 end
 
