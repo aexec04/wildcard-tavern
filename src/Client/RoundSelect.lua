@@ -170,6 +170,9 @@ return function(deps)
 		roundSelectFrame:GetPropertyChangedSignal("Visible"):Connect(function() -- the equipped Card Set's plate fill and trim on the text plates (classic keeps the browns)
 			if roundSelectFrame.Visible then pcall(function() require(script.Parent.FullScreenSkin).plates(roundSelectFrame) end) end
 		end)
+		roundSelectFrame:GetPropertyChangedSignal("Visible"):Connect(function() -- the equipped Card Set's plate fill and trim on the text plates (classic keeps the browns)
+			if roundSelectFrame.Visible then pcall(function() require(script.Parent.FullScreenSkin).plates(roundSelectFrame) end) end
+		end)
 		sync()
 	end
 
