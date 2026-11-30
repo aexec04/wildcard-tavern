@@ -14,7 +14,7 @@
 
 local M = {}
 
-M.COMPACT_BELOW = 800
+M.COMPACT_BELOW = 1000 -- below this the text column of a wide row (rowW - 490) is under 400 px and the longest Card Set text needs three lines
 M.BTN_H = 44
 M.STRIP_W, M.STRIP_H = 330, 126
 
