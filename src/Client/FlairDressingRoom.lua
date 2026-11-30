@@ -236,9 +236,9 @@ function FlairDressingRoom.build(deps, panel)
 	local glassBody = make("Frame", mirror, { Name = "GlassBody", BackgroundColor3 = GLASS, BackgroundTransparency = 0.05, BorderSizePixel = 0, Visible = false, ZIndex = Z + 1 })
 	local liveLabel
 
-	liveLabel = make("TextLabel", mirror, { Position = UDim2.fromOffset(10, 4), Size = UDim2.new(0.4, -10, 0, 20), Text = "Live preview", TextColor3 = GOLD,
+	liveLabel = make("TextLabel", mirror, { Position = UDim2.fromOffset(10, 4), Size = UDim2.fromOffset(112, 20), Text = "Live preview", TextColor3 = GOLD,
 		TextXAlignment = Enum.TextXAlignment.Left, ZIndex = Z + 3 })
-	local previewingLabel = make("TextLabel", mirror, { Position = UDim2.new(0.4, 0, 0, 4), Size = UDim2.new(0.6, -10, 0, 20), Text = "",
+	local previewingLabel = make("TextLabel", mirror, { Position = UDim2.fromOffset(126, 4), Size = UDim2.new(1, -136, 0, 20), Text = "",
 		TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = Z + 3 })
 	local plaque = bind(make("Frame", panel, { Name = "ScenePlaque", BackgroundTransparency = 1, Visible = false, Active = false }), function(r) return r.plaque or r.close end)
 	local stageScore = make("TextLabel", mirror, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromScale(1, 0.3),
@@ -727,9 +727,9 @@ function FlairDressingRoom.build(deps, panel)
 			centreLabels()
 		else
 			liveLabel.Parent = mirror
-			liveLabel.Position, liveLabel.Size, liveLabel.TextXAlignment = UDim2.fromOffset(10, 4), UDim2.new(0.4, -10, 0, 20), Enum.TextXAlignment.Left
+			liveLabel.Position, liveLabel.Size, liveLabel.TextXAlignment = UDim2.fromOffset(10, 4), UDim2.fromOffset(112, 20), Enum.TextXAlignment.Left
 			previewingLabel.Parent = mirror
-			previewingLabel.Position, previewingLabel.Size, previewingLabel.TextXAlignment = UDim2.new(0.4, 0, 0, 4), UDim2.new(0.6, -10, 0, 20), Enum.TextXAlignment.Right
+			previewingLabel.Position, previewingLabel.Size, previewingLabel.TextXAlignment = UDim2.fromOffset(126, 4), UDim2.new(1, -136, 0, 20), Enum.TextXAlignment.Right
 		end
 		for _, entry in ipairs(placed) do setRect(entry.inst, entry.fn(R)) end
 		do -- the title and the info line follow their rect: smaller words, and the info line wraps on a portrait phone (it had 90 px)

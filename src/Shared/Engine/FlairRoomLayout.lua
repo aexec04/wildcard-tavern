@@ -127,7 +127,11 @@ function FlairRoomLayout.rects(W, H)
 	local gap = compact and 8 or 12
 	-- a portrait phone stacks the header: the title, the info line wrapped under it, then the Flair Bundle plate (the title had 90 px beside the plate)
 	local stacked = narrow and W < 500
-	local topH = stacked and 120 or (compact and 58 or 68)
+	-- the header height: when the info line must wrap on a short landscape phone (a 592 px window) the title and two info lines need 60 px of box
+	local xClear = 52 + 8
+	local btnW = stacked and (W - 2 * m - xClear) or (narrow and 180 or 240) -- short landscape phones: the title keeps about 370 px
+	local subWraps = not stacked and (W - 2 * m - xClear - btnW - 10) < #FlairRoomLayout.SUB_TEXT * 0.58 * 15
+	local topH = stacked and 120 or (subWraps and 66 or (compact and 58 or 68))
 	local bottomH = compact and 46 or 54
 	local cy, ch, cw = topH, H - topH - bottomH, W - 2 * m
 	local pad = compact and 8 or 10
@@ -151,8 +155,6 @@ function FlairRoomLayout.rects(W, H)
 	local mirror = { x = plate.x + pad, y = plate.y + pad, w = plate.w - 2 * pad, h = mirrorH }
 	local detail = { x = plate.x + pad, y = mirror.y + mirror.h + gap, w = plate.w - 2 * pad, h = plate.y + plate.h - pad - (mirror.y + mirror.h + gap) }
 	-- the Flair Bundle button ends left of the round Close X (44 px disc, 8 px in from the corner) and is wide enough for "Flair Bundle: Free in Studio"
-	local xClear = 52 + 8
-	local btnW = stacked and (W - 2 * m - xClear) or (narrow and 180 or 240) -- short landscape phones: the title keeps about 370 px
 	local btnH = narrow and math.min(44, topH - 6) or 34
 	local titleR = { x = m, y = 4, w = W - 2 * m - xClear - btnW - 10, h = topH - 6 }
 	local bundleR = { x = W - xClear - btnW, y = math.floor((topH - btnH) / 2), w = btnW, h = btnH }
@@ -177,7 +179,9 @@ function FlairRoomLayout.titleParts(titleW, stacked)
 	local oneLine = titleW >= #FlairRoomLayout.SUB_TEXT * 0.58 * 16
 	local sSize = oneLine and 16 or 15
 	local wrapped = stacked or not (titleW >= #FlairRoomLayout.SUB_TEXT * 0.58 * sSize)
-	return { titleSize = tSize, titleH = stacked and 30 or 34, subSize = sSize, subWrapped = wrapped, subY = stacked and 30 or 34, subH = stacked and 34 or 18 }
+	-- a wrapped info line gets two 15 px lines (34 px); a title over a wrapped line on a landscape phone is 26 px so both fit the 60 px box
+	local titleH = stacked and 30 or (wrapped and 26 or 34)
+	return { titleSize = tSize, titleH = titleH, subSize = sSize, subWrapped = wrapped, subY = titleH, subH = wrapped and 34 or 18 }
 end
 
 -- The live preview glass (w x h px): a caption row on top, the sample score and the "You" name under it. A short glass (a phone's 70 px) stacks
