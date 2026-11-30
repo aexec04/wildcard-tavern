@@ -9,6 +9,7 @@
 
 local M = {}
 
+M.HEADER = "Patrons: hire the gold one" -- the one line over the first Counter's Patron row (plain ASCII, 5 words)
 M.MAX_NIGHT = 1
 M.MAX_OWNED = 1 -- the guided starter counts as one; after a second Patron the first buy is behind the player
 

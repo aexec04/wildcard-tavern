@@ -21,8 +21,14 @@ function TutorialStart.writesProfile(session)
 end
 
 -- Does the Tutorial tile show its "New" ribbon and glow? Until completed once or dismissed.
+TutorialStart.RETURNING_RUNS = 3 -- a profile that has started this many runs knows the game: no "New" ribbon on the tile (the tile still replays it)
+function TutorialStart.isReturning(profile)
+	local stats = profile and profile.stats
+	return type(stats) == "table" and (tonumber(stats.runsStarted) or 0) >= TutorialStart.RETURNING_RUNS
+end
+
 function TutorialStart.showNewRibbon(profile, dismissed)
-	if dismissed then
+	if dismissed or TutorialStart.isReturning(profile) then
 		return false
 	end
 	return not (profile and profile.hasSeenTutorial == true)

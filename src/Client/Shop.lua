@@ -1631,7 +1631,7 @@ return function(deps)
 				firstBuyOffer = idx and state.shopOffers[idx] or nil
 			end
 		end
-		addSectionHeader(shopBuyListFrame, order(), "Patrons")
+		addSectionHeader(shopBuyListFrame, order(), firstBuyOffer and "Patrons: hire the gold one" or "Patrons") -- Engine/FirstBuy.HEADER
 		if #lastCardSlots == 0 then
 			emptyScene = shopCards.emptyScene(shopBuyListFrame, order(), "offers")
 		else

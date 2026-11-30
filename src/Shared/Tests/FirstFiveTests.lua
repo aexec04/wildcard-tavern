@@ -90,4 +90,19 @@ table.insert(tests, { name = "First five minutes: the guided hint plate and its 
 	end
 end })
 
+table.insert(tests, { name = "First five minutes: the first Patron buy has a one line header, and a returning profile (3 runs started) no longer sees the Tutorial ribbon", fn = function()
+	local FB = require(ENGINE.FirstBuy)
+	local TS = require(ENGINE.TutorialStart)
+	assert(words(FB.HEADER) <= 6 and not FB.HEADER:find("\226\128\148") and not FB.HEADER:find("%-%-"), "header is one short line")
+	assert(TS.showNewRibbon({ hasSeenTutorial = false, stats = { runsStarted = 0 } }, false) == true, "a new profile sees the ribbon")
+	assert(TS.isReturning({ stats = { runsStarted = 3 } }) and not TS.isReturning({ stats = { runsStarted = 2 } }) and not TS.isReturning(nil), "three runs makes a returning profile")
+	assert(TS.showNewRibbon({ hasSeenTutorial = false, stats = { runsStarted = 5 } }, false) == false, "a returning profile never sees the ribbon")
+	if io and io.open then
+		local f = assert(io.open("src/Client/Shop.lua", "r"))
+		local s = f:read("*a")
+		f:close()
+		assert(s:find(FB.HEADER, 1, true), "the Counter draws the FirstBuy header")
+	end
+end })
+
 return tests
