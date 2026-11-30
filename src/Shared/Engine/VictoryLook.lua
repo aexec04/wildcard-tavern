@@ -95,7 +95,55 @@ function M.layout(w, h, mode)
 		if out.invite.h < minH then out.invite.y, out.invite.h = out.invite.y - math.floor((minH - out.invite.h) / 2), minH end
 		out.share = R(320, 670, 640, 44) -- plain text share line under the next step line (ends at 714 of 720)
 	end
+	if out.compact then M.phoneControls(out, w, h, mode, s, R) end
 	return out
+end
+
+-- Phones (the sheet is scaled under 0.75): the buttons and the share line are real 44 px targets that never lie over each other or over the
+-- cards. A portrait phone stacks them under the cards at the bottom of the sheet: Continue, Invite, the next step line, the share line, each
+-- as wide as the window allows. A landscape phone has no height to spare, so the banner shrinks to 80 percent (the cards move up with it) and
+-- Continue, the next step line and the share line stand on the bottom edge: share 44 px, next step 22, Continue at least 44.
+M.SHARE_H, M.NEXT_H, M.STACK_GAP = 44, 24, 8
+function M.phoneControls(out, w, h, mode, s, R)
+	local tap = M.MIN_TAP
+	if w < h then
+		local bw = math.min(240, w - 32)
+		local bottom = 0
+		for _, key in ipairs({ "rewards", "summary" }) do
+			if out[key] then bottom = math.max(bottom, out[key].y + out[key].h) end
+		end
+		if out.cards then
+			for _, c in ipairs(out.cards) do
+				if mode == "pick" and out.compactCards then c.h = math.max(c.h, 130) end -- name, a rule line and the 44 px Choose button
+				bottom = math.max(bottom, c.y + c.h)
+			end
+		end
+		local y = bottom + 12
+		local bh = math.max(tap, out.button.h)
+		out.button = { x = math.floor((w - bw) / 2), y = y, w = bw, h = bh }
+		y = y + bh + M.STACK_GAP
+		if mode == "run" then
+			out.invite = { x = out.button.x, y = y, w = bw, h = tap }
+			y = y + tap + M.STACK_GAP
+			out.nextStep = { x = 8, y = y, w = w - 16, h = M.NEXT_H }
+			y = y + M.NEXT_H + M.STACK_GAP
+			out.share = { x = 8, y = y, w = w - 16, h = M.SHARE_H }
+		end
+		return
+	end
+	if mode ~= "run" then return end
+	local dy = 41
+	out.banner = R(384, 14, 512, 169)
+	out.title = { x = out.banner.x + round(out.banner.w * 0.2), y = out.banner.y + round(out.banner.h * 0.18), w = round(out.banner.w * 0.6), h = round(out.banner.h * 0.64) }
+	out.subtitle = R(320, 226 - dy, 640, 36)
+	out.rewards = R(304, 280 - dy, 336, 230)
+	out.summary = R(660, 280 - dy, 320, 230)
+	local share = R(320, 670, 640, 44)
+	out.share = { x = share.x, y = h - 2 - M.SHARE_H, w = share.w, h = M.SHARE_H }
+	out.nextStep = { x = out.nextStep.x, y = out.share.y - 2 - 22, w = out.nextStep.w, h = 22 }
+	local bh = math.max(tap, out.button.h)
+	out.button = { x = out.button.x, y = out.nextStep.y - 2 - bh, w = out.button.w, h = bh }
+	out.invite = { x = out.invite.x, y = out.button.y + math.floor((bh - tap) / 2), w = out.invite.w, h = tap }
 end
 
 local ScoreText = require(script.Parent.ScoreText)
