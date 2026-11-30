@@ -1925,6 +1925,7 @@ local function startNewSession(player, deckVariantId, difficultyId, seededRng, s
 				sessions[player].choice = RunChoice.rushDraft(sessions[player].state, 1, {}) -- Boss Rush: take 3 Patrons along
 			else
 				if GuidedHand.isGuided(profile.stats.runsStarted, false, false, false) and GuidedHand.apply(sessions[player].state) then
+					require(Engine:WaitForChild("FirstHandBoost")).apply(sessions[player].state) -- the very first hand always holds a Pair
 					sessions[player].guided = true -- first run of a new profile: fixed starter Patron, no drafts, a short hint (Engine/GuidedHand)
 				else
 					sessions[player].choice = RunChoice.startDraft(sessions[player].state, true) -- start-of-run draft
