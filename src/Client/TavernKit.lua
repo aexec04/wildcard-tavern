@@ -231,6 +231,8 @@ function TavernKit.painted(host, piece)
 			tint = Style.setTint(sid, TS.hueOf(sid)) -- the set's hue, not its (mostly warm) text accent
 		end)
 	end
+	local pieceTint = Style.pieceTint(piece) -- a plate painted too pale to carry a word wears a colour (Style.PLATE_TINT)
+	if pieceTint then tint = pieceTint end
 	local def = Style.PAINTED[piece]
 	if paintedArt == nil then
 		local ok, art = pcall(function() return require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("PaintedKitArt")) end)

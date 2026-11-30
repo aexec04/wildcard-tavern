@@ -16,7 +16,9 @@
 
 	M.of(setId)             -> theme table or nil (nil for the default, an unknown id or nil)
 	M.ids()                 -> list of themed set ids
-	M.contrast(theme)       -> { red, black, redMid, blackMid } ink ratios on the paper and on the paper halfway to the rim
+	M.contrast(theme)       -> { red, black, redMid, blackMid } ink ratios on the live paper and on the paper where the corner index sits (inside the rim fade)
+	M.faceFill(setId)       -> the LIVE card face fill (Client/CardFace draws exactly this): { transparency = 0, paper, rim, stops, fade }
+	M.faceContrast(setId)   -> { red, black, redIndex, blackIndex, worst } measured on faceFill, the numbers the tests pin
 	M.passes(theme)         -> true when both ratios reach M.MIN_CONTRAST
 	M.paperOf(setId)        -> { r, g, b } the paper as drawn on the ivory card picture (previews), the plain ivory when unthemed
 	M.heroLook(look, setId) -> the CardSetsRoom ivory card look with this theme's paper, edge and accent
@@ -41,9 +43,9 @@ M.THEMES = {
 	marsh_lanterns = { paper = { 214, 236, 150 }, rim = { 150, 176, 60 }, ink = { black = { 36, 52, 10 }, red = { 122, 14, 24 } }, edge = { 88, 120, 24 }, accent = { 236, 190, 36 }, shape = "lantern", double = true, thick = 2, select = { 170, 196, 60 } },
 	snowy_hearth = { paper = { 244, 248, 255 }, rim = { 196, 214, 240 }, ink = { black = { 20, 32, 70 }, red = { 122, 14, 24 } }, edge = { 188, 44, 48 }, accent = { 56, 104, 168 }, shape = "flame", double = false, thick = 3, select = { 196, 60, 60 } },
 	harbor_lights = { paper = { 198, 222, 248 }, rim = { 116, 158, 216 }, ink = { black = { 8, 28, 76 }, red = { 122, 14, 24 } }, edge = { 26, 64, 136 }, accent = { 236, 172, 48 }, shape = "buoy", double = false, thick = 3, select = { 60, 110, 200 } },
-	tavern_feast = { paper = { 250, 200, 184 }, rim = { 206, 110, 96 }, ink = { black = { 66, 16, 16 }, red = { 122, 14, 24 } }, edge = { 146, 36, 38 }, accent = { 204, 144, 48 }, shape = "goblet", double = false, thick = 3, select = { 200, 80, 70 } },
+	tavern_feast = { paper = { 250, 200, 184 }, rim = { 206, 110, 96 }, ink = { black = { 66, 16, 16 }, red = { 100, 8, 18 } }, edge = { 146, 36, 38 }, accent = { 204, 144, 48 }, shape = "goblet", double = false, thick = 3, select = { 200, 80, 70 } },
 	harvest_table = { paper = { 248, 216, 120 }, rim = { 214, 158, 50 }, ink = { black = { 60, 36, 6 }, red = { 122, 14, 24 } }, edge = { 146, 90, 18 }, accent = { 118, 148, 36 }, shape = "wheat", double = true, thick = 2, select = { 214, 150, 40 } },
-	winter_table = { paper = { 222, 214, 250 }, rim = { 156, 140, 214 }, ink = { black = { 30, 20, 80 }, red = { 122, 14, 24 } }, edge = { 96, 76, 166 }, accent = { 150, 184, 238 }, shape = "crystal", double = true, thick = 2, select = { 150, 130, 220 } },
+	winter_table = { paper = { 206, 236, 248 }, rim = { 120, 186, 222 }, ink = { black = { 10, 36, 84 }, red = { 112, 12, 24 } }, edge = { 30, 104, 168 }, accent = { 190, 226, 255 }, shape = "crystal", double = true, thick = 2, select = { 110, 190, 240 } },
 }
 
 M.SHAPES = { "snow", "crystal", "flame", "flag", "moon", "star", "leaf", "wave", "peak", "sun", "lantern", "buoy", "goblet", "wheat" }
@@ -88,15 +90,49 @@ local function times(c, t)
 	return { math.floor(c[1] * t[1] / 255), math.floor(c[2] * t[2] / 255), math.floor(c[3] * t[3] / 255) }
 end
 
-function M.drawnPaper(theme) return times(theme.paper, M.ART) end
+-- The LIVE face (Client/CardFace): an opaque Frame filled with the set's paper colour (no picture multiplied into it, so the colour is
+-- exactly the theme's), one vertical Color-only gradient fading to the rim colour over the outer FADE of the card height. Everything
+-- the tests and the client need about that fill comes from here.
+M.FADE = 0.18
+M.INDEX_Y = 0.055 -- the corner index rows start this far down the card (CardFaceArt.IVORY_LAYOUT.rank.y), the worst place for ink on the rim fade
+
+function M.drawnPaper(theme) return { theme.paper[1], theme.paper[2], theme.paper[3] } end
+
+local function mixc(a, b, t)
+	return { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t }
+end
+
+-- the face colour at card height y (0 top .. 1 bottom), as the gradient draws it
+function M.shadeAt(theme, y)
+	local d = math.min(y, 1 - y)
+	if d >= M.FADE then return { theme.paper[1], theme.paper[2], theme.paper[3] } end
+	return mixc(theme.rim, theme.paper, math.max(0, d) / M.FADE)
+end
+
+function M.stops(theme)
+	return { { 0, theme.rim }, { M.FADE, theme.paper }, { 1 - M.FADE, theme.paper }, { 1, theme.rim } }
+end
+
+function M.faceFill(setId)
+	local theme = M.of(setId)
+	if not theme then return nil end
+	return { transparency = 0, paper = theme.paper, rim = theme.rim, stops = M.stops(theme), fade = M.FADE, ink = theme.ink }
+end
 
 function M.contrast(theme)
-	local paper, rim = times(theme.paper, M.ART), times(theme.rim, M.ART)
-	local mid = { (paper[1] + rim[1]) // 2, (paper[2] + rim[2]) // 2, (paper[3] + rim[3]) // 2 }
+	local paper = M.drawnPaper(theme)
+	local at = M.shadeAt(theme, M.INDEX_Y)
 	return {
 		red = M.ratio(theme.ink.red, paper), black = M.ratio(theme.ink.black, paper),
-		redMid = M.ratio(theme.ink.red, mid), blackMid = M.ratio(theme.ink.black, mid),
+		redMid = M.ratio(theme.ink.red, at), blackMid = M.ratio(theme.ink.black, at),
 	}
+end
+
+function M.faceContrast(setId)
+	local theme = M.of(setId)
+	if not theme then return nil end
+	local c = M.contrast(theme)
+	return { red = c.red, black = c.black, redIndex = c.redMid, blackIndex = c.blackMid, worst = math.min(c.red, c.black, c.redMid, c.blackMid) }
 end
 
 function M.passes(theme)

@@ -1,13 +1,13 @@
 --[[
 	Engine/ConceptTSkin.lua
 	Tested numbers for the Concept T look on the Shop, Collection and round clear screens: one serif title style
-	(Garamond, cream, dark outline) and one price pill drawn on the painted plain pill plate (ct_pill_plain).
+	(Merriweather, cream, dark outline) and one price pill drawn on the painted plain pill plate (ct_pill_plain).
 	Pure data and math, no Roblox calls, so it runs in the test runner. Client/ConceptTSkin applies it.
 ]]
 
 local ConceptTSkin = {}
 
-ConceptTSkin.TITLE_FONT = "Garamond" -- Enum.Font name, the serif the title plates use
+ConceptTSkin.TITLE_FONT = "Merriweather" -- Enum.Font name, the house serif the title plates use
 ConceptTSkin.TITLE_COLOR = { 250, 238, 212 } -- cream
 ConceptTSkin.TITLE_STROKE = { 36, 22, 12 } -- dark outline
 ConceptTSkin.TITLE_STROKE_THICKNESS = 2

@@ -431,28 +431,47 @@ function CardFace.build(button, rankText, suitText, isRed, zIndex, hiddenWildcar
 		L = IV
 		-- Concept T parchment: ONE vertical Color-only gradient that darkens the rim, on the painted face or on a flat-fill button
 		local FaceArt = require(game:GetService("ReplicatedStorage").Shared.Engine.CardFaceArt)
-		local paper = button:FindFirstChild("CardArt")
-		if not (paper and paper:IsA("ImageLabel") and paper.Visible) then paper = button end
-		local g = paper:FindFirstChild("ParchmentShade")
-		if not g then
-			g = Instance.new("UIGradient")
-			g.Name = "ParchmentShade"
-			g.Rotation = 90
-			g.Parent = paper
-		end
-		local pts = {}
 		if theme then
-			-- the set's strong pastel paper fading to its rim colour (frost, glow) over the outer 18 percent: one Color-only gradient
-			local fade = FaceArt.PARCHMENT.fade
-			local P, R = theme.paper, theme.rim
-			local function col(t) return Color3.fromRGB(t[1], t[2], t[3]) end
-			pts = { ColorSequenceKeypoint.new(0, col(R)), ColorSequenceKeypoint.new(fade, col(P)), ColorSequenceKeypoint.new(1 - fade, col(P)), ColorSequenceKeypoint.new(1, col(R)) }
+			-- A themed set's paper is its own OPAQUE Frame (Engine/SetFaceTheme.faceFill, the same numbers the tests pin), drawn at
+			-- zIndex + 1 inside the face. The hand card's picture and fill sit at ZIndex 1, which the table scene (Gameplay2, also 1 and
+			-- later in the tree) paints over under ZIndex Global, so a paper drawn there showed the table through the card.
+			local setId = require(script.Parent.SetSkin).get().id
+			local fill = require(game:GetService("ReplicatedStorage").Shared.Engine.SetFaceTheme).faceFill(setId)
+			if fill then
+				local sheet = Instance.new("Frame")
+				sheet.Name = "SetPaper"
+				sheet.Size = UDim2.fromScale(1, 1)
+				sheet.BackgroundColor3 = Color3.new(1, 1, 1) -- the gradient colours it: white times a colour is that colour
+				sheet.BackgroundTransparency = fill.transparency
+				sheet.BorderSizePixel = 0
+				sheet.Active = false
+				sheet.ZIndex = zIndex + 1
+				sheet.Parent = face
+				local sc = Instance.new("UICorner"); sc.CornerRadius = UDim.new(0, 8); sc.Parent = sheet
+				local sg = Instance.new("UIGradient")
+				sg.Name = "ParchmentShade"
+				sg.Rotation = 90
+				local pts = {}
+				for _, k in ipairs(fill.stops) do pts[#pts + 1] = ColorSequenceKeypoint.new(k[1], Color3.fromRGB(k[2][1], k[2][2], k[2][3])) end
+				sg.Color = ColorSequence.new(pts)
+				sg.Parent = sheet
+			end
 		else
+			local paper = button:FindFirstChild("CardArt")
+			if not (paper and paper:IsA("ImageLabel") and paper.Visible) then paper = button end
+			local g = paper:FindFirstChild("ParchmentShade")
+			if not g then
+				g = Instance.new("UIGradient")
+				g.Name = "ParchmentShade"
+				g.Rotation = 90
+				g.Parent = paper
+			end
+			local pts = {}
 			for _, k in ipairs(FaceArt.shadeStops()) do
 				pts[#pts + 1] = ColorSequenceKeypoint.new(k[1], Color3.fromRGB(k[2][1] * 255 // 240, k[2][2] * 255 // 240, k[2][3] * 255 // 240))
 			end
+			g.Color = ColorSequence.new(pts)
 		end
-		g.Color = ColorSequence.new(pts)
 	end
 	local rank, suit, bottom
 	if L then
@@ -506,14 +525,14 @@ function CardFace.build(button, rankText, suitText, isRed, zIndex, hiddenWildcar
 		if pips then
 			for i, p in ipairs(pips) do
 				local sz = p.big and pips.bigSize or pips.size
-				makeLabel(face, "Pip" .. i, suitText, ink, UDim2.fromScale(sz.w, sz.h), UDim2.fromScale(p.x, p.y), Vector2.new(0.5, 0.5), nil, zIndex)
+				makeLabel(face, "Pip" .. i, suitText, ink, UDim2.fromScale(sz.w, sz.h), UDim2.fromScale(p.x, p.y), Vector2.new(0.5, 0.5), nil, theme and zIndex + 1 or zIndex)
 			end
 		else
-			makeLabel(face, "CenterSuit", suitText, ink, UDim2.fromScale(C.w, C.h), UDim2.fromScale(C.x, C.y), Vector2.new(0.5, 0.5), nil, zIndex)
+			makeLabel(face, "CenterSuit", suitText, ink, UDim2.fromScale(C.w, C.h), UDim2.fromScale(C.x, C.y), Vector2.new(0.5, 0.5), nil, theme and zIndex + 1 or zIndex)
 		end
 	end
 	if colorblind then
-		makeLabel(face, "SuitLetter", SUIT_LETTER[suitText], ink, UDim2.fromScale(0.2, 0.13), UDim2.fromScale(0.81, 0.12), Vector2.new(1, 0), Enum.TextXAlignment.Right, zIndex)
+		makeLabel(face, "SuitLetter", SUIT_LETTER[suitText], ink, UDim2.fromScale(0.2, 0.13), UDim2.fromScale(0.81, 0.12), Vector2.new(1, 0), Enum.TextXAlignment.Right, theme and zIndex + 1 or zIndex)
 	end
 	drawSpecial()
 	return face

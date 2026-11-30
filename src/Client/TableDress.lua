@@ -65,33 +65,11 @@ local function paintDeck(inst, setId)
 	end
 end
 
--- An empty Patron seat takes the set's paper, edge colour and motif (frost crystal, leaf, star ...) over the one painted seat face:
--- one translucent wash Frame with its edge, plus the motif's 2 or 3 Frames. Classic (no theme) removes it. Colour only, no tween.
-local function seatTheme(inst, setId)
-	local SFT = require(Engine:WaitForChild("SetFaceTheme"))
-	local th = SFT.of(setId)
+-- An empty Patron seat keeps the one painted seat face for every set. It used to take the set's paper wash and motif (a bright magenta
+-- flag on Festival Night), which read as a missing-image placeholder, so any wash left over from an older build is removed.
+local function seatTheme(inst, _setId)
 	local wash = inst:FindFirstChild("SetSeatTheme")
-	if not th then
-		if wash then wash:Destroy() end
-		return
-	end
-	if wash and wash:GetAttribute("SetId") == setId then return end
 	if wash then wash:Destroy() end
-	local function c3(t) return Color3.fromRGB(t[1], t[2], t[3]) end
-	local paper = c3(SFT.paperOf(setId))
-	wash = Instance.new("Frame")
-	wash.Name = "SetSeatTheme"
-	wash:SetAttribute("SetId", setId)
-	wash.Size = UDim2.fromScale(1, 1)
-	wash.BackgroundColor3 = paper
-	wash.BackgroundTransparency = 0.38
-	wash.BorderSizePixel = 0
-	wash.Active = false
-	wash.ZIndex = inst.ZIndex + 1
-	local corner = Instance.new("UICorner"); corner.CornerRadius = UDim.new(0, 8); corner.Parent = wash
-	local stroke = Instance.new("UIStroke"); stroke.Color = c3(th.edge); stroke.Thickness = 2; stroke.Parent = wash
-	wash.Parent = inst
-	pcall(function() require(script.Parent.SetFaceLayers).motif(wash, th.shape, 0.5, 0.5, 0.46, c3(th.accent), paper, inst.ZIndex + 2, "SeatMotif") end)
 end
 
 local function paint(inst, setId)

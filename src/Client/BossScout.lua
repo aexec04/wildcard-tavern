@@ -68,7 +68,7 @@ local function buildBanner(parent)
 	banner.Name = "BossScoutBanner"
 	banner.AnchorPoint = Vector2.new(1, 0)
 	banner.Position = UDim2.new(1, -182, 0, 12)
-	banner.Size = UDim2.fromOffset(268, 46)
+	banner.Size = UDim2.fromOffset(300, 46)
 	banner.BackgroundTransparency = 1
 	banner.BorderSizePixel = 0
 	banner.Visible = false
@@ -81,7 +81,7 @@ local function buildBanner(parent)
 	ban.BackgroundColor3 = KIT_BROWN -- the kit's brown secondary plate with a gold edge, not a saturated red block
 	ban.AutoButtonColor = false
 	ban.Font = Enum.Font.GothamBold
-	ban.TextSize = 14
+	ban.TextSize = 16
 	ban.TextColor3 = CREAM
 	ban.TextWrapped = true
 	ban.Text = "Hold to ban the rule"
@@ -136,13 +136,13 @@ local function buildBanner(parent)
 	corner(fill, 8)
 
 	-- the word is drawn ONCE, by a label above the seal and the hold fill (the button's own copy is hidden), on one line inside the plate
-	local word = require(script.Parent.ButtonLabelTop).own(ban, "Hold to ban the rule", 14, 66, CREAM)
+	local word = require(script.Parent.ButtonLabelTop).own(ban, "Hold to ban the rule", 16, 66, CREAM)
 	word.Name = "KitLabel"
 	word.TextScaled = true
 	word.TextWrapped = false
 	word.Font = Enum.Font.GothamBold
 	word.Size = UDim2.fromScale(1, 1)
-	local cap = Instance.new("UITextSizeConstraint"); cap.MaxTextSize, cap.MinTextSize = 14, 12; cap.Parent = word
+	local cap = Instance.new("UITextSizeConstraint"); cap.MaxTextSize, cap.MinTextSize = 16, 13; cap.Parent = word
 
 	-- hold to confirm (the same rule as Restart Run, Engine/HoldConfirm): a quick tap never spends the token
 	ban.MouseButton1Down:Connect(function()
