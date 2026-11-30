@@ -2138,6 +2138,7 @@ Players.PlayerRemoving:Connect(function(player)
 	lastLeaderboardRequest[player] = nil
 	lastEndlessRequest[player] = nil
 	endlessDirty[player] = nil
+	endlessPending[player] = nil -- was never cleared: one small table per Endless player stayed for the life of the server
 	weeklyPending[player] = nil
 	weeklyDirty[player] = nil
 	lastWeeklyLeaderboardRequest[player] = nil
