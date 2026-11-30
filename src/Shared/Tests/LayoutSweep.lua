@@ -855,4 +855,29 @@ end })
 
 tests.audit = M.audit
 tests.SIZES = M.SIZES
+table.insert(tests, { name = "Run Over on a phone: below 480 px wide the More buttons are two per row, 44 px tall, every label fits its plate, nothing overlaps or leaves the panel", fn = function()
+	local L = require(Engine.RunOverLayout)
+	local labels = { "Share", "Challenge", "Invite", "Save Badge", "Win Card" }
+	local function hit(a, b) return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h end
+	for _, size in ipairs({ { 360, 640 }, { 390, 844 }, { 420, 900 }, { 479, 800 }, { 480, 800 }, { 844, 390 } }) do
+		for _, pills in ipairs({ true, false }) do
+			local r = L.computeTouch(size[1], size[2], { factsH = 260, patrons = 4, primary = 2, more = #labels, bigPrimary = true, pills = pills, cardSeats = true })
+			local tag = size[1] .. "x" .. size[2] .. (pills and " pills" or " plain")
+			if size[1] < 480 then
+				expectEqual(r.morePerRow, 2, tag .. ": two More buttons per row")
+				expectEqual(r.more[#r.more].y - r.more[1].y > 0, true, tag .. ": the More block runs to a second row")
+			end
+			for i, c in ipairs(r.more) do
+				expectTrue(c.h * r.scale >= 43.9, tag .. " More " .. i .. " is 44 px on screen")
+				expectTrue(c.x >= 0 and c.x + c.w <= r.panel.w and c.y + c.h <= r.panel.h, tag .. " More " .. i .. " inside the panel")
+				if size[1] < 480 then -- from 480 up three per row stays two rows and the live TextService width is below the safe estimate
+					expectTrue(c.w >= L.buttonWidth(labels[i]), tag .. " " .. labels[i] .. " fits its plate on one line (" .. math.floor(c.w) .. " px for " .. L.buttonWidth(labels[i]) .. ")")
+				end
+				for j = i + 1, #r.more do expectTrue(not hit(c, r.more[j]), tag .. " More " .. i .. " and " .. j .. " do not overlap") end
+				for j, pc in ipairs(r.primary) do expectTrue(not hit(c, pc), tag .. " More " .. i .. " clear of primary " .. j) end
+			end
+		end
+	end
+end })
+
 return tests

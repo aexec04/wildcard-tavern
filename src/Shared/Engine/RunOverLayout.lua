@@ -256,7 +256,7 @@ function RunOverLayout.compute(sw, sh, spec)
 			y = y - 8 + G
 		end
 		-- three to a row whenever a cell stays 96 wide, so the More block is two rows at most (never a lone button on a third)
-		local perRow = (w - 16) / 3 >= 120 and 3 or 2
+		local perRow = (sw >= 480 and (w - 16) / 3 >= 120) and 3 or 2 -- below 480 px wide a phone keeps two per row so 'Save Badge' fits its plate
 		out.morePerRow = perRow
 		local cells, bottom = grid(M, y, w, spec.pills and RunOverLayout.PILL_H or RunOverLayout.SMALL_H, more, perRow, 8)
 		out.more = cells
