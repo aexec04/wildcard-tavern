@@ -1,0 +1,83 @@
+--[[
+	Shared/Tests/UiLeftoverTests.lua
+	Tests for the UI leftovers of the Nov 28 Studio sweep: Tavern Map name plates (Engine/MapFitRules plateMax), the tab ribbon widths of the
+	account panels (Engine/PanelTabFit, Client/PanelTabs) and the Menu props staying on screen (Engine/MenuRoomLayout). Every rect is built from
+	the same layout function the live screen calls. Registered by one line near the end of EngineTests.lua. Returns a list of { name, fn }.
+]]
+
+local Engine = script.Parent.Parent.Engine
+local tests = {}
+
+local function ok(c, msg) if not c then error(msg or "expected true", 2) end end
+
+-- the native Studio viewports of the sweep plus the sizes the map is checked at elsewhere
+local SIZES = { { 756, 679 }, { 834, 679 }, { 800, 360 }, { 640, 360 }, { 1024, 768 }, { 1280, 720 }, { 1920, 957 } }
+
+table.insert(tests, { name = "Tavern Map: the name plates drawn at their real width (wrapped to the gap between two stops) never overlap, and stay inside the canvas, at the native viewports and every current Night", fn = function()
+	local Fit = require(Engine.MapFitRules)
+	local Route = require(Engine.MapRouteRules)
+	local JM = require(Engine.JourneyMap)
+	local names = {}
+	for i, n in ipairs(JM.allNodes()) do names[i] = n.info.name end
+	for _, sz in ipairs(SIZES) do
+		for current = 1, JM.NightCap do
+			local tag = sz[1] .. "x" .. sz[2] .. " Night " .. current
+			local res = Fit.layout(sz[1], sz[2], names, JM.NightCap, nil, current)
+			ok(res.plateMax and res.plateMax <= Route.PLATE_MAX and res.plateMax >= 140, "plateMax in range at " .. tag)
+			-- the plate the live view draws: Route.plate with the same cap, centred on the node x, below the node
+			local plates = {}
+			for i = 1, #names do
+				local p = Route.plate(names[i], 17, res.plateMax)
+				plates[i] = { x0 = res.posX[i] - p.w / 2, x1 = res.posX[i] + p.w / 2, y0 = res.posY[i], y1 = res.posY[i] + 400 }
+				ok(plates[i].x0 >= 0 and plates[i].x1 <= res.canvasW, "plate " .. i .. " is inside the canvas at " .. tag)
+			end
+			for i = 1, #names - 1 do
+				ok(plates[i].x1 <= plates[i + 1].x0, "plates " .. i .. " and " .. (i + 1) .. " do not touch at " .. tag .. " (" .. plates[i].x1 .. " vs " .. plates[i + 1].x0 .. ")")
+			end
+			ok(Fit.clear(res, names, JM.NightCap), "no node or plate touches another at " .. tag)
+		end
+	end
+end })
+
+table.insert(tests, { name = "PanelTabFit: every ribbon of every account panel group fits the tab row at 756 px wide (Stats is not clipped), 15 px words keep their room, and a phone row falls back to scrolling", fn = function()
+	local Fit = require(Engine.PanelTabFit)
+	local Groups = require(Engine.PanelGroups)
+	local Layout = require(Engine.PanelLayout)
+	for _, size in ipairs({ { 756, 679 }, { 834, 679 }, { 1024, 768 }, { 1280, 720 } }) do
+		-- the strip is 0.9 of the window up to 1100 px, and the row starts BACK_ROW_X in
+		local avail = math.min(1100, size[1] * 0.9) - Layout.BACK_ROW_X
+		for _, group in ipairs(Groups.GROUPS) do
+			local texts = {}
+			for i, page in ipairs(group.pages) do texts[i] = page.text end
+			local widths = Fit.widths(texts, avail)
+			ok(Fit.total(widths) <= avail, group.id .. " ribbons fit " .. avail .. " px at " .. size[1] .. " (" .. Fit.total(widths) .. ")")
+			for i, w in ipairs(widths) do
+				ok(w >= #texts[i] * Fit.CHAR_W + Fit.PAD_MIN, "ribbon '" .. texts[i] .. "' keeps its word room")
+				ok(w >= 44, "ribbon '" .. texts[i] .. "' is a 44 px wide touch target")
+			end
+		end
+	end
+	local tome = {}
+	for i, page in ipairs(Groups.GROUPS[1].pages) do tome[i] = page.text end
+	local phone = Fit.widths(tome, 200)
+	ok(Fit.total(phone) > 200 and phone[1] == #tome[1] * Fit.CHAR_W + Fit.PAD_MIN, "a phone row keeps the minimum padding and scrolls")
+	local roomy = Fit.widths(tome, 2000)
+	ok(roomy[1] == #tome[1] * Fit.CHAR_W + Fit.PAD_MAX, "a wide window keeps the full padding")
+end })
+
+table.insert(tests, { name = "Menu: every prop hotspot, its name plate and the strip buttons stay inside the screen at tall and wide windows (phone widths under 480 px excepted)", fn = function()
+	local R = require(Engine.MenuRoomLayout)
+	for w = 480, 2000, 37 do
+		for h = 320, 1400, 41 do
+			local out = R.layout(w, h)
+			for id, o in pairs(out) do
+				local tag = id .. " at " .. w .. "x" .. h
+				ok(o.l >= -0.5 and o.t >= -0.5 and o.r <= w + 0.5 and o.b <= h + 0.5, tag .. " hit rect is on screen")
+				if o.pt then ok(o.pt >= -0.5 and o.pb <= h + 0.5, tag .. " name plate is on screen") end
+				if o.strip then ok(o.b <= h - 8 + 0.5, tag .. " strip button keeps 8 px above the bottom edge") end
+			end
+		end
+	end
+end })
+
+return tests

@@ -223,13 +223,24 @@ function PanelTabs.attach(backdrop, id, playClick, panel)
 			if not active then PanelTabs.go(PanelGroups.defaultPage(group.id)) end
 		end)
 	end
+	local ribbons, ribbonTexts = {}, {}
 	for i, page in ipairs(activeGroup.pages) do
 		local b = ribbon(pagesRow, activeGroup, page, page.id == id, i)
+		ribbons[i], ribbonTexts[i] = b, page.text
 		b.MouseButton1Click:Connect(function()
 			if playClick then playClick() end
 			if page.id ~= id then PanelTabs.go(page.id) end
 		end)
 	end
+	local function fitRibbons() -- the ribbons share the row, so the last one (Stats) is never cut off at the right edge of a narrow window
+		local avail = pagesRow.AbsoluteSize.X
+		if avail < 10 then return end
+		for i, w in ipairs(require(Engine:WaitForChild("PanelTabFit")).widths(ribbonTexts, avail)) do
+			ribbons[i].Size = UDim2.fromOffset(w, PanelLayout.TAB_H)
+		end
+	end
+	pagesRow:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitRibbons)
+	fitRibbons()
 	back.MouseButton1Click:Connect(function()
 		if playClick then playClick() end
 		PanelTabs.back(id)

@@ -4,7 +4,7 @@
 	reference: nodes about 110 px at 1920x957, the boss about 150 px, the road a gentle zigzag that stays under the header and above the lower
 	left panel. Client/JourneyMapView draws exactly these numbers. No Roblox types.
 
-	layout(sw, sh, names, nightCap, shown) -> { viewH, nodeSize, bossSize, leftPad, rightPad, spacing, canvasW, canvasH, mid, amp, labelW, fits, posX, posY }
+	layout(sw, sh, names, nightCap, shown) -> { viewH, nodeSize, bossSize, leftPad, rightPad, spacing, canvasW, canvasH, mid, amp, labelW, plateMax, fits, posX, posY }
 	  sw, sh = the map frame (the whole screen); names = every node name in order (Nights, then Endless and its milestones)
 	boxes(res, names, nightCap)     -> { { x0, x1, y0, y1 } } circle and label (name, type tag, reward tag) box of each node, canvas pixels
 	frameOffset                     -> the scroll view's top left inside the frame (8, 6): canvas y = screen y - 6
@@ -27,10 +27,14 @@ local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 
 local RouteRules = require(script.Parent.MapRouteRules)
 
--- the name plate: text plus 24, never wider than 180 px (longer names wrap to two lines, the room is in the hidden reward row)
+-- the name plate: text plus 24, wrapped to two lines when it would be wider than plateMax(spacing), so two neighbours never share
+-- their plates (the live view draws exactly this width, Client/JourneyMapView and JourneyMapGraph read res.plateMax)
+function M.plateMax(spacing)
+	return clamp(math.floor(spacing) - 10, 140, RouteRules.PLATE_MAX)
+end
+
 local function labelWidth(name, spacing)
-	local cap = clamp(math.floor(spacing * 0.85), 150, RouteRules.PLATE_MAX)
-	return math.min(RouteRules.plate(name, 17, RouteRules.PLATE_MAX).w, cap)
+	return RouteRules.plate(name, 17, M.plateMax(spacing)).w
 end
 
 -- slot of each node along the route: a Night that is drawn takes the next slot, one that is hidden shares the gap before the next drawn one,
@@ -122,7 +126,7 @@ function M.layout(sw, sh, names, nightCap, shown, current)
 	else
 		mid, amp = yMin, 0
 	end
-	local leftPad = math.max(64, math.floor(sw * 0.085))
+	local leftPad = math.max(64, math.floor(sw * 0.085), math.ceil(RouteRules.plate(names[1] or "", 17, RouteRules.PLATE_MAX).w / 2) + 6) -- the first stop's name plate stays inside the canvas
 	local rightPad = math.max(math.floor(sw * 0.05), math.floor(bossSize / 2) + 20, RouteRules.PLATE_MAX / 2 + 4) -- room for the boss and its plate
 	local slots, _ = M.slots(count, nightCap, shown)
 	local first = math.max(1, (slots[math.min(nightCap, count)] or (nightCap - 1))) -- gaps from the start to the boss: the drawn nodes spread over the width
@@ -138,6 +142,7 @@ function M.layout(sw, sh, names, nightCap, shown, current)
 	end
 	local labelW = clamp(math.floor(res.spacing * 0.85), 150, 230)
 	res.labelW = labelW
+	res.plateMax = M.plateMax(res.spacing)
 	local lastDrawnX = 0
 	for i = 1, count do
 		if shown == nil or shown[i] or i == nightCap then lastDrawnX = math.max(lastDrawnX, res.posX[i]) end
