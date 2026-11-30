@@ -61,6 +61,7 @@ local function build(layer)
 	outline.Name = "GuidedOutline"
 	outline.Color = GOLD
 	outline.Thickness = 4
+	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border -- Contextual strokes a TextButton's (empty) text, so no gold ring ever showed on the card
 	outline.Enabled = false
 	outline2 = outline:Clone()
 	outline2.Name = "GuidedOutline2"
@@ -79,6 +80,8 @@ local function build(layer)
 	skipBtn.TextSize = 16
 	skipBtn.Font = Enum.Font.GothamBold
 	skipBtn.ZIndex = 34
+	local shade = skipBtn:FindFirstChild("Shade") -- the skin's dark gradient also tints the words (cream came out dim brown)
+	if shade then shade:Destroy() end
 	skipBtn.MouseButton1Click:Connect(function() skipped = true; M.hide() end)
 end
 

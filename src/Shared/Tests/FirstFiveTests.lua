@@ -138,4 +138,14 @@ table.insert(tests, { name = "First five minutes: the freshsave debug reset deal
 	end
 end })
 
+table.insert(tests, { name = "First five minutes: the guided gold ring strokes the card border (not its empty text) and the Skip words are not dimmed by the skin gradient", fn = function()
+	if not (io and io.open) then return end
+	local f = io.open("src/Client/GuidedHint.lua", "r")
+	if not f then return end
+	local s = f:read("*a")
+	f:close()
+	assert(s:find("outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border", 1, true), "ring uses Border mode")
+	assert(s:find('skipBtn:FindFirstChild("Shade")', 1, true), "Skip drops the skin's Shade gradient")
+end })
+
 return tests
