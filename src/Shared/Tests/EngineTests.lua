@@ -57851,6 +57851,7 @@ for _, t in ipairs(require(script.Parent.RunOverSkinTests)) do table.insert(test
 for _, t in ipairs(require(script.Parent.StorePolishTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.FullScreenSkinTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.RoundStripTests)) do table.insert(tests, t) end -- the one Round Select strip (Tests/RoundStripTests)
+for _, t in ipairs(require(script.Parent.LayoutTavernSizes)) do table.insert(tests, t) end -- Collection, Store, Season, Tavern Map and Legend at the six sizes with safe area insets (Tests/LayoutTavernSizes)
 for _, t in ipairs(require(script.Parent.UiLeftoverTests)) do table.insert(tests, t) end -- Nov 28 sweep leftovers: map plates, tab ribbons, menu props (Tests/UiLeftoverTests)
 for _, t in ipairs(require(script.Parent.ShopkeeperActsTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.BannedWordTests)) do table.insert(tests, t) end
