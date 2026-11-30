@@ -19,6 +19,22 @@ table.insert(tests, { name = "Art preload: every key the plan loads exists in it
 	expectTrue(n > 100, "the plan lists its keys")
 end })
 
+table.insert(tests, { name = "Art preload: every id in the eager and account plans is rbxassetid:// plus a plain number (no Decal urls, no stray text)", fn = function()
+	local CA = require(ENGINE.ContentArt)
+	local bad = {}
+	for _, k in ipairs(CA.planKeys()) do
+		local v = CA[k[1]][k[2]]
+		local digits = type(v) == "string" and v:match("^rbxassetid://(%d+)$")
+		if not digits or digits == "0" or #digits < 5 or #digits > 19 then bad[#bad + 1] = k[1] .. "." .. k[2] .. "=" .. tostring(v) end
+	end
+	expectTrue(#bad == 0, "ids that are not rbxassetid://<number>: " .. table.concat(bad, ", "))
+	for _, phase in ipairs(CA.PreloadPlan) do
+		for _, u in ipairs(CA.collectUrls(phase.items)) do
+			expectTrue(u:match("^rbxassetid://%d+$") ~= nil, phase.name .. " url " .. tostring(u))
+		end
+	end
+end })
+
 table.insert(tests, { name = "Art preload: the eager launch phases load few images and the Collection is not preloaded at launch", fn = function()
 	local CA = require(ENGINE.ContentArt)
 	local eager = 0
