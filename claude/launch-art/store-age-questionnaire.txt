@@ -1,0 +1,27 @@
+Age guidelines questionnaire: checklist for you to fill in on Creator Hub (Experience, Settings, Age Guidelines). Claude never submits it.
+Wording in Creator Hub changes, so read each question first. These are the honest answers for the game as built. Tick each box once you have entered it.
+
+[ ] Violence: none. Cards and scoring only. Bosses are cartoon characters and nobody is hurt.
+[ ] Blood or gore: none.
+[ ] Fear or scary content: none (Bosses are playful).
+[ ] Crude humor: none.
+[ ] Bad language: none. There is no free text shown to other players.
+[ ] Alcohol, drugs, tobacco: none. The tavern is a cozy card room. No drinks are shown or named.
+[ ] Romance: none.
+[ ] Gambling: no real-money gambling. Poker hands are a scoring puzzle. Tips are earned by playing, cannot be bought with Robux and cannot be cashed out.
+[ ] Paid random items: none. Every Robux item is fixed and shown (Starter Pack, Card Set Bundle, VIP, Flair, season premium rows, One More Round). Card packs cost Tips only.
+[ ] Social features and chat: no chat of our own, no trading, no player to player messages.
+[ ] User generated content: none.
+[ ] Online multiplayer: single player runs. Daily boards and shared seed codes only.
+[ ] Free-form text input: one code box in Settings. The text is checked by the server and never shown to other players.
+[ ] Location or personal data: none requested.
+[ ] Real-money purchases: yes, fixed price cosmetic or convenience items only. No pay to win.
+[ ] Expected result: suitable for all ages. If Creator Hub rates it higher, tell Claude which answer caused it.
+
+Also do by hand in Creator Hub (not in code):
+[ ] Paste the title, short description, long description and tags from the store-*.txt files.
+[ ] Upload the icon and thumbnails from claude/launch-art after looking at each once.
+[ ] Create each Game Pass and Developer Product, then paste the ids into Engine/GamePasses.lua and Engine/Store.lua (see claude/LAUNCH.md section 2).
+[ ] Turn on Experience Notifications and write one friendly default message.
+[ ] Raise Max Players per server.
+[ ] Check every uploaded image and sound for moderation flags before you press Publish.

@@ -1,0 +1,9 @@
+Eight feature bullets for the game page (paste as a list, or fold into the long description):
+- Build poker hands and score big: pick up to five cards and play your best hand.
+- Hire over 100 quirky Patrons, each with a bonus that changes how your hands score.
+- Level up your poker hands with Recipes bought at the Counter.
+- Beat a Boss at the end of every Night, each with its own rule to work around.
+- Clear all 8 Nights, then play on in Endless.
+- A new Daily Challenge every day, with a board to compare your best run.
+- Dress your table with 15 Card Sets and collect titles, badges and quests.
+- Play in short sessions on computer, phone or tablet. No chat, no pay to win.
