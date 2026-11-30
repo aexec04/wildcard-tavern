@@ -208,6 +208,7 @@ return function(deps)
 	-- catalogs grow well past a handful.
 
 	local shopFrame
+	local firstBuyHintSaid = false -- reset when the Counter hides
 	local shopScene -- ShopScene instance (nil if it failed to build)
 	local shopBackdrop, shopStage -- Counter v2 painted scene and its stage director (nil until the art is recorded)
 	local shopHaggle -- Haggle button, timing bar and Stranger card (Client/ShopHaggle.lua)
@@ -270,6 +271,7 @@ return function(deps)
 		root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitLeft)
 		shopFrame.BackgroundColor3 = Color3.fromRGB(40, 30, 22)
 		shopFrame.Visible = false
+		shopFrame:GetPropertyChangedSignal("Visible"):Connect(function() if not shopFrame.Visible then firstBuyHintSaid = false end end)
 		-- ZIndex 6, not 5: the corner icon buttons (help/mute/settings/etc.) are
 		-- ALSO ZIndex 5, and the panel now overlaps their corner -- it needs to
 		-- strictly beat them, not just tie, to reliably cover them.
@@ -1632,6 +1634,15 @@ return function(deps)
 			end
 		end
 		addSectionHeader(shopBuyListFrame, order(), firstBuyOffer and "Patrons: hire the gold one" or "Patrons") -- Engine/FirstBuy.HEADER
+		if firstBuyOffer and shopScene and not firstBuyHintSaid then -- the painted Counter hides the list header: Marlo says the same thing once per visit
+			firstBuyHintSaid = true
+			task.delay(0.6, function()
+				if shopScene and shopFrame.Visible then
+					local FB = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("FirstBuy"))
+					shopScene.sayText(FB.BUBBLE, FB.BUBBLE_SECONDS)
+				end
+			end)
+		end
 		if #lastCardSlots == 0 then
 			emptyScene = shopCards.emptyScene(shopBuyListFrame, order(), "offers")
 		else

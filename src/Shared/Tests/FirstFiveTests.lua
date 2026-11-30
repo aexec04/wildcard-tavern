@@ -150,4 +150,22 @@ table.insert(tests, { name = "First five minutes: the guided gold ring strokes t
 	assert(not s:find("outline.Parent = target", 1, true), "no stroke is parented straight onto the card button")
 end })
 
+table.insert(tests, { name = "First five minutes: Marlo says the gold one line on the first Counter, short, no dashes, and his plate fits it (two 16 px lines) at the phone sizes", fn = function()
+	local FB, SL = require(ENGINE.FirstBuy), require(ENGINE.ShopSceneLayout)
+	assert(#FB.BUBBLE <= 60 and not FB.BUBBLE:find("\226\128\148") and not FB.BUBBLE:find("%-"), "short and clean")
+	assert(FB.BUBBLE_SECONDS >= 4, "long enough to read")
+	for _, s in ipairs({ { 390, 844 }, { 844, 390 }, { 640, 360 }, { 360, 640 } }) do
+		local r = SL.rects(s[1], s[2], { offers = 3, packs = 1 })
+		assert(r.bubble and r.bubble.h >= 2 * 16, s[1] .. "x" .. s[2] .. " has room for two lines")
+		local perLine = r.bubble.w - 16
+		local lines, cur = 1, 0
+		for word in FB.BUBBLE:gmatch("%S+") do
+			local w = #word * 9 + 5
+			if cur > 0 and cur + w > perLine then lines = lines + 1; cur = 0 end
+			cur = cur + w
+		end
+		assert(lines <= 2, s[1] .. "x" .. s[2] .. " fits in two lines")
+	end
+end })
+
 return tests

@@ -254,7 +254,7 @@ function ShopScene.new(deps)
 	end
 
 	-- Marlo says a line for an event (rate limited to one bubble at a time).
-	local function show(text)
+	local function show(text, seconds)
 		bubbleToken += 1
 		local token = bubbleToken
 		-- the pack screen covers Marlo, and his plate sat on its "Click an item" line: he says nothing while it is open
@@ -273,7 +273,7 @@ function ShopScene.new(deps)
 				tween(peddler, { Rotation = 0 }, 0.15)
 			end)
 		end
-		task.delay(Acts.BUBBLE_SECONDS, function()
+		task.delay(seconds or Acts.BUBBLE_SECONDS, function()
 			if token ~= bubbleToken or not bubble.Parent then
 				return
 			end
@@ -399,8 +399,8 @@ function ShopScene.new(deps)
 	end
 
 	-- A fixed line (the haggle result), same bubble.
-	function self.sayText(text)
-		show(text)
+	function self.sayText(text, seconds)
+		show(text, seconds)
 	end
 
 	function self.railShake()
