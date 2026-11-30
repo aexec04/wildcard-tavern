@@ -36,6 +36,13 @@ function SeasonPanel.init(deps)
 	local PREMIUM_H = 118 -- the premium row under each tier (only when the season has one)
 	local trackH = TILE_H + PREMIUM_H + 26
 
+	-- heavy dark outline and pill chips for text over art (Client/LabelOutline, numbers in Engine/StoreStyle); a missing module leaves the plain look
+	local function outline(l, opts) pcall(function() require(script.Parent.LabelOutline).apply(l, opts) end) end
+	local function pill(parent, text, fill, rect, z)
+		local ok, p = pcall(function() return require(script.Parent.LabelOutline).pill(parent, text, fill, rect, z) end)
+		return ok and p or nil
+	end
+
 	local function label(parent, props)
 		local l = Instance.new("TextLabel")
 		l.BackgroundTransparency = 1
@@ -58,6 +65,7 @@ function SeasonPanel.init(deps)
 	backdrop.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 	backdrop.BackgroundTransparency = 0.4
 	backdrop.Visible = false
+	backdrop.Active = true -- the dark area sinks clicks too: nothing reaches the game behind
 	backdrop.ZIndex = 40
 	backdrop.Parent = deps.screenGui
 
@@ -130,6 +138,8 @@ function SeasonPanel.init(deps)
 		Size = UDim2.fromOffset(132, 46), Position = UDim2.new(1, -140, 0, 0), TextSize = 20, TextColor3 = GOLD,
 		TextXAlignment = Enum.TextXAlignment.Right, Text = "",
 	})
+	outline(nameLabel)
+	outline(daysLabel)
 
 	-- progress bar to the next tier
 	local barBack = Instance.new("Frame")
@@ -153,6 +163,7 @@ function SeasonPanel.init(deps)
 		BackgroundTransparency = 0.35, BackgroundColor3 = Color3.fromRGB(30, 20, 12),
 	})
 	deps.roundCorner(barText, 12)
+	outline(barText, { thickness = 2 })
 
 	local claimAll = Instance.new("TextButton")
 	claimAll.Size = UDim2.fromOffset(190, SeasonTrack.BUTTON_H)
@@ -167,6 +178,7 @@ function SeasonPanel.init(deps)
 	claimAll.Parent = panel
 	deps.polishButton(claimAll, 8)
 	deps.addButtonHoverScale(claimAll)
+	outline(claimAll)
 	pcall(function() require(script.Parent.TavernKit).setPlateButton(claimAll, "primary") end) -- the equipped Card Set's green plate; classic keeps its flat green
 
 	-- the horizontal track
@@ -246,6 +258,7 @@ function SeasonPanel.init(deps)
 	premiumButton.Parent = panel
 	deps.polishButton(premiumButton, 8)
 	deps.addButtonHoverScale(premiumButton)
+	outline(premiumButton)
 	local premiumItemId = nil
 
 	local footer = label(panel, {
@@ -433,6 +446,10 @@ function SeasonPanel.init(deps)
 			Size = UDim2.fromOffset(SeasonTrack.NAME_W, 38), Position = UDim2.fromOffset(3, 112), TextSize = SeasonTrack.nameSize(row.short or row.text or ""), TextWrapped = true,
 			Font = Enum.Font.GothamMedium, Text = row.short or row.text or "",
 		})
+		local amount = type(row.reward) == "table" and row.reward.amount or nil
+		if type(amount) == "number" and amount > 1 then -- reward chip: the count badge on the icon's corner
+			pill(t, "x" .. tostring(amount), { 124, 80, 22 }, { x = math.floor((TILE_W - 80) / 2) + 80 - 54, y = 28 + 80 - 22, w = 58, h = 24 }, 48)
+		end
 		if row.claimed then
 			label(t, { Size = UDim2.fromOffset(30, 30), Position = UDim2.new(1, -32, 0, 2), TextSize = 22, TextColor3 = CHECK_GREEN, Text = "✔", ZIndex = 47 })
 		elseif not row.reached then
@@ -488,7 +505,7 @@ function SeasonPanel.init(deps)
 				premiumButton.BackgroundColor3 = Color3.fromRGB(62, 100, 56) -- cream word at 6:1
 			else
 				local price = row2 and require(script.Parent.StorePanel).priceText(row2) or "Coming soon"
-				premiumButton.Text = "Get Premium"
+				premiumButton.Text = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("StoreStyle")).buyText("Get Premium", price) -- the real price rides on the plate
 				premiumButton.BackgroundColor3 = PREMIUM_FILL
 				deps.addTooltip(premiumButton, "Premium row: " .. table.concat(view.premium.perks or {}, ", ") .. ". " .. price .. ". Looks only, never changes your score.")
 			end

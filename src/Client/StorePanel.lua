@@ -13,6 +13,7 @@ local Kit = require(script.Parent.TavernKit)
 local StoreLayout = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("StoreLayout")) -- panel numbers, tested at every size
 
 local Store = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("Store"))
+local StoreStyle = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("StoreStyle")) -- tints, tags, chips, outline numbers (tested)
 
 local StorePanel = {}
 
@@ -87,10 +88,24 @@ local function paintButton(button, kind, outline)
 	end
 end
 
+-- Heavy dark outline and pill chips (Client/LabelOutline); a missing module (a test stub) leaves the plain look.
+local function outline(l, opts)
+	pcall(function() require(script.Parent.LabelOutline).apply(l, opts) end)
+end
+local function pill(parent, text, fill, rect, z)
+	local ok, p = pcall(function() return require(script.Parent.LabelOutline).pill(parent, text, fill, rect, z) end)
+	return ok and p or nil
+end
+
+local function rgb(t) return Color3.fromRGB(t[1], t[2], t[3]) end
+
+-- One offer card, top to bottom (rects in Engine/StoreLayout.rects): tag pill, icon well, name, description, reward chips, perks, price, Buy plate.
 local function buildCard(row, order)
+	local R = StoreLayout.rects()
+	local item = Store.getById(row.id)
 	local card = Instance.new("Frame")
 	card.Name = "Item_" .. row.id
-	card.Size = UDim2.fromOffset(180, 330)
+	card.Size = UDim2.fromOffset(StoreLayout.CARD_W, StoreLayout.CARD_H)
 	card.LayoutOrder = order
 	card.BackgroundColor3 = PARCHMENT
 	card.ZIndex = 32
@@ -102,46 +117,95 @@ local function buildCard(row, order)
 	stroke.Parent = card
 
 	local well = Instance.new("Frame")
-	well.Size = UDim2.fromOffset(86, 86)
-	well.Position = UDim2.new(0.5, -43, 0, 12)
+	well.Name = "Well"
+	well.Size = UDim2.fromOffset(R.well.w, R.well.h)
+	well.Position = UDim2.fromOffset(R.well.x, R.well.y)
 	well.BackgroundColor3 = WOOD
 	well.ZIndex = 33
 	well.Parent = card
-	ui.roundCorner(well, 43)
+	ui.roundCorner(well, R.well.w / 2)
 	local ring = Instance.new("UIStroke")
 	ring.Color = GOLD
 	ring.Thickness = 2
 	ring.Parent = well
-	local icon = label(well, { Size = UDim2.fromScale(1, 1), Text = row.icon, TextSize = 46, TextColor3 = CREAM, ZIndex = 34 })
+	local icon = label(well, { Size = UDim2.fromScale(1, 1), Text = row.icon, TextSize = 40, TextColor3 = CREAM, ZIndex = 34 })
 	pcall(function() -- a recorded launch icon wins, then the bundle art, then the emoji
 		local Engine = game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine")
 		local artId = require(Engine:WaitForChild("LaunchIcons")).imageFor(row.id, require(Engine:WaitForChild("ContentArt")).store_bundles)
 		if artId then
-			require(script.Parent.PatronPlaque).applyById(well, artId, { emojiLabel = icon, zIndex = 35, cornerRadius = 43 })
+			require(script.Parent.PatronPlaque).applyById(well, artId, { emojiLabel = icon, zIndex = 35, cornerRadius = R.well.w / 2 })
 		end
 	end)
 
-	local nameLabel = label(card, { Name = "Name", Size = UDim2.new(1, -16, 0, 26), Position = UDim2.fromOffset(8, 104), Text = row.name, TextSize = 19 })
+	local nameLabel = label(card, { Name = "Name", Size = UDim2.fromOffset(R.name.w, R.name.h), Position = UDim2.fromOffset(R.name.x, R.name.y), Text = row.name, TextSize = 19 })
 	local descLabel = label(card, {
-		Name = "Desc", Size = UDim2.new(1, -20, 0, 66), Position = UDim2.fromOffset(10, 132), Text = row.description, TextSize = 15,
+		Name = "Desc", Size = UDim2.fromOffset(R.desc.w, R.desc.h), Position = UDim2.fromOffset(R.desc.x, R.desc.y), Text = row.description, TextSize = 15,
 		Font = Enum.Font.GothamMedium, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
 		TextTruncate = Enum.TextTruncate.AtEnd, -- three lines at most, so every card lines up
 	})
 	local perksLabel = label(card, {
-		Name = "Perks", Size = UDim2.new(1, -20, 0, 58), Position = UDim2.fromOffset(10, 198), Text = "• " .. table.concat(row.perks or {}, "\n• "),
+		Name = "Perks", Size = UDim2.fromOffset(R.perks.w, R.perks.h), Position = UDim2.fromOffset(R.perks.x, R.perks.y), Text = "• " .. table.concat(row.perks or {}, "\n• "),
 		TextSize = 15, Font = Enum.Font.GothamMedium, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = Color3.fromRGB(90, 66, 40),
+		TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = INK,
 	})
+	local priceText = StorePanel.priceText(row, priceCache)
+	local priceOnPlate = row.available and StoreStyle.buyText("Buy", priceText) ~= "Buy" -- a real price rides on the green plate
 	local priceLabel = label(card, {
-		Name = "Price", Size = UDim2.new(1, -16, 0, 20), Position = UDim2.new(0, 8, 1, -76), Text = StorePanel.priceText(row, priceCache), TextSize = 15,
+		Name = "Price", Size = UDim2.fromOffset(R.price.w, R.price.h), Position = UDim2.fromOffset(R.price.x, R.price.y), Text = priceOnPlate and "" or priceText, TextSize = 15,
 		TextColor3 = row.owned and GREEN or INK,
 	})
 
 	pcall(function() -- the equipped Card Set's paper, edge and dark ink (7:1); Owned keeps its green ring and price, classic keeps parchment
-		local labels = { { nameLabel, INK }, { descLabel, INK }, { perksLabel, Color3.fromRGB(90, 66, 40) } }
+		local labels = { { nameLabel, INK }, { descLabel, INK }, { perksLabel, INK } }
 		if not row.owned then table.insert(labels, { priceLabel, INK }) end
 		require(script.Parent.PopupSkin).paper(card, nil, (not row.owned) and stroke or nil, labels, { fill = PARCHMENT, edge = GOLD })
 	end)
+
+	-- the type tint: a soft top-to-bottom gradient over the paper (sees through, so a Card Set's paper still shows); ink stays 4.5:1 or better
+	local tint = StoreStyle.tint(row)
+	local wash = Instance.new("Frame")
+	wash.Name = "Tint"
+	wash.Size = UDim2.fromScale(1, 1)
+	wash.BackgroundColor3 = rgb(tint.top)
+	wash.BackgroundTransparency = StoreStyle.WASH_TRANSPARENCY
+	wash.BorderSizePixel = 0
+	wash.ZIndex = 32
+	wash.Parent = card
+	ui.roundCorner(wash, 12)
+	pcall(function()
+		local g = Instance.new("UIGradient")
+		g.Rotation = 90
+		g.Color = ColorSequence.new(rgb(tint.top), rgb(tint.bottom))
+		g.Parent = wash
+	end)
+
+	-- reward chips: an icon and a count for each kind of thing the offer holds
+	local chips = StoreStyle.chips(row, item and item.contents)
+	local chipRects = StoreLayout.chipRects(#chips)
+	for i, chip in ipairs(chips) do
+		local cr = chipRects[i]
+		local frame = Instance.new("Frame")
+		frame.Name = "Chip_" .. i
+		frame.Position = UDim2.fromOffset(cr.x, cr.y)
+		frame.Size = UDim2.fromOffset(cr.w, cr.h)
+		frame.BackgroundColor3 = WOOD
+		frame.BorderSizePixel = 0
+		frame.ZIndex = 33
+		frame.Parent = card
+		ui.roundCorner(frame, 10)
+		local rim = Instance.new("UIStroke")
+		rim.Color = GOLD
+		rim.Thickness = 1.5
+		rim.Parent = frame
+		local count = label(frame, { Name = "Count", Size = UDim2.fromScale(1, 1), Text = chip.icon .. " " .. StoreStyle.chipText(chip), TextSize = 15, TextColor3 = CREAM, ZIndex = 34 })
+		outline(count, { thickness = 2 })
+	end
+
+	-- the tag pill (Owned, Best Value, Limited, One time, Soon)
+	local tag = StoreStyle.tagFor(row, item)
+	if tag then
+		pill(card, tag.text, tag.fill, R.tag, 35)
+	end
 
 	local button = Instance.new("TextButton")
 	button.Name = "Buy"
@@ -150,11 +214,11 @@ local function buildCard(row, order)
 	button.ZIndex = 34
 	button.Parent = card
 	if row.owned then
-		Kit.skin(button, "Thank you", "secondary") -- the green price line above already says Owned; the button must not repeat it
+		Kit.skin(button, "Thank you", "secondary") -- the Owned pill above already says Owned; the button must not repeat it
 		paintButton(button, "plate")
 		button.Active = false
 	elseif row.available then
-		Kit.skin(button, row.studioFree and "Take for free" or "Buy", "primary")
+		Kit.skin(button, StoreStyle.buyText(row.studioFree and "Take for free" or "Buy", priceText), "primary")
 		paintButton(button, "buy")
 		pcall(function() Kit.setPlateButton(button, "primary") end) -- the equipped Card Set's green plate; classic keeps the flat green
 		button.MouseButton1Click:Connect(function()
@@ -166,6 +230,7 @@ local function buildCard(row, order)
 		paintButton(button, "plate", row.listOnly) -- Info keeps the gold outline of an active button
 		button.Active = false
 	end
+	outline(button) -- the plate word wears the shared heavy outline
 	return card
 end
 
@@ -207,6 +272,7 @@ function StorePanel.init(deps)
 	backdrop.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 	backdrop.BackgroundTransparency = 0.4
 	backdrop.Visible = false
+	backdrop.Active = true -- the dark area sinks clicks too: nothing reaches the game behind
 	backdrop.ZIndex = 30
 	backdrop.Parent = deps.screenGui
 	require(script.Parent.MenuTitleHider).bind(deps.screenGui, backdrop)
@@ -232,6 +298,8 @@ function StorePanel.init(deps)
 		local x = panel:FindFirstChild("CloseX") -- the round X keeps a 44 px hit area on screen (the disc stays the same size)
 		if x then x.Size = UDim2.fromOffset(bh, bh) end
 		for _, d in ipairs(panel:GetDescendants()) do
+			if d.Name == "Price" and d:IsA("TextLabel") then d.Position = UDim2.fromOffset(8, StoreLayout.rects(fit.Scale).price.y) end
+			if d.Name == "Perks" then d.Visible = StoreLayout.showPerks(fit.Scale) end
 			if d.Name == "Buy" and d:IsA("TextButton") then
 				d.Size = UDim2.new(1, -36, 0, bh)
 				d.Position = UDim2.new(0, 18, 1, -4 - bh)
@@ -248,10 +316,13 @@ function StorePanel.init(deps)
 		Font = Enum.Font.GothamMedium,
 	})
 
+	outline(titleLabel)
+	outline(promiseLabel, { thickness = 2 })
+
 	local row = Instance.new("Frame")
 	row.Name = "Row"
-	row.Size = UDim2.new(1, -30, 0, 330)
-	row.Position = UDim2.fromOffset(15, 78)
+	row.Size = UDim2.new(1, -30, 0, StoreLayout.CARD_H)
+	row.Position = UDim2.fromOffset(StoreLayout.ROW_X, StoreLayout.ROW_Y)
 	row.BackgroundTransparency = 1
 	row.ZIndex = 31
 	row.Parent = panel
