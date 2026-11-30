@@ -19,6 +19,7 @@ function SeasonPanel.init(deps)
 	local OverlayManager = require(script.Parent.OverlayManager)
 	local ArtIcon = require(script.Parent.ArtIcon)
 	local SeasonTrack = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("SeasonTrack"))
+	local SeasonLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("SeasonLayout")) -- the phone page numbers (tested)
 	local ClaimRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ClaimSeason")
 
 	local INK = Color3.fromRGB(60, 40, 22)
@@ -202,6 +203,22 @@ function SeasonPanel.init(deps)
 	trackLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	trackLayout.Padding = UDim.new(0, TILE_GAP)
 	trackLayout.Parent = track
+	-- phone page (Engine/SeasonLayout): one vertical scroller holds the bar, the plates, the tiles and the footer; hidden on the wide panel
+	local phoneScroll = Instance.new("ScrollingFrame")
+	phoneScroll.Name = "SeasonPhoneScroll"
+	phoneScroll.BackgroundTransparency = 1
+	phoneScroll.BorderSizePixel = 0
+	phoneScroll.ScrollingDirection = Enum.ScrollingDirection.Y
+	phoneScroll.ScrollBarThickness = 8
+	phoneScroll.ScrollBarImageColor3 = GOLD
+	phoneScroll.ScrollBarImageTransparency = 0
+	phoneScroll.AutomaticCanvasSize = Enum.AutomaticSize.None
+	phoneScroll.CanvasSize = UDim2.new()
+	phoneScroll.ClipsDescendants = true
+	phoneScroll.Active = true
+	phoneScroll.ZIndex = 41
+	phoneScroll.Visible = false
+	phoneScroll.Parent = panel
 	local trackCap = Instance.new("UISizeConstraint") -- never wider than ten whole tiles, so no half tile shows at the edge
 	trackCap.MaxSize = Vector2.new(SeasonTrack.TILES_VISIBLE * TILE_W + (SeasonTrack.TILES_VISIBLE - 1) * TILE_GAP, 10000)
 	trackCap.Parent = track
@@ -222,6 +239,7 @@ function SeasonPanel.init(deps)
 	end
 	local shadeL, shadeR = edgeShade("TrackShadeL", true), edgeShade("TrackShadeR", false)
 	local function placeShades()
+		if panel:GetAttribute("SeasonPhone") then shadeL.Visible, shadeR.Visible = false, false return end -- the phone page scrolls up and down, no side shades
 		local ax, aw = track.AbsolutePosition.X - panel.AbsolutePosition.X, track.AbsoluteSize.X
 		shadeL.Position = UDim2.fromOffset(ax, 104)
 		shadeR.Position = UDim2.fromOffset(ax + aw, 104)
@@ -285,6 +303,9 @@ function SeasonPanel.init(deps)
 			if child:IsA("GuiObject") then
 				child:Destroy()
 			end
+		end
+		for _, child in ipairs(phoneScroll:GetChildren()) do
+			if child:IsA("GuiObject") and child.Name:sub(1, 5) == "Tier_" then child:Destroy() end
 		end
 	end
 
@@ -386,6 +407,7 @@ function SeasonPanel.init(deps)
 	end
 	local function rgbOf(t) return Color3.fromRGB(t[1], t[2], t[3]) end
 
+	local phoneSlots -- the tile rects of the phone page while it is on (SeasonLayout.phone(...).tiles), nil on the wide panel
 	local function tile(row, prevRow, hasPremium)
 		local paper = setPaper()
 		local t = Instance.new("TextButton")
@@ -397,7 +419,12 @@ function SeasonPanel.init(deps)
 		t.BackgroundColor3 = row.claimed and Color3.fromRGB(176, 190, 140) or (paper and rgbOf(paper.top) or PARCH)
 		t.BorderSizePixel = 0
 		t.ZIndex = 42
-		t.Parent = track
+		if phoneSlots and phoneSlots[row.tier] then
+			t.Position = UDim2.fromOffset(phoneSlots[row.tier].x, phoneSlots[row.tier].y)
+			t.Parent = phoneScroll
+		else
+			t.Parent = track
+		end
 		deps.roundCorner(t, 10)
 		local stroke = Instance.new("UIStroke")
 		local Kit = require(script.Parent.TavernKit)
@@ -465,6 +492,64 @@ function SeasonPanel.init(deps)
 	end
 
 	local LBText = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("LeaderboardText"))
+
+	-- Phone page (Engine/SeasonLayout): when the wide panel would have to shrink, the panel is a full width page at scale 1 below the tab strip: the
+	-- banner and the round X stay put, everything else scrolls in phoneScroll. Nothing here tweens (Calm and Reduce motion are the same).
+	local wasPhone = false
+	local function toWide()
+		wasPhone = false
+		panel:SetAttribute("SeasonPhone", nil)
+		panel.AnchorPoint = Vector2.new(0.5, 0.5)
+		panel.Position = UDim2.new(0.5, 0, 0.5, require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("PanelLayout")).STRIP_NUDGE) -- below the strip, as PanelTabs left it
+		panel:SetAttribute("TabShifted", true)
+		banner.Position, banner.Size = UDim2.fromOffset(15, 10), UDim2.new(1, -30, 0, 46)
+		nameLabel.Position, nameLabel.Size, nameLabel.TextSize = UDim2.fromOffset(14, 0), UDim2.new(1, -220, 1, 0), 22
+		nameLabel.TextTruncate = Enum.TextTruncate.None
+		daysLabel.Position, daysLabel.Size, daysLabel.TextSize = UDim2.new(1, -204, 0, 0), UDim2.fromOffset(132, 46), 20
+		daysLabel.TextXAlignment = Enum.TextXAlignment.Right
+		phoneScroll.Visible, track.Visible = false, true
+		barBack.Parent, claimAll.Parent, premiumButton.Parent, footer.Parent = panel, panel, panel, panel
+		barBack.Size, barBack.Position = UDim2.new(1, -440, 0, 24), UDim2.fromOffset(15, 66)
+		claimAll.AnchorPoint, premiumButton.AnchorPoint = Vector2.new(1, 0), Vector2.new(1, 0)
+		claimAll.Position, premiumButton.Position = UDim2.new(1, -15, 0, 56), UDim2.new(1, -215, 0, 56)
+		footer.Size, footer.Position = UDim2.new(1, -30, 0, 22), UDim2.new(0, 15, 1, -78)
+		footer.TextWrapped, footer.TextYAlignment = false, Enum.TextYAlignment.Center
+	end
+	-- returns the phone layout (and puts the panel in it) or nil for the wide panel (which is put back first when it was the phone page)
+	local function setLayout(hasPremium, nTiers)
+		local size = deps.screenGui.AbsoluteSize
+		local W, H = math.max(1, size.X), math.max(1, size.Y)
+		if not SeasonLayout.isPhone(W, H, hasPremium) then
+			phoneSlots = nil
+			if wasPhone then toWide() end
+			return nil
+		end
+		local L = SeasonLayout.phone(W, H, hasPremium, nTiers)
+		wasPhone = true
+		phoneSlots = L.tiles
+		panel:SetAttribute("SeasonPhone", true)
+		panelScale.Scale = 1 -- no word is ever shrunk
+		panel.AnchorPoint = Vector2.new(0, 0)
+		panel.Position = UDim2.fromOffset(L.panel.x, L.panel.y)
+		panel.Size = UDim2.fromOffset(L.panel.w, L.panel.h)
+		banner.Position, banner.Size = UDim2.fromOffset(L.banner.x, L.banner.y), UDim2.fromOffset(L.banner.w, L.banner.h)
+		nameLabel.Position, nameLabel.Size, nameLabel.TextSize = UDim2.fromOffset(L.nameRect.x, L.nameRect.y), UDim2.fromOffset(L.nameRect.w, L.nameRect.h), L.nameRect.size
+		nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+		daysLabel.Position, daysLabel.Size, daysLabel.TextSize = UDim2.fromOffset(L.daysRect.x, L.daysRect.y), UDim2.fromOffset(L.daysRect.w, L.daysRect.h), L.daysRect.size
+		daysLabel.TextXAlignment = Enum.TextXAlignment.Left
+		phoneScroll.Visible, track.Visible = true, false
+		shadeL.Visible, shadeR.Visible = false, false
+		phoneScroll.Position, phoneScroll.Size = UDim2.fromOffset(L.scroll.x, L.scroll.y), UDim2.fromOffset(L.scroll.w, L.scroll.h)
+		phoneScroll.CanvasSize = UDim2.fromOffset(0, L.canvasH)
+		barBack.Parent, claimAll.Parent, premiumButton.Parent, footer.Parent = phoneScroll, phoneScroll, phoneScroll, phoneScroll
+		barBack.Position, barBack.Size = UDim2.fromOffset(L.bar.x, L.bar.y), UDim2.fromOffset(L.bar.w, L.bar.h)
+		claimAll.AnchorPoint, premiumButton.AnchorPoint = Vector2.new(0, 0), Vector2.new(0, 0)
+		claimAll.Position, claimAll.Size = UDim2.fromOffset(L.claim.x, L.claim.y), UDim2.fromOffset(L.claim.w, L.claim.h)
+		premiumButton.Position, premiumButton.Size = UDim2.fromOffset(L.premium.x, L.premium.y), UDim2.fromOffset(L.premium.w, L.premium.h)
+		footer.Position, footer.Size = UDim2.fromOffset(L.footer.x, L.footer.y), UDim2.fromOffset(L.footer.w, L.footer.h)
+		footer.TextWrapped, footer.TextYAlignment = true, Enum.TextYAlignment.Top
+		return L
+	end
 	local function refresh()
 		local state = deps.getLatestState and deps.getLatestState() or nil
 		local view = state and state.season
@@ -477,6 +562,7 @@ function SeasonPanel.init(deps)
 			footer.Text = ""
 			barFill.Size = UDim2.fromScale(0, 1)
 			claimAll.Visible = false
+			setLayout(false, 0)
 			return
 		end
 		if view.upcoming then
@@ -486,6 +572,7 @@ function SeasonPanel.init(deps)
 			barText.Text = "A new season is coming soon. Get ready!"
 			barFill.Size = UDim2.fromScale(0, 1)
 			claimAll.Visible = false
+			setLayout(false, 0)
 			return
 		end
 		setBanner(view.bannerKey)
@@ -527,8 +614,16 @@ function SeasonPanel.init(deps)
 		local nextRow = SeasonTrack.nextTier(view)
 		state_next = nextRow and nextRow.tier or nil
 		footer.Text = SeasonTrack.nextLine(view)
+		local phoneL = setLayout(hasPremium, #view.tiers) -- before the tiles, so each one is placed in its phone slot
 		for i, row in ipairs(view.tiers) do
 			tile(row, view.tiers[i - 1], hasPremium)
+		end
+		if phoneL then
+			-- bring the row of the first tile that still needs attention into view (no tween)
+			local focus = math.max(0, math.min(view.tier, 30) - 2)
+			local row = math.floor(focus / phoneL.cols)
+			phoneScroll.CanvasPosition = Vector2.new(0, math.max(0, math.min(phoneL.gridTop + row * (phoneL.tileH + TILE_GAP) - 8, phoneL.canvasH - phoneL.scroll.h)))
+			return
 		end
 		-- the panel is exactly as tall as its content: no empty parchment under the track when the season has no Premium row
 		local viewSize = deps.screenGui.AbsoluteSize
@@ -587,6 +682,9 @@ function SeasonPanel.init(deps)
 	require(script.Parent.CloseX).attach(panel, function()
 		deps.playClickSfx()
 		deps.popOut(backdrop, panel)
+	end)
+	deps.screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() -- a rotated or resized window may switch between the wide panel and the phone page
+		if backdrop.Visible then refresh() end
 	end)
 	deps.StateUpdatedRemote.OnClientEvent:Connect(function()
 		task.defer(function()

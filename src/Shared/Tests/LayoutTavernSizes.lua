@@ -317,16 +317,102 @@ table.insert(tests, { name = "Layout sizes: the Tavern Season panel at the six s
 	for _, premium in ipairs({ false, true }) do
 		local profile = { seasonId = ST.Seasons[1].id, seasonXp = 5 * ST.XP_PER_TIER, seasonClaimed = { [1] = true }, seasonPremium = premium and { [ST.Seasons[1].id] = true } or nil }
 		local f, n = runPanel("Season", "src/Client/SeasonPanel.lua", function()
-			return { season = ST.view(profile, first + 10) }
-		end, 5, { ClientSettings = { get = function() return false end }, PanelTabs = { attach = function() end, setStep = function() end } })
+			-- the live server passes display names (src/Server liveLookup); without them a title reads as its raw id
+			local Ach, CS, CBk = require(Engine.Achievements), require(Engine.CosmeticSets), require(Engine.CardBacks)
+			local lookup = { cardBackName = function(id) local d = CBk.getById(id) return d and d.name end, setName = function(id) local d = CS.getById(id) return d and d.name end,
+				titleName = function(id) local d = Ach.getById(id) return d and d.title end }
+			return { season = ST.view(profile, first + 10, lookup) }
+		end, 5, { ClientSettings = { get = function() return false end }, PanelTabs = { attach = function() end, setStep = function() end } },
+		function(Panel, backdrop, state, deps) deps.openButton.MouseButton1Click:Fire() end) -- open it: refresh builds the banner, the plates and the 30 tiles
 		for _, line in ipairs(f) do found[#found + 1] = (premium and "premium " or "free ") .. line end
 		seen = seen + n
 	end
-	-- KNOWN GAP: SeasonTrack.fit never goes under 0.8, so a short window pushes the banner and the X above the screen (design call, see claude/OUTBOX.md)
-	local b = {}
-	for _, sz in ipairs({ "844x390", "750x369", "640x360", "592x360" }) do b[sz] = 10 end
-	for _, sz in ipairs({ "390x844", "390x763", "360x640", "360x616" }) do b[sz] = 4 end
-	report("Season", found, seen, 5, b)
+	-- When the wide panel would have to shrink, the panel is the phone page (Engine/SeasonLayout): scale 1, sticky banner and X, one scrolling list. No budget: every size is clean.
+	report("Season", found, seen, 5)
+end })
+
+table.insert(tests, { name = "Layout sizes: the Season phone page keeps scale 1, a sticky banner with a 44 px X, 44 px plates and a scrolling grid that reaches every tile and the footer; wide windows keep the wide panel", fn = function()
+	local ST, SLy = require(Engine.SeasonTrack), require(Engine.SeasonLayout)
+	local function hit(a, b) return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h end
+	local phoneCount = 0
+	for _, win in ipairs(M.windows()) do
+		local w, h = win[1], win[2]
+		for _, prem in ipairs({ false, true }) do
+			local tag = w .. "x" .. h .. (prem and " premium" or "")
+			local f = ST.fit(w, h, prem)
+			local raw = math.min(1, (h - 24) / f.panelH, (w - 12) / f.panelW)
+			expectTrue(SLy.isPhone(w, h, prem) == (raw < 0.999), tag .. " phone page exactly when the wide panel would shrink")
+			-- the six sizes: every short or narrow window is the phone page, the desktop sizes stay wide
+			if (w == 1920 and h == 1080) or (w == 1280 and h == 720) then expectTrue(not SLy.isPhone(w, h, prem), tag .. " keeps the wide panel") end
+			if h <= 400 or w <= 400 then expectTrue(SLy.isPhone(w, h, prem), tag .. " is the phone page") end
+			if SLy.isPhone(w, h, prem) then
+				phoneCount = phoneCount + 1
+				local L = SLy.phone(w, h, prem, 30)
+				expectTrue(L.panel.y >= 83 and L.panel.x == 0 and L.panel.w == w and L.panel.y + L.panel.h <= h + 0.5, tag .. " page below the tab strip, full width, on screen")
+				expectTrue(L.x.w >= 44 and L.x.h >= 44 and L.x.x + L.x.w <= L.panel.w and L.x.y >= 0, tag .. " the X is a 44 px target inside the sticky header")
+				expectTrue(not hit(L.x, L.banner) and L.banner.x >= 0 and L.banner.x + L.banner.w <= L.x.x, tag .. " banner clear of the X")
+				expectTrue(L.banner.y + L.banner.h <= L.scroll.y and L.scroll.h >= 100, tag .. " the scroll window starts under the banner (" .. L.scroll.h .. " px tall)")
+				expectTrue(L.claim.h >= 44 and L.premium.h >= 44 and L.claim.w >= 150, tag .. " Claim All and Premium are 44 px plates")
+				expectTrue(not hit(L.claim, L.premium) and not hit(L.bar, L.claim) and not hit(L.bar, L.premium), tag .. " bar and plates share no pixels")
+				expectTrue(L.tiles[30] ~= nil and L.tiles[30].y + L.tiles[30].h <= L.footer.y and L.footer.y + L.footer.h + 16 <= L.canvasH + 0.5, tag .. " scrolling reaches the last tile and the footer")
+				for i = 1, 30 do
+					local t = L.tiles[i]
+					expectTrue(t.x >= 0 and t.x + t.w <= w, tag .. " tile " .. i .. " inside the width")
+					if i > L.cols then expectTrue(t.y >= L.tiles[i - L.cols].y + L.tileH, tag .. " tile " .. i .. " below the tile above it") end
+				end
+				expectTrue(L.tiles[1].y >= (prem and L.premium.y + L.premium.h or L.claim.y + L.claim.h) or L.premium.y == L.claim.y, tag .. " the grid starts under the plates")
+			end
+		end
+	end
+	expectTrue(phoneCount >= 16, "the phone page was checked at " .. phoneCount .. " windows")
+	if not (io and io.open and load) then return end
+	local first = ST.window(ST.Seasons[1])
+	local Ach, CS, CBk = require(Engine.Achievements), require(Engine.CosmeticSets), require(Engine.CardBacks)
+	local lookup = { cardBackName = function(id) local d = CBk.getById(id) return d and d.name end, setName = function(id) local d = CS.getById(id) return d and d.name end,
+		titleName = function(id) local d = Ach.getById(id) return d and d.title end }
+	for _, sz in ipairs({ { 844, 390 }, { 390, 844 }, { 360, 640 }, { 640, 360 }, { 1280, 720 } }) do
+		for _, premium in ipairs({ false, true }) do
+			local w, h = sz[1], sz[2]
+			local tag = w .. "x" .. h .. (premium and " premium" or "")
+			local FakeGui, env, st = rig.liveRig({ ClientSettings = { get = function() return true end }, PanelTabs = { attach = function() end, setStep = function() end } }, { w, h })
+			local tweens = 0
+			st.services.TweenService = { Create = function() tweens = tweens + 1 return { Play = function() end, Cancel = function() end, Completed = FakeGui.signal() } end }
+			local fromRGB = env.Color3.fromRGB
+			env.Color3.fromRGB = function(r, g, b) return setmetatable(fromRGB(r, g, b), { __index = { Lerp = function(a) return a end, ToHSV = function() return 0, 0, 0.5 end } }) end
+			local gui = FakeGui.new("ScreenGui")
+			gui.AbsoluteSize = { X = w, Y = h }
+			local profile = { seasonId = ST.Seasons[1].id, seasonXp = 5 * ST.XP_PER_TIER, seasonClaimed = { [1] = true }, seasonPremium = premium and { [ST.Seasons[1].id] = true } or nil }
+			local state = { season = ST.view(profile, first + 10, lookup) }
+			local Panel = FakeGui.load("src/Client/SeasonPanel.lua", env)
+			local deps = rig.baseDeps(FakeGui, env, gui, { w, h }, state)
+			Panel.init(deps)
+			local backdrop = gui:GetChildren()[1]
+			deps.openButton.MouseButton1Click:Fire()
+			FakeGui.layout(gui, w, h)
+			FakeGui.layout(gui, w, h)
+			local panel = backdrop:GetChildren()[1]
+			local ps = panel:FindFirstChildOfClass("UIScale")
+			local phone = SLy.isPhone(w, h, premium)
+			local function tiles(host) local n = 0 for _, c in ipairs(host:GetChildren()) do if c.Name:sub(1, 5) == "Tier_" then n = n + 1 end end return n end
+			if phone then
+				local sc = panel:FindFirstChild("SeasonPhoneScroll")
+				expectEqual(ps.Scale, 1, tag .. " the phone page is never shrunk")
+				expectEqual(tiles(sc), 30, tag .. " all 30 tiles are in the scroller")
+				expectEqual(tiles(panel.SeasonTrack), 0, tag .. " none is left in the wide track")
+				expectTrue(sc.Visible and not panel.SeasonTrack.Visible and sc.ScrollingDirection == env.Enum.ScrollingDirection.Y, tag .. " one vertical ScrollingFrame")
+				expectTrue(panel.CloseX.AbsoluteSize.X >= 44 and panel.CloseX.AbsolutePosition.Y >= 83 and panel.CloseX.AbsolutePosition.Y + panel.CloseX.AbsoluteSize.Y <= h, tag .. " the X is 44 px and on screen")
+				expectTrue(sc.CanvasSize.Y.Offset > sc.AbsoluteSize.Y, tag .. " the canvas is taller than its window, so it scrolls")
+				-- rotated to a desktop window: the wide panel comes back at scale 0.8 to 1 with the tiles in the track
+				gui.AbsoluteSize = { X = 1920, Y = 1080 }
+				expectEqual(tiles(panel.SeasonTrack), 30, tag .. " rotating to a wide window moves the tiles back to the track")
+				expectTrue(not sc.Visible and panel.SeasonTrack.Visible, tag .. " the wide track is back after rotating")
+			else
+				expectEqual(tiles(panel.SeasonTrack), 30, tag .. " the wide panel keeps its track")
+				expectTrue(not panel.SeasonPhoneScroll.Visible, tag .. " the phone scroller stays hidden")
+			end
+			expectEqual(tweens, 0, tag .. " no tween is created")
+		end
+	end
 end })
 
 -- ===== Legend =====
