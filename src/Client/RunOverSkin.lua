@@ -315,7 +315,25 @@ end
 
 -- Hides every plate picture that belongs to no visible button: a "<name>Paint" or "SetSkinPlate" image whose host is gone or hidden, or that sits
 -- outside the Run Over panel (the ghost plates that floated below it)
+-- The table's Play Hand / Discard row (GameRoot.Actions) stays parked hidden while the Run Over is up: its painted plates showed below the panel
+local function parkActions(dim)
+	local root = dim:FindFirstAncestor("GameRoot")
+	local actions = root and root:FindFirstChild("Actions")
+	if not (actions and actions:IsA("GuiObject")) then return end
+	local function sync()
+		local vis, parked = RunOverLayout.parkActions(dim.Visible, actions.Visible, actions:GetAttribute("RunOverParked"))
+		actions:SetAttribute("RunOverParked", parked)
+		actions.Visible = vis
+	end
+	if not dim:GetAttribute("ActionsParkWired") then
+		dim:SetAttribute("ActionsParkWired", true)
+		dim:GetPropertyChangedSignal("Visible"):Connect(sync)
+	end
+	sync()
+end
+
 function M.sweep(dim)
+	pcall(parkActions, dim)
 	local panel = dim:FindFirstChild("RunOverPanel")
 	if not panel then return 0 end
 	local hidden = 0
@@ -333,6 +351,31 @@ function M.sweep(dim)
 		end
 	end
 	return hidden
+end
+
+-- The table's own button plates (Play Hand, Discard) sit outside the Run Over screen and show through the scrim as stray plates under the
+-- panel. While the screen is open every "<name>Paint" picture outside it is hidden; closing the screen puts back the ones this hid.
+local tableHidden = {}
+function M.hideTablePlates(dim)
+	M.restoreTablePlates()
+	local root = dim and dim.Parent
+	if not root then return 0 end
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("ImageLabel") and d.Name:find("Paint$") and d.Visible and not d:IsDescendantOf(dim) then
+			d.Visible = false
+			table.insert(tableHidden, d)
+		end
+	end
+	return #tableHidden
+end
+function M.restoreTablePlates()
+	for _, d in ipairs(tableHidden) do
+		if d.Parent then
+			local host = d.Parent:FindFirstChild((d.Name:gsub("Paint$", "")))
+			d.Visible = host == nil or not host:IsA("GuiObject") or host.Visible
+		end
+	end
+	tableHidden = {}
 end
 
 return M

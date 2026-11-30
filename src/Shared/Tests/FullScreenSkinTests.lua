@@ -17,6 +17,26 @@ end
 
 local function rgb(t) return Color3.fromRGB(t[1], t[2], t[3]) end
 
+table.insert(tests, { name = "Run Over: table button plates outside the screen are hidden while it is open and come back on close", fn = function()
+	local ok, RO = pcall(function()
+		local c = game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts")
+		c = c and c:FindFirstChild("Client")
+		return c and c:FindFirstChild("RunOverSkin") and require(c.RunOverSkin)
+	end)
+	if not (ok and RO and RO.hideTablePlates) then return end
+	local root = Instance.new("Frame")
+	local btn = Instance.new("TextButton"); btn.Name = "Play"; btn.Parent = root
+	local paint = Instance.new("ImageLabel"); paint.Name = "PlayPaint"; paint.Parent = root
+	local dim = Instance.new("Frame"); dim.Name = "GameOver"; dim.Parent = root
+	local inner = Instance.new("ImageLabel"); inner.Name = "AgainPaint"; inner.Parent = dim
+	expectTrue(RO.hideTablePlates(dim) == 1, "one table plate hidden")
+	expectTrue(paint.Visible == false, "table plate hidden")
+	expectTrue(inner.Visible == true, "plate inside the screen untouched")
+	RO.restoreTablePlates()
+	expectTrue(paint.Visible == true, "table plate restored")
+	root:Destroy()
+end })
+
 table.insert(tests, { name = "Full screen skins: every skinned Card Set dresses a panel, the frame stays off the rows, the title reads, classic restores", fn = function()
 	local FS = client()
 	if not FS then return end -- the Client scripts are not reachable in this run
