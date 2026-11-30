@@ -162,4 +162,20 @@ table.insert(tests, { name = "Load retries: about 20 s of backoff while another 
 	expectEqual(status, "ok")
 end })
 
+table.insert(tests, { name = "Loading your save toast: inside the screen at every size, under the wordmark when wide, along the bottom edge (never over the wordmark) on phone widths", fn = function()
+	local FE = require(script.Parent.Parent.Engine.FriendlyErrors)
+	for _, sz in ipairs({ { 390, 844 }, { 360, 640 }, { 640, 360 }, { 844, 390 }, { 1280, 720 }, { 1506, 711 }, { 1920, 1080 } }) do
+		local W, H = sz[1], sz[2]
+		local r = FE.loadingRect(W, H)
+		local tag = W .. "x" .. H
+		assert(r.x >= 0 and r.x + r.w <= W and r.y >= 0 and r.y + r.h <= H, tag .. " inside the screen")
+		assert(r.h >= 40, tag .. " tall enough to read")
+		if W < 700 then
+			assert(r.y >= H - 60, tag .. " along the bottom, far below the wordmark and the first rows")
+		else
+			assert(r.y >= math.floor(H * 0.18), tag .. " under the wordmark foot (15 percent of the height)")
+		end
+	end
+end })
+
 return tests

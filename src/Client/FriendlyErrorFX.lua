@@ -93,9 +93,10 @@ end
 local function place(kind)
 	local screen = gui.AbsoluteSize
 	if screen.X <= 0 then screen = Vector2.new(1920, 1080) end
-	local r = FE.rect(screen.X, screen.Y)
-	-- the Loading line also shows on the menu, where the wordmark ends near 15 percent of the height: sit below it
-	if kind == "loading" then r.y = math.max(r.y, math.floor(screen.Y * 0.18)) end
+	-- the Loading line also shows on the menu: Engine/FriendlyErrors.loadingRect keeps it off the wordmark and the phone action list
+	local r = kind == "loading" and FE.loadingRect(screen.X, screen.Y) or FE.rect(screen.X, screen.Y)
+	plate.Size = UDim2.fromOffset(r.w, r.h)
+	if kind == "loading" then plate.Active = false end
 	plate.Position = UDim2.fromOffset(r.x, r.y)
 	plate.Size = UDim2.fromOffset(r.w, r.h)
 	return r

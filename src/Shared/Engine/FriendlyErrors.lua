@@ -69,4 +69,19 @@ function M.rect(w, h)
 	}
 end
 
+-- The "Loading your save" line also shows over the menu. Wide windows: under the wordmark (its foot is near 15 percent of the height, so 18 percent).
+-- Phone width windows (the menu is one action list under the wordmark, no gap to sit in): a slim line along the bottom edge, inside the screen, so it
+-- never sits on the wordmark or the top of the list (the list scrolls, and the toast never takes a tap).
+M.PHONE_WIDTH = 700 -- same as Engine/MenuLayout.PHONE_WIDTH
+M.LOADING_PHONE_H = 40
+function M.loadingRect(w, h)
+	local r = M.rect(w, h)
+	if w < M.PHONE_WIDTH then
+		local width = math.min(M.MAX_WIDTH, w - 16)
+		return { x = math.floor((w - width) / 2), y = h - M.LOADING_PHONE_H - 8, w = width, h = M.LOADING_PHONE_H }
+	end
+	r.y = math.max(r.y, math.floor(h * 0.18))
+	return r
+end
+
 return M
