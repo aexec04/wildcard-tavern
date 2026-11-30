@@ -63,7 +63,7 @@ local function words(parent, props)
 	l.TextColor3 = INK
 	l.TextTransparency = 0
 	l.TextStrokeTransparency = 1
-	l.TextSize = 14
+	l.TextSize = 15
 	l.ZIndex = Z + 4
 	for k, v in pairs(props) do l[k] = v end
 	l.Parent = parent
@@ -247,7 +247,7 @@ local function badgeWidget(board, def, it, owned, state, opts, isNext, fresh, fl
 	end
 	local medal = frame(holder, { Name = "Medal", Size = UDim2.fromOffset(size, size), BackgroundColor3 = owned and Color3.fromRGB(70, 52, 36) or Color3.fromRGB(58, 50, 44), ClipsDescendants = true, ZIndex = Z + 3 }, math.floor(size / 2))
 	if not flat then stroke(medal, owned and GOLD or Color3.fromRGB(92, 80, 66), owned and 3 or 2) end -- on a scene the badge art itself is the object: no ring
-	words(medal, { Size = UDim2.fromScale(1, 1), Text = def.icon, TextSize = math.max(14, math.floor(size * 0.5)), TextTransparency = owned and 0 or 0.45, TextColor3 = owned and CREAM or Color3.fromRGB(150, 140, 128), ZIndex = Z + 4 })
+	words(medal, { Size = UDim2.fromScale(1, 1), Text = def.icon, TextSize = math.max(15, math.floor(size * 0.5)), TextTransparency = owned and 0 or 0.45, TextColor3 = owned and CREAM or Color3.fromRGB(150, 140, 128), ZIndex = Z + 4 })
 	local artId = ContentArt.getImageId("badges", def.id)
 	if artId then
 		local art = PatronPlaque.applyById(medal, artId, { zIndex = Z + 5, cornerRadius = math.floor(size / 2) })
@@ -261,7 +261,7 @@ local function badgeWidget(board, def, it, owned, state, opts, isNext, fresh, fl
 		local mute = frame(medal, { Name = "Mute", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(58, 52, 48), BackgroundTransparency = 0.5, ZIndex = Z + 6 }, math.floor(size / 2))
 		mute.Active = false
 		-- locked: a small padlock chip (on a scene it sits on the socket rim, outside the clipped medal)
-		local lock = words(flat and holder or medal, { Name = "LockChip", AnchorPoint = Vector2.new(1, 1), Position = flat and UDim2.new(1, 3, 0, size + 3) or UDim2.new(1, -4, 1, -4), Size = UDim2.fromOffset(math.max(18, size * 0.28), math.max(18, size * 0.28)), Text = "\240\159\148\146", TextSize = math.max(14, math.floor(size * 0.2)), BackgroundTransparency = 0.25, BackgroundColor3 = Color3.fromRGB(26, 19, 13), ZIndex = Z + 8 })
+		local lock = words(flat and holder or medal, { Name = "LockChip", AnchorPoint = Vector2.new(1, 1), Position = flat and UDim2.new(1, 3, 0, size + 3) or UDim2.new(1, -4, 1, -4), Size = UDim2.fromOffset(math.max(18, size * 0.28), math.max(18, size * 0.28)), Text = "\240\159\148\146", TextSize = math.max(15, math.floor(size * 0.2)), BackgroundTransparency = 0.25, BackgroundColor3 = Color3.fromRGB(26, 19, 13), ZIndex = Z + 8 })
 		local c = Instance.new("UICorner")
 		c.CornerRadius = UDim.new(1, 0)
 		c.Parent = lock
@@ -273,14 +273,14 @@ local function badgeWidget(board, def, it, owned, state, opts, isNext, fresh, fl
 	if not flat then rimOver(holder, size, owned, it.socket) end
 	local pr = Wall.plateRect(it)
 	local nameText = Wall.plateText(def, owned)
-	if flat and not it.scene and Wall.plateLines(nameText, pr.w, 14) == 1 then -- Roads: a one-line plate when the name fits its column
+	if flat and not it.scene and Wall.plateLines(nameText, pr.w, 15) == 1 then -- Roads: a one-line plate when the name fits its column
 		pr = { x = pr.x, w = pr.w, h = Wall.SCENE_PLATE_H }
 	end
 	-- on a scene or the map the name sits on a small parchment plate, not a big dark box
 	local plateColor = flat and (owned and Color3.fromRGB(226, 204, 158) or Color3.fromRGB(190, 172, 136)) or Color3.fromRGB(44, 32, 24)
 	local plate = frame(holder, { Name = "Nameplate", Position = UDim2.fromOffset(pr.x, Wall.plateY(it)), Size = UDim2.fromOffset(pr.w, pr.h), BackgroundColor3 = plateColor, ZIndex = Z + 4 }, 4)
 	stroke(plate, flat and Color3.fromRGB(122, 90, 48) or BRASS, 1)
-	local plateLabel = words(plate, { Size = UDim2.new(1, -6, 1, 0), Position = UDim2.fromOffset(3, 0), Text = nameText, TextWrapped = true, TextSize = flat and 14 or 15, TextTruncate = Enum.TextTruncate.None, ZIndex = Z + 6,
+	local plateLabel = words(plate, { Size = UDim2.new(1, -6, 1, 0), Position = UDim2.fromOffset(3, 0), Text = nameText, TextWrapped = true, TextSize = 15, TextTruncate = Enum.TextTruncate.None, ZIndex = Z + 6,
 		TextColor3 = flat and (owned and INK or Color3.fromRGB(86, 68, 48)) or (owned and CREAM or Color3.fromRGB(196, 182, 156)) })
 	-- the hovered or next-up badge shows its whole name on one line; the others keep the small plate
 	local function expandPlate(on)
@@ -301,13 +301,15 @@ local function badgeWidget(board, def, it, owned, state, opts, isNext, fresh, fl
 		expandPlate(true)
 		local ring = stroke(medal, GOLD, flat and 2 or 3)
 		table.insert(pulses, { ring = ring, phase = 0 })
-		local ribbon = frame(holder, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 2 - (it.noSocket and 0 or Wall.pad(size))), Size = UDim2.fromOffset(math.max(flat and 56 or 64, size * (flat and 0.6 or 0.8)), 18), BackgroundColor3 = Color3.fromRGB(176, 44, 44), ZIndex = Z + 9 }, 3)
+		local ribbon = frame(holder, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 2 - (it.noSocket and 0 or Wall.pad(size))), Size = UDim2.fromOffset(math.max(64, size * (flat and 0.6 or 0.8)), 20), BackgroundColor3 = Color3.fromRGB(176, 44, 44), ZIndex = Z + 9 }, 3)
 		words(ribbon, { Size = UDim2.fromScale(1, 1), Text = "Next up", TextColor3 = Color3.fromRGB(255, 236, 200), ZIndex = Z + 10 })
 	end
 	-- the whole medal is the click target; hover raises it a little (not on touch)
 	local hit = Instance.new("TextButton")
 	hit.Name = "Hit"
-	hit.Size = UDim2.fromOffset(size, size)
+	local hitSize = math.max(size, 44) -- a small medal still has a 44 px touch target, centred on it
+	hit.Size = UDim2.fromOffset(hitSize, hitSize)
+	hit.Position = UDim2.fromOffset(math.floor((size - hitSize) / 2), math.floor((size - hitSize) / 2))
 	hit.BackgroundTransparency = 1
 	hit.Text = ""
 	hit.AutoButtonColor = false
@@ -341,17 +343,35 @@ function BadgeWall.render(board, chip, have, opts)
 	local sc = Wall.sceneOf(chip, WallArt)
 	local lay = sc and Wall.sceneLayout(chip, nil, w, h, sc)
 	local painted = lay ~= nil
+	if not painted then lay = Wall.layout(chip, nil, w, h) end
+	local grid = nil -- a phone: medals under PHONE_MIN px become a scrolling grid of larger ones
+	if Wall.isPhoneBoard(w, h) and Wall.minSize(lay.items) < Wall.PHONE_MIN then
+		grid = Wall.phoneGrid(chip, nil, w)
+		lay, painted = grid, false
+	end
 	if painted then
 		sceneBackdrop(board, sc)
 	else
-		lay = Wall.layout(chip, nil, w, h)
 		furniture(board, Wall.FURNITURE[chip] or "cabinet", w, h, lay.shelves, lay.items)
 	end
-	local flat = painted or chip == "Roads" -- no dark rings or boxes: the picture and the map hold the badges
+	local host = board -- where the sockets and medals hang (the grid's canvas on a phone)
+	if grid then
+		host = Instance.new("ScrollingFrame")
+		host.Name = "PhoneGrid"
+		host.BackgroundTransparency = 1
+		host.BorderSizePixel = 0
+		host.Size = UDim2.fromScale(1, 1)
+		host.CanvasSize = UDim2.fromOffset(0, grid.canvasH)
+		host.ScrollingDirection = Enum.ScrollingDirection.Y
+		host.ScrollBarThickness = 6
+		host.ZIndex = Z + 1
+		host.Parent = board
+	end
+	local flat = painted or (chip == "Roads" and not grid) -- no dark rings or boxes: the picture and the map hold the badges
 
 	local byId = {}
 	for _, it in ipairs(lay.items) do byId[it.id] = it end
-	for _, seg in ipairs(painted and {} or Wall.lines(chip, nil, have)) do
+	for _, seg in ipairs((painted or grid) and {} or Wall.lines(chip, nil, have)) do
 		local a, b = byId[seg.a], byId[seg.b]
 		if a and b then
 			local ax, ay, bx, by = a.x + a.size / 2, a.y + a.size / 2, b.x + b.size / 2, b.y + b.size / 2
@@ -366,7 +386,7 @@ function BadgeWall.render(board, chip, have, opts)
 			end
 		end
 	end
-	if chip == "Roads" and not painted then -- on the painted map the pins and the dotted path are in the picture
+	if chip == "Roads" and not painted and not grid then -- on the painted map the pins and the dotted path are in the picture
 		for _, it in ipairs(lay.items) do
 			local p = Wall.pinFor(it)
 			frame(board, { Name = "PinString", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(p.x, p.y), Size = UDim2.fromOffset(2, p.y2 - p.y), BackgroundColor3 = Color3.fromRGB(186, 156, 104), ZIndex = Z + 1 })
@@ -374,18 +394,18 @@ function BadgeWall.render(board, chip, have, opts)
 			local pin = frame(board, { Name = "Pin", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(p.x, p.y), Size = UDim2.fromOffset(Wall.PIN, Wall.PIN), BackgroundColor3 = it and have[it.id] and GOLD or BRASS, ZIndex = Z + 2 }, Wall.PIN)
 			stroke(pin, Color3.fromRGB(60, 40, 20), 1)
 		end
-	elseif chip == "Night" and not painted then
+	elseif chip == "Night" and not painted and not grid then
 		for _, st in ipairs(Wall.tinyStars(lay.items)) do
 			frame(board, { Name = "TinyStar", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(st.x, st.y), Size = UDim2.fromOffset(st.size, st.size), BackgroundColor3 = Color3.fromRGB(230, 236, 255), BackgroundTransparency = 0.25, ZIndex = Z + 1 }, st.size)
 		end
 	end
-	for _, it in ipairs(lay.items) do socketWidget(board, it, have[it.id] == true, flat) end
+	for _, it in ipairs(lay.items) do socketWidget(host, it, have[it.id] == true, flat) end
 	local nextId = Wall.nextUp(chip, nil, have)
 	local freshSet = {}
 	for _, id in ipairs(Wall.fresh(seenIds, have)) do freshSet[id] = true end
 	for _, it in ipairs(lay.items) do
 		local def = Badges.getById(it.id)
-		if def then badgeWidget(board, def, it, have[def.id] == true, nil, opts, it.id == nextId, freshSet[def.id], flat) end
+		if def then badgeWidget(host, def, it, have[def.id] == true, nil, opts, it.id == nextId, freshSet[def.id], flat) end
 	end
 	-- everything on screen now counts as seen (the first view only records, nothing sparkles)
 	seenIds = seenIds or {}

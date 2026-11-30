@@ -160,6 +160,41 @@ function Wall.layout(chip, defs, w, h)
 	return { items = items, shelves = shelves }
 end
 
+-- ===== phone grid =====
+-- On a phone the wall's furniture leaves medals 9 to 40 px wide. When the smallest medal of a drawn or painted layout is under PHONE_MIN, the
+-- wall (on a phone sized board, see isPhoneBoard) is a scrolling grid of GRID_MEDAL px medals (each in its socket, with a two line name plate), three to a row on a 330 px board.
+Wall.PHONE_MIN = 40
+Wall.GRID_MEDAL, Wall.GRID_CELL, Wall.GRID_TOP = 64, 100, 30 -- the top margin holds the "Next up" ribbon
+
+-- A phone sized board: narrower than 480 or shorter than 240 px (800x450 windows keep their painted scenes, medals of 30 to 60 px).
+function Wall.isPhoneBoard(w, h)
+	return w < 480 or h < 240
+end
+
+function Wall.minSize(items)
+	local m = math.huge
+	for _, it in ipairs(items) do m = math.min(m, it.size) end
+	return m
+end
+
+-- Items of a tab on a w px wide board: { items, shelves = {}, canvasH, cols, rowH }, positions in the scrolling canvas.
+function Wall.phoneGrid(chip, defs, w)
+	local list = Wall.members(chip, defs)
+	local size, cellW = Wall.GRID_MEDAL, Wall.GRID_CELL
+	local pad = Wall.pad(size)
+	local cols = math.max(1, math.min(#list, math.floor((w - 12) / cellW)))
+	local x0 = (w - cols * cellW) / 2
+	local rowH = size + 2 * pad + Wall.NAMEPLATE_H + 14
+	local items = {}
+	for i, d in ipairs(list) do
+		local r, c = (i - 1) // cols, (i - 1) % cols
+		items[i] = { id = d.id, x = math.floor(x0 + c * cellW + (cellW - size) / 2), y = Wall.GRID_TOP + r * rowH + pad, size = size, cell = cellW,
+			plateW = cellW - 8, plateH = Wall.NAMEPLATE_H - 4, drop = 0, socket = Wall.SOCKET_KIND[chip] or "shelf" }
+	end
+	local rows = math.ceil(#list / cols)
+	return { items = items, shelves = {}, cols = cols, rowH = rowH, canvasH = Wall.GRID_TOP + rows * rowH + 10 }
+end
+
 -- ===== painted scenes (Masters, Night, Special) =====
 -- Each tab has a painted picture with a socket for every badge. A slot is { cx, cy, d } = the socket centre as fractions of the
 -- picture's width and height, and the badge diameter as a fraction of its width (a little under the hole, so the painted rim shows).
@@ -167,7 +202,7 @@ end
 -- Measured from art-wip/badge_wall/badge_scene_*.png (1536x1024). Until the picture's Image id is recorded in
 -- Engine/BadgeWallArt.lua the older drawn layout (Wall.layout) stays.
 Wall.SCENE_ASPECT = 1.5
-Wall.SCENE_PLATE_H = 22 -- one line of 14 px name text
+Wall.SCENE_PLATE_H = 24 -- one line of 15 px name text
 Wall.SCENES = {
 	Masters = { art = "badge_scene_masters", pitch = 0.1085, slots = {
 		{ 0.505, 0.323, 0.098 }, -- the Master Tavern badge, large, on top
@@ -233,7 +268,7 @@ function Wall.sceneLayout(chip, defs, w, h, scene)
 		local single = math.floor(#text * 8 + (sc.plateMargin or 14))
 		if sc.plateExtra then maxW = math.min(maxW, size + sc.plateExtra) end
 		local plateW = math.max(size, math.min(maxW, single))
-		local plateH = Wall.plateLines(text, plateW, 14) > 1 and (Wall.NAMEPLATE_H - 4) or Wall.SCENE_PLATE_H
+		local plateH = Wall.plateLines(text, plateW, 15) > 1 and (Wall.NAMEPLATE_H - 4) or Wall.SCENE_PLATE_H
 		local top = y + size + 6 -- plate top, below the socket
 		if sc.plateRows then -- the painted plate row under this slot's shelf
 			top = math.max(math.floor(iy + sc.plateRows[slot[2] < 0.5 and 1 or 2] * ih - plateH / 2), y + size + 3) -- never over its own badge

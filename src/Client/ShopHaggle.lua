@@ -288,10 +288,10 @@ function ShopHaggle.new(deps)
 	scrollRoot.Parent = shopFrame
 	local scrollScale = Instance.new("UIScale")
 	scrollScale.Parent = scrollRoot
-	local scrollShadow = Instance.new("Frame") -- a soft shadow under the sheet
+	local scrollShadow = Instance.new("Frame") -- kept for its rect, but invisible: the painted scroll has its own edge, and a dark box here read as a darker vertical band behind it
 	scrollShadow.Name = "Shadow"
 	scrollShadow.BackgroundColor3 = Color3.new(0, 0, 0)
-	scrollShadow.BackgroundTransparency = 0.78
+	scrollShadow.BackgroundTransparency = 1
 	scrollShadow.BorderSizePixel = 0
 	scrollShadow.Active = false
 	scrollShadow.ZIndex = Z
@@ -336,7 +336,7 @@ function ShopHaggle.new(deps)
 	local medallionIcon = label(medallion, { size = 36, color = CREAM })
 	medallionIcon.ZIndex = Z + 3
 	medallionIcon.TextWrapped = false
-	local scrollTitle = label(scrollRoot, { size = ScrollLayout.TEXT_TITLE, color = SCROLL_INK, font = Enum.Font.Garamond })
+	local scrollTitle = label(scrollRoot, { size = ScrollLayout.TEXT_TITLE, color = SCROLL_INK, font = Enum.Font.Merriweather })
 	scrollTitle.Name = "OfferTitle"
 	scrollTitle.ZIndex = Z + 2
 	local scrollBless = label(scrollRoot, { size = ScrollLayout.TEXT_BODY, color = Color3.fromRGB(34, 84, 40) })

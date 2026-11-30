@@ -244,6 +244,13 @@ function MenuBoard.build(parent)
 	function board.place(l, t, r, b, painted)
 		lastPlace = { l, t, r, b, painted }
 		placed = painted == true
+		do -- a narrow window crops the painted cork board at the right edge: slide the notes back on screen (8 px margin) instead of cutting them off
+			local sw = parent.AbsoluteSize.X
+			if sw > 0 and r > sw - 8 then
+				local shift = math.min(r - (sw - 8), l - 8)
+				if shift > 0 then l, r = l - shift, r - shift end
+			end
+		end
 		frame.Position = UDim2.fromOffset(l, t)
 		frame.Size = UDim2.fromOffset(r - l, b - t)
 		local visibleSlots, heights = {}, {}

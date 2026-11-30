@@ -86,13 +86,11 @@ function DebugGoto.init(deps)
 		end
 		local data = { patrons = patrons, packs = packs, boss = boss, variant = variant, page = page }
 		if which == "road" then
-			-- three sample stops that exist on the map
+			-- the real fork of Night 3: the road so far and the stops the map offers next (three roads, with their reward icons)
+			local WM = require(Engine.WorldMap)
+			data.worldRoute = { "dusty_road", "wildflower_meadow" }
 			data.roads = {}
-			for id in pairs(require(Engine.WorldMap).Stops) do
-				data.roads[#data.roads + 1] = id
-			end
-			table.sort(data.roads)
-			while #data.roads > 3 do table.remove(data.roads) end
+			for _, id in ipairs(WM.choicesAfter("wildflower_meadow")) do data.roads[#data.roads + 1] = id end
 		elseif which == "boss1" then
 			data.allPatrons = require(Engine.Patrons).Definitions
 		elseif which == "packroom" then

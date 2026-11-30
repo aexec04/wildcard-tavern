@@ -157,7 +157,7 @@ function M.update(state)
 	local cr = Rules.chestRect(r)
 	strip.Streak.Text = v.streakText
 	local cols = Rules.columns(r)
-	strip.Streak.Position = UDim2.fromOffset(cols.streak.x, 2) -- same row and height as the Goals label, so both sit on one baseline
+	strip.Streak.Position = UDim2.fromOffset(cols.streak.x, 8) -- same row and height as the Goals label, so both sit on one baseline
 	strip.Streak.Size = UDim2.fromOffset(cols.streak.w, 24)
 	local streakWord = v.streakText
 	local streakSize = TextFit.bestSize(streakWord, cols.streak.w, 24, Rules.LABEL_MIN, Rules.LABEL_MAX)
@@ -168,7 +168,7 @@ function M.update(state)
 	strip.Streak.TextSize = streakSize
 	strip.Streak.Text = streakWord
 	local goalX, goalW = cols.goalX, cols.goalW -- 30 px in from the carved gold end, 12 px clear of the chest plate
-	strip.Goal.Position = UDim2.fromOffset(goalX, 2)
+	strip.Goal.Position = UDim2.fromOffset(goalX, 8)
 	strip.Goal.Size = UDim2.fromOffset(goalW, 24)
 	-- a short word at 14 px or more: "Goals 1/3", else only the count "1/3" when the column is too narrow; never an ellipsis
 	local goalWord, goalSize = v.goalShort, TextFit.bestSize(v.goalShort, goalW, 24, Rules.LABEL_MIN, Rules.LABEL_MAX)

@@ -33,6 +33,7 @@ M.SECTIONS = {
 -- the generated PNG (x0, y0, x1, y1). The picture is cover-fitted into the room; see RoomGrid.painted.
 M.PAINTED = {
 	aspect = 1.5,
+	cols = 3, -- three objects a row: the name plates of a row line up
 	order = { "patrons", "recipes", "bosses", "housePasses", "titles", "bonds" },
 	rects = {
 		patrons = { 0.117, 0.215, 0.342, 0.400 },

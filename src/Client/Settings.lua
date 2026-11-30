@@ -73,7 +73,8 @@ return function(deps)
 	deps.addSoftShadow(settingsPanel, 18)
 
 	local settingsTitle = Instance.new("TextLabel")
-	settingsTitle.Size = UDim2.new(1, 0, 0, 40)
+	settingsTitle.Size = UDim2.new(1, -112, 0, 40) -- 56 px clear each side: the round X sits at the right, so the word never runs under it
+	settingsTitle.Position = UDim2.fromOffset(56, 0)
 	settingsTitle.BackgroundTransparency = 1
 	settingsTitle.Font = Enum.Font.Merriweather
 	settingsTitle.TextSize = 22
@@ -116,6 +117,22 @@ return function(deps)
 	scrollLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	scrollLayout.Padding = UDim.new(0, 8)
 	scrollLayout.Parent = scroll
+
+	-- Phone fit (Engine/SettingsLayout.fit and rowHeight): every row registers here so a resize can re-measure its words.
+	local fitRows = {}
+	local function viewSize()
+		local cam = workspace.CurrentCamera
+		local vp = cam and cam.ViewportSize
+		local sg = deps.screenGui.AbsoluteSize
+		return (sg and sg.X > 0) and sg.X or (vp and vp.X) or 1280, (sg and sg.Y > 0) and sg.Y or (vp and vp.Y) or 720
+	end
+	local function fitAll()
+		local w, h = viewSize()
+		local f = SettingsLayout.fit(w, h)
+		settingsPanel.Size = UDim2.fromScale(f.fw, f.fh)
+		settingsPanel.Position = UDim2.fromScale((1 - f.fw) / 2, f.fy)
+		for _, r in ipairs(fitRows) do r.fit(f) end
+	end
 
 	local nextOrder = 0
 	local function order()
@@ -211,7 +228,7 @@ return function(deps)
 		desc.Position = UDim2.new(0, 0, 0, 22)
 		desc.BackgroundTransparency = 1
 		desc.Font = Enum.Font.Merriweather
-		desc.TextSize = 14
+		desc.TextSize = 15
 		desc.TextWrapped = true
 		desc.TextXAlignment = Enum.TextXAlignment.Left
 		desc.TextColor3 = SUBTLE
@@ -233,6 +250,20 @@ return function(deps)
 		addButtonHoverScale(button)
 		if not isSwitch then button:SetAttribute("FlatFace", true) end -- no set plate on top (Hold to Confirm showed two gold corners): the brass plate fills
 		if not isSwitch then pcall(backPlate, button); pcall(require(script.Parent.TavernKit).painted, button, SettingsLayout.PLATE) end -- the same whole-picture brass plate as the Account buttons; the word shows the value
+
+		local homePos = button.Position
+		table.insert(fitRows, { fit = function(f)
+			local h, stacked = SettingsLayout.rowHeight(description, f.rowsW)
+			local gutter = stacked and 8 or SettingsLayout.PANEL.textGutter
+			row.Size = UDim2.new(1, 0, 0, h)
+			label.Size = UDim2.new(1, -gutter, 0, 22)
+			desc.Size = UDim2.new(1, -gutter, 0, h - 26 - (stacked and (button.Size.Y.Offset + 8) or 0))
+			if stacked then
+				button.AnchorPoint, button.Position = Vector2.new(1, 1), UDim2.new(1, -4, 1, -4)
+			else
+				button.AnchorPoint, button.Position = Vector2.new(1, 0.5), homePos
+			end
+		end })
 
 		local function getVal()
 			if custom then return custom.get() end
@@ -342,6 +373,9 @@ return function(deps)
 		hint.Text = table.concat(require(game:GetService("ReplicatedStorage").Shared.Engine.TableKeyMap).hintLines(), "\n")
 		hint.ZIndex = 21
 		hint.Parent = scroll
+		table.insert(fitRows, { fit = function(f)
+			hint.Size = UDim2.new(1, -16, 0, math.max(96, SettingsLayout.textLines(hint.Text, f.rowsW - 16, 15) * SettingsLayout.LINE_H + 8))
+		end })
 	end
 
 	-- ===== Account =====
@@ -372,7 +406,7 @@ return function(deps)
 		blurb.Position = UDim2.new(0, 0, 0, 22)
 		blurb.BackgroundTransparency = 1
 		blurb.Font = Enum.Font.Merriweather
-		blurb.TextSize = 14
+		blurb.TextSize = 15
 		blurb.TextWrapped = true
 		blurb.TextXAlignment = Enum.TextXAlignment.Left
 		blurb.TextYAlignment = Enum.TextYAlignment.Top
@@ -386,12 +420,21 @@ return function(deps)
 		go.AnchorPoint = Vector2.new(1, 0.5)
 		go.Position = UDim2.new(1, -4, 0.5, 0)
 		go.Font = Enum.Font.Merriweather
-		go.TextSize = 14
+		go.TextSize = 15
 		go.TextColor3 = TEXT
 		go.BackgroundColor3 = BUTTON
 		go.Text = "Replay"
 		go.ZIndex = 21
 		go.Parent = row
+		table.insert(fitRows, { fit = function(f)
+			local h, stacked = SettingsLayout.rowHeight(blurb.Text, f.rowsW)
+			local gutter = stacked and 8 or SettingsLayout.PANEL.textGutter
+			row.Size = UDim2.new(1, 0, 0, h)
+			title.Size = UDim2.new(1, -gutter, 0, 22)
+			blurb.Size = UDim2.new(1, -gutter, 0, h - 26 - (stacked and (go.Size.Y.Offset + 8) or 0))
+			if stacked then go.AnchorPoint, go.Position = Vector2.new(1, 1), UDim2.new(1, -4, 1, -4)
+			else go.AnchorPoint, go.Position = Vector2.new(1, 0.5), UDim2.new(1, -4, 0.5, 0) end
+		end })
 		polishButton(go, 8)
 		addButtonHoverScale(go)
 		go.MouseButton1Click:Connect(function()
@@ -426,7 +469,7 @@ return function(deps)
 		blurb.Position = UDim2.new(0, 0, 0, 22)
 		blurb.BackgroundTransparency = 1
 		blurb.Font = Enum.Font.Merriweather
-		blurb.TextSize = 14
+		blurb.TextSize = 15
 		blurb.TextWrapped = true
 		blurb.TextXAlignment = Enum.TextXAlignment.Left
 		blurb.TextYAlignment = Enum.TextYAlignment.Top
@@ -439,12 +482,21 @@ return function(deps)
 		replay.AnchorPoint = Vector2.new(1, 0.5)
 		replay.Position = UDim2.new(1, -4, 0.5, 0)
 		replay.Font = Enum.Font.Merriweather
-		replay.TextSize = 14
+		replay.TextSize = 15
 		replay.TextColor3 = TEXT
 		replay.BackgroundColor3 = BUTTON
 		replay.Text = "Replay"
 		replay.ZIndex = 21
 		replay.Parent = row
+		table.insert(fitRows, { fit = function(f)
+			local h, stacked = SettingsLayout.rowHeight(blurb.Text, f.rowsW)
+			local gutter = stacked and 8 or SettingsLayout.PANEL.textGutter
+			row.Size = UDim2.new(1, 0, 0, h)
+			title.Size = UDim2.new(1, -gutter, 0, 22)
+			blurb.Size = UDim2.new(1, -gutter, 0, h - 26 - (stacked and (replay.Size.Y.Offset + 8) or 0))
+			if stacked then replay.AnchorPoint, replay.Position = Vector2.new(1, 1), UDim2.new(1, -4, 1, -4)
+			else replay.AnchorPoint, replay.Position = Vector2.new(1, 0.5), UDim2.new(1, -4, 0.5, 0) end
+		end })
 		polishButton(replay, 8)
 		addButtonHoverScale(replay)
 		replay.MouseButton1Click:Connect(function()
@@ -661,6 +713,18 @@ return function(deps)
 			labels[#labels + 1] = { about, TEXT }
 		end
 		pcall(function() require(script.Parent.PopupSkin).dark(card, cs, labels, { plate = Color3.fromRGB(40, 30, 22), edge = HEADER }) end)
+		table.insert(fitRows, { fit = function(f)
+			local y2 = GameName.ABOUT.PAD
+			for i, pair in ipairs(labels) do
+				local lbl = pair[1]
+				local lines = SettingsLayout.textLines(lbl.Text, f.rowsW - GameName.ABOUT.PAD * 2, 16)
+				local lh = math.max(GameName.ABOUT.LINE_H[i] or 26, lines * 20 + 6)
+				lbl.Size = UDim2.new(1, -GameName.ABOUT.PAD * 2, 0, lh)
+				lbl.Position = UDim2.fromOffset(GameName.ABOUT.PAD, y2)
+				y2 = y2 + lh
+			end
+			card.Size = UDim2.new(1, 0, 0, y2 + GameName.ABOUT.PAD)
+		end })
 	end
 
 	local settingsCloseButton = Instance.new("TextButton")
@@ -765,6 +829,10 @@ return function(deps)
 	end)
 	require(script.Parent.PopupDismiss).attach(settingsBackdrop, { id = "settings", panel = settingsPanel, button = true })
 
+	fitAll()
+	deps.screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitAll)
+	if workspace.CurrentCamera then workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitAll) end
+
 	local function setRunLabel(text)
 		runLabel.Visible = text ~= nil
 		runLabel.Text = text or ""
@@ -779,7 +847,7 @@ return function(deps)
 	blessingRow.LayoutOrder = 0
 	blessingRow.BackgroundTransparency = 1
 	blessingRow.Font = Enum.Font.Merriweather
-	blessingRow.TextSize = 14
+	blessingRow.TextSize = 15
 	blessingRow.RichText = true
 	blessingRow.TextWrapped = true
 	blessingRow.TextXAlignment = Enum.TextXAlignment.Left

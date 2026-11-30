@@ -17,21 +17,41 @@ DailyPlateLayout.NEXT_H = 28
 DailyPlateLayout.COUNT_H = 26
 DailyPlateLayout.MARGIN = 16
 
-function DailyPlateLayout.rows()
+DailyPlateLayout.PANEL_W = 760
+DailyPlateLayout.NARROW_W = 700 -- a panel narrower than this (a phone) has a shorter ladder and a taller Next reward line
+DailyPlateLayout.NARROW_LADDER_H = 150
+DailyPlateLayout.NARROW_NEXT_H = 40 -- room for two 15 px lines: "Next reward: Card back: Festival Ribbon"
+DailyPlateLayout.TILE_W = 96
+DailyPlateLayout.TILE_GAP = 8
+DailyPlateLayout.SIDE_MARGIN = 8
+
+-- The panel as big as the window allows: 8 px clear each side. narrow = a phone width.
+function DailyPlateLayout.panel(viewW, viewH)
 	local L = DailyPlateLayout
+	local w = math.min(L.PANEL_W, (viewW or L.PANEL_W) - 2 * L.SIDE_MARGIN)
+	local h = math.min(L.PANEL_H, (viewH or L.PANEL_H) - 2 * L.SIDE_MARGIN)
+	return { w = w, h = h, narrow = w < L.NARROW_W }
+end
+
+-- rows(panelH, narrow): defaults give the full 760 x 360 plate
+function DailyPlateLayout.rows(panelH, narrow)
+	local L = DailyPlateLayout
+	panelH = panelH or L.PANEL_H
+	local ladderH = narrow and L.NARROW_LADDER_H or L.LADDER_H
+	local nextH = narrow and L.NARROW_NEXT_H or L.NEXT_H
 	local streakY = L.BAND_BOTTOM + L.STREAK_GAP
 	local ladderY = streakY + L.STREAK_H + 10
-	local free0 = ladderY + L.LADDER_H
-	local free1 = L.PANEL_H - L.MARGIN
-	local text = L.NEXT_H + L.COUNT_H
+	local free0 = ladderY + ladderH
+	local free1 = panelH - L.MARGIN
+	local text = nextH + L.COUNT_H
 	local gap = math.max(0, math.floor((free1 - free0 - text) / 3))
 	local nextY = free0 + gap
 	return {
 		streak = { y = streakY, h = L.STREAK_H },
-		ladder = { y = ladderY, h = L.LADDER_H },
-		next = { y = nextY, h = L.NEXT_H },
-		countdown = { y = nextY + L.NEXT_H + gap, h = L.COUNT_H },
-		bottom = L.PANEL_H - L.MARGIN,
+		ladder = { y = ladderY, h = ladderH },
+		next = { y = nextY, h = nextH },
+		countdown = { y = nextY + nextH + gap, h = L.COUNT_H },
+		bottom = panelH - L.MARGIN,
 	}
 end
 

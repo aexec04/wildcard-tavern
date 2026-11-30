@@ -83,7 +83,7 @@ function DebugGotoRules.synth(which, state, data)
 		s.phase = "roundSelect"
 		s.night = math.max(s.night or 1, 3)
 		s.worldChoices = data.roads or {}
-		s.worldRoute = nil
+		s.worldRoute = data.worldRoute -- the real road so far, so the fork cards and the compass have what they read
 		s.compassCharges = 1
 	elseif which == "runover" then
 		-- the merged Run Over screen with every field filled
