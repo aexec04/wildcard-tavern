@@ -304,7 +304,7 @@ function Store.view(profile, ownedPasses, inStudio, section)
 		end
 		local configured = Store.isConfigured(item)
 		rows[#rows + 1] = {
-			id = item.id, kind = item.kind, icon = item.icon, name = item.name, description = item.description, perks = item.perks,
+			id = item.id, kind = item.kind, category = item.category, icon = item.icon, name = item.name, description = item.description, perks = item.perks,
 			robloxId = Store.robloxId(item), owned = owned, listOnly = item.listOnly == true,
 			-- can be bought now: configured, or free in Studio
 			available = not owned and not item.listOnly and (configured or inStudio == true),

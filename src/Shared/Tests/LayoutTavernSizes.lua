@@ -197,7 +197,7 @@ local function runPanel(name, modulePath, buildState, minSeen, extraStubs, setup
 		if setup then setup(Panel, backdrop, state, deps, FakeGui, env, w, h) end -- a panel lays itself out when it is shown and sized
 		FakeGui.layout(gui, w, h)
 		FakeGui.layout(gui, w, h)
-		local res = Sweep.audit(backdrop, w, h, { wrapOk = true }) -- perks and footer lines end in an ellipsis by design
+		local res = Sweep.audit(backdrop, w, h, { wrapOk = true, truncOk = true }) -- perks and footer lines end in an ellipsis by design
 		seen = seen + res.seen
 		for _, f in ipairs(res) do found[#found + 1] = w .. "x" .. h .. " " .. f end
 	end
@@ -214,9 +214,98 @@ table.insert(tests, { name = "Layout sizes: the Tavern Store panel at the six si
 		deps.purchaseRemote = { FireServer = function() end }
 		if Panel.refresh then Panel.refresh() end
 	end)
-	-- KNOWN GAP: below 860x556 the whole panel shrinks by one UIScale (0.5 to 1), so its 15 px words read 7 to 11 px on a phone. A scrolling
-	-- phone layout is a design call (see claude/OUTBOX.md); until then the phone counts may only go down.
-	report("Store", found, seen, 5, { ["844x390"] = 28, ["750x369"] = 28, ["640x360"] = 28, ["592x360"] = 28, ["390x844"] = 30, ["390x763"] = 30, ["360x640"] = 50, ["360x616"] = 50 })
+	-- Under 860x556 the panel is the phone page (StoreLayout.phone): scale 1, sticky header, category tabs, one scrolling list of cards. No budget: every size is clean.
+	report("Store", found, seen, 5)
+end })
+
+table.insert(tests, { name = "Layout sizes: the Store phone page keeps scale 1, a sticky header with a 44 px X, tabs, scrolling cards with three perk lines and 44 px plates; wide windows keep the wide panel", fn = function()
+	local SL = require(Engine.StoreLayout)
+	local function hit(a, b) return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h end
+	-- pure layout: every window of the six sizes (and safe area windows)
+	for _, win in ipairs(M.windows()) do
+		local w, h = win[1], win[2]
+		local tag = w .. "x" .. h
+		local phone = SL.isPhone(w, h)
+		expectTrue(phone == (w < 860 or h < 556), tag .. " phone page exactly under 860x556")
+		if phone then
+			for _, n in ipairs({ 0, 1, 4, 9 }) do
+				local L = SL.phone(w, h, n)
+				local P = L.panel
+				expectTrue(P.x >= 0 and P.y >= 83 and P.x + P.w <= w and P.y + P.h <= h + 0.5, tag .. " page below the tab strip and on screen")
+				expectTrue(L.x.w >= 44 and L.x.h >= 44 and L.x.x >= 0 and L.x.x + L.x.w <= P.w and L.x.y >= 0, tag .. " the X is a 44 px target inside the sticky header")
+				expectTrue(not hit(L.x, L.title) and not hit(L.x, L.tabs) and not hit(L.title, L.tabs), tag .. " X, title and tabs share no pixels")
+				expectTrue(L.tabs.h >= 44 and L.tabs.x >= 0 and L.tabs.x + L.tabs.w <= P.w, tag .. " tab row is 44 px and on screen")
+				expectTrue(L.scroll.y >= L.tabs.y + L.tabs.h - 0.5 or L.inline, tag .. " the cards start under the tabs")
+				expectTrue(L.scroll.y >= L.title.y + L.title.h and L.scroll.h >= 120, tag .. " the scroll window starts under the header and shows at least half a card (" .. L.scroll.h .. ")")
+				expectTrue(L.cardW * L.cols + (L.cols - 1) * SL.PHONE_GAP + 2 * SL.PHONE_PAD <= w, tag .. " cards fit the width")
+				expectTrue(L.cardW >= 260, tag .. " cards are wide enough for 15 px words (" .. L.cardW .. ")")
+				local last = L.cards[n]
+				if last then expectTrue(last.y + last.h + 16 <= L.canvasH + 0.5, tag .. " the last card is inside the canvas, so scrolling reaches it") end
+				local prts = L.parts
+				expectTrue(prts.buy.h >= 44 and prts.buy.y + prts.buy.h <= prts.h and prts.perks.h >= 3 * 17 and prts.perks.y + prts.perks.h <= prts.price.y, tag .. " card: 44 px Buy plate, three perk lines, nothing overlaps")
+				expectTrue(prts.price.y + prts.price.h <= prts.buy.y and prts.desc.y + prts.desc.h <= prts.perks.y and prts.name.y + prts.name.h <= prts.desc.y, tag .. " card rows stack without overlap")
+				expectTrue(prts.well.x + prts.well.w <= prts.name.x and prts.well.y + prts.well.h <= prts.h, tag .. " icon sits left of the words")
+			end
+		end
+	end
+	if not (io and io.open and load) then return end
+	-- live panel: scale 1, cards, tabs, rotation and no tweens
+	for _, sz in ipairs({ { 844, 390 }, { 390, 844 }, { 360, 640 }, { 640, 360 }, { 1280, 720 } }) do
+		local w, h = sz[1], sz[2]
+		local tag = w .. "x" .. h
+		local FakeGui, env, st, stubs = rig.liveRig({ ClientSettings = { get = function() return true end }, PanelTabs = { attach = function() end, setStep = function() end } }, { w, h })
+		local fromRGB = env.Color3.fromRGB -- the plain fake colour has no Lerp or ToHSV, which the skins use
+		env.Color3.fromRGB = function(r, g, b)
+			local c = fromRGB(r, g, b)
+			return setmetatable(c, { __index = { Lerp = function(a) return a end, ToHSV = function() return 0, 0, 0.5 end } })
+		end
+		local tweens = 0
+		st.services.TweenService = { Create = function() tweens = tweens + 1 return { Play = function() end, Cancel = function() end, Completed = FakeGui.signal() } end }
+		local gui = FakeGui.new("ScreenGui")
+		gui.AbsoluteSize = { X = w, Y = h }
+		local Store = require(Engine.Store)
+		local state = { store = Store.view({}, {}, true) }
+		local Panel = FakeGui.load("src/Client/StorePanel.lua", env)
+		local deps = rig.baseDeps(FakeGui, env, gui, { w, h }, state)
+		deps.purchaseRemote = { FireServer = function() end }
+		Panel.init(deps)
+		local backdrop = gui:GetChildren()[1]
+		backdrop.Visible = true
+		Panel.refresh()
+		FakeGui.layout(gui, w, h)
+		local panel = backdrop:FindFirstChild("Panel")
+		local scale = panel:FindFirstChildOfClass("UIScale")
+		local phone = SL.isPhone(w, h)
+		local cards = {}
+		local function collect(node) for _, c in ipairs(node:GetDescendants()) do if c.Name:sub(1, 5) == "Item_" then cards[#cards + 1] = c end end end
+		collect(panel)
+		expectEqual(#cards, 4, tag .. " four offer cards")
+		if phone then
+			expectEqual(scale.Scale, 1, tag .. " the phone page is never shrunk")
+			local scroll = panel:FindFirstChild("Cards")
+			expectTrue(scroll and scroll.Visible and scroll.ScrollingDirection == env.Enum.ScrollingDirection.Y, tag .. " the cards sit in a vertical ScrollingFrame")
+			expectTrue(panel:FindFirstChild("CloseX") and panel.CloseX.AbsoluteSize.X >= 44 and panel.CloseX.AbsoluteSize.Y >= 44, tag .. " the sticky X is 44 px")
+			expectTrue(panel:FindFirstChild("Row") and panel.Row.Visible == false, tag .. " the wide row is hidden")
+			-- a category tab filters the cards
+			panel.Tabs["Tab_convenience"].MouseButton1Click:Fire()
+			cards = {}
+			collect(panel)
+			expectEqual(#cards, 1, tag .. " the Convenience tab shows one card")
+			panel.Tabs["Tab_all"].MouseButton1Click:Fire()
+			cards = {}
+			collect(panel)
+			expectEqual(#cards, 4, tag .. " All shows every card again")
+			-- rotated to a wide window: the wide panel comes back and shrinks nothing
+			gui.AbsoluteSize = { X = 1280, Y = 720 }
+			cards = {}
+			collect(panel)
+			expectEqual(#cards, 4, tag .. " rotating to a wide window rebuilds four cards")
+			expectTrue(panel.Row.Visible and not scroll.Visible, tag .. " the wide row is back after rotating")
+		else
+			expectTrue(not panel.Cards.Visible and panel.Row.Visible, tag .. " the wide panel keeps its row")
+		end
+		expectEqual(tweens, 0, tag .. " no tween is created (Calm and Reduce motion, and the panel itself never tweens)")
+	end
 end })
 
 -- ===== Season =====

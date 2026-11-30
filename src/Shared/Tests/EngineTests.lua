@@ -54829,13 +54829,12 @@ table.insert(tests, { name = "Store live readability: the four bundle cards, Buy
 		local res = Audit.audit(backdrop, size[1], size[2])
 		expectTrue(res.seen >= 8 and res.buttons >= 2, "Store " .. size[1] .. ": the audit read " .. res.seen .. " labels and " .. res.buttons .. " buttons")
 		for _, f in ipairs(res) do
-			-- KNOWN GAP (needs a phone layout, a design call): the one UIScale shrinks the 820x432 panel to 0.71 at 800x360, so its text
-			-- reads 10 to 13 px there. Every other finding, and every finding at 1280x720, fails the test.
+			-- the 800x360 gap is closed: under 860x556 the Store is the phone page (StoreLayout.phone, scale 1), so no text is shrunk
 			if size[1] == 800 and f:find("px, 14 needed", 1, true) then gap = gap + 1
 			else found[#found + 1] = "store " .. size[1] .. "x" .. size[2] .. " " .. f end
 		end
 	end
-	expectTrue(gap > 0 and gap <= 25, "the known small-screen text gap is still the one counted here (" .. gap .. ")")
+	expectEqual(gap, 0, "the Store phone page has no shrunk text (" .. gap .. ")")
 	if #found > 0 then print(table.concat(found, "\n")) end
 	expectEqual(#found, 0, "the Store has " .. #found .. " readability findings")
 end })

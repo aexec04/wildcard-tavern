@@ -123,7 +123,14 @@ function M.audit(root, w, h, opts)
 				local ps = i.Parent and i.Parent.AbsoluteSize
 				-- a rect must be on the screen (scaled children are measured through their UIScale)
 				local rx, ry, rw, rh = realRect(i)
-				if (isText or isButton) and (rx < -1 or ry < -1 or rx + rw > w + 1 or ry + rh > maxY + 1) then
+				-- inside a ScrollingFrame a rect below the window is reached by scrolling (sideways it still has to fit)
+				local scrolled = false
+				local sp = i.Parent
+				while sp do
+					if sp.ClassName == "ScrollingFrame" then scrolled = true break end
+					sp = sp.Parent
+				end
+				if (isText or isButton) and (rx < -1 or (ry < -1 and not scrolled) or rx + rw > w + 1 or (ry + rh > maxY + 1 and not scrolled)) then
 					add(i, string.format("off screen (%.0f,%.0f %.0fx%.0f at scale %.2f in %.0fx%.0f)", rx, ry, rw, rh, k, w, h))
 				end
 				if isButton and i.Visible ~= false and size.Y * k < 43.5 and i.Name ~= "CloseX" then
@@ -132,7 +139,7 @@ function M.audit(root, w, h, opts)
 				if isText then
 					local px = i.TextSize * k
 					if px < 13.5 then add(i, string.format("text %.1f px, 14 needed", px)) end
-					if not i.TextScaled and not i.TextWrapped and textWidth(i.Text, i.TextSize) > size.X + 2 then
+					if not i.TextScaled and not i.TextWrapped and textWidth(i.Text, i.TextSize) > size.X + 2 and not tostring(i.TextTruncate):find("AtEnd", 1, true) then -- an ellipsis label is meant to be shorter than its text
 						add(i, string.format("text \"%s\" at %d px needs about %.0f px, the label is %.0f", i.Text, i.TextSize, textWidth(i.Text, i.TextSize), size.X))
 					end
 					local plate = plateOf(i)

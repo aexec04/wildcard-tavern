@@ -9,6 +9,7 @@
 local MarketplaceService = game:GetService("MarketplaceService")
 
 local OverlayManager = require(script.Parent.OverlayManager)
+local PanelLayout = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("PanelLayout"))
 local Kit = require(script.Parent.TavernKit)
 local StoreLayout = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("StoreLayout")) -- panel numbers, tested at every size
 
@@ -100,16 +101,19 @@ end
 local function rgb(t) return Color3.fromRGB(t[1], t[2], t[3]) end
 
 -- One offer card, top to bottom (rects in Engine/StoreLayout.rects): tag pill, icon well, name, description, reward chips, perks, price, Buy plate.
-local function buildCard(row, order)
-	local R = StoreLayout.rects()
+-- On a phone (`pl` = StoreLayout.phone) the card is a slot of the scrolling page: icon, name, one line promise, three perk lines, price and Buy plate
+-- (StoreLayout.phoneCard); the reward chips are left out there (the promise and perks say what the offer holds).
+local function buildCard(row, order, pl)
+	local R = pl and pl.parts or StoreLayout.rects()
 	local item = Store.getById(row.id)
 	local card = Instance.new("Frame")
 	card.Name = "Item_" .. row.id
-	card.Size = UDim2.fromOffset(StoreLayout.CARD_W, StoreLayout.CARD_H)
+	card.Size = pl and UDim2.fromOffset(pl.cardW, StoreLayout.PHONE_CARD_H) or UDim2.fromOffset(StoreLayout.CARD_W, StoreLayout.CARD_H)
+	if pl then card.Position = UDim2.fromOffset(pl.cards[order].x, pl.cards[order].y) end
 	card.LayoutOrder = order
 	card.BackgroundColor3 = PARCHMENT
 	card.ZIndex = 32
-	card.Parent = ui.row
+	card.Parent = pl and ui.scroll or ui.row
 	ui.roundCorner(card, 12)
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = row.owned and GREEN or GOLD
@@ -128,7 +132,7 @@ local function buildCard(row, order)
 	ring.Color = GOLD
 	ring.Thickness = 2
 	ring.Parent = well
-	local icon = label(well, { Size = UDim2.fromScale(1, 1), Text = row.icon, TextSize = 40, TextColor3 = CREAM, ZIndex = 34 })
+	local icon = label(well, { Size = UDim2.fromScale(1, 1), Text = row.icon, TextSize = pl and 30 or 40, TextColor3 = CREAM, ZIndex = 34 })
 	pcall(function() -- a recorded launch icon wins, then the bundle art, then the emoji
 		local Engine = game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine")
 		local artId = require(Engine:WaitForChild("LaunchIcons")).imageFor(row.id, require(Engine:WaitForChild("ContentArt")).store_bundles)
@@ -137,11 +141,12 @@ local function buildCard(row, order)
 		end
 	end)
 
-	local nameLabel = label(card, { Name = "Name", Size = UDim2.fromOffset(R.name.w, R.name.h), Position = UDim2.fromOffset(R.name.x, R.name.y), Text = row.name, TextSize = 19 })
+	local nameLabel = label(card, { Name = "Name", Size = UDim2.fromOffset(R.name.w, R.name.h), Position = UDim2.fromOffset(R.name.x, R.name.y), Text = row.name, TextSize = pl and 18 or 19, TextTruncate = pl and Enum.TextTruncate.AtEnd or Enum.TextTruncate.None, TextXAlignment = pl and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center })
 	local descLabel = label(card, {
 		Name = "Desc", Size = UDim2.fromOffset(R.desc.w, R.desc.h), Position = UDim2.fromOffset(R.desc.x, R.desc.y), Text = row.description, TextSize = 15,
-		Font = Enum.Font.GothamMedium, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
-		TextTruncate = Enum.TextTruncate.AtEnd, -- three lines at most, so every card lines up
+		Font = Enum.Font.GothamMedium, TextWrapped = not pl, TextYAlignment = pl and Enum.TextYAlignment.Center or Enum.TextYAlignment.Top,
+		TextXAlignment = pl and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center,
+		TextTruncate = Enum.TextTruncate.AtEnd, -- three lines at most (one line on a phone), so every card lines up
 	})
 	local perksLabel = label(card, {
 		Name = "Perks", Size = UDim2.fromOffset(R.perks.w, R.perks.h), Position = UDim2.fromOffset(R.perks.x, R.perks.y), Text = "• " .. table.concat(row.perks or {}, "\n• "),
@@ -153,7 +158,7 @@ local function buildCard(row, order)
 	local priceOnPlate = row.available and StoreStyle.buyText("Buy", priceText) ~= "Buy" -- a real price rides on the green plate
 	local priceLabel = label(card, {
 		Name = "Price", Size = UDim2.fromOffset(R.price.w, R.price.h), Position = UDim2.fromOffset(R.price.x, R.price.y), Text = priceOnPlate and "" or priceText, TextSize = 15,
-		TextColor3 = row.owned and GREEN or INK,
+		TextColor3 = row.owned and GREEN or INK, TextXAlignment = pl and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center,
 	})
 
 	pcall(function() -- the equipped Card Set's paper, edge and dark ink (7:1); Owned keeps its green ring and price, classic keeps parchment
@@ -181,7 +186,7 @@ local function buildCard(row, order)
 	end)
 
 	-- reward chips: an icon and a count for each kind of thing the offer holds
-	local chips = StoreStyle.chips(row, item and item.contents)
+	local chips = pl and {} or StoreStyle.chips(row, item and item.contents)
 	local chipRects = StoreLayout.chipRects(#chips)
 	for i, chip in ipairs(chips) do
 		local cr = chipRects[i]
@@ -210,8 +215,8 @@ local function buildCard(row, order)
 
 	local button = Instance.new("TextButton")
 	button.Name = "Buy"
-	button.Size = UDim2.new(1, -36, 0, 44) -- 44 px touch target (TavernKit look)
-	button.Position = UDim2.new(0, 18, 1, -52)
+	button.Size = pl and UDim2.fromOffset(R.buy.w, R.buy.h) or UDim2.new(1, -36, 0, 44) -- 44 px touch target (TavernKit look)
+	button.Position = pl and UDim2.fromOffset(R.buy.x, R.buy.y) or UDim2.new(0, 18, 1, -52)
 	button.ZIndex = 34
 	button.Parent = card
 	if row.owned then
@@ -243,25 +248,36 @@ function StorePanel.refresh()
 	local view = state and state.store
 	if view then
 		local built = false
-		for _, child in ipairs(ui.row:GetChildren()) do
-			if child:IsA("GuiObject") then built = true break end
+		for _, child in ipairs((ui.phone and ui.scroll or ui.row):GetChildren()) do
+			if child:IsA("GuiObject") and child.Name:sub(1, 5) == "Item_" then built = true break end
 		end
 		-- the same items, owned states and prices as the cards on screen: keep them (no teardown on every state tick)
 		if not ui.buildCache:shouldBuild(Store.viewKey(view, priceCache)) and built then return end
 	else
 		ui.buildCache:reset()
 	end
-	for _, child in ipairs(ui.row:GetChildren()) do
-		if child:IsA("GuiObject") then
-			child:Destroy()
+	for _, host in ipairs({ ui.row, ui.scroll }) do -- the cards of either layout
+		for _, child in ipairs(host:GetChildren()) do
+			if child:IsA("GuiObject") and child.Name:sub(1, 5) == "Item_" then
+				child:Destroy()
+			end
 		end
 	end
 	if not view then
 		return
 	end
-	for i, row in ipairs(view.items) do
+	local shown = {}
+	for _, row in ipairs(view.items) do
 		fetchPrice(row)
-		buildCard(row, i)
+		if not ui.phone or ui.tab == "all" or row.category == ui.tab then shown[#shown + 1] = row end
+	end
+	if ui.phone then ui.phone = StoreLayout.phone(ui.phone.panel.w, ui.phone.panel.h + ui.phone.panel.y, #shown) end -- the page is as tall as its cards
+	for i, row in ipairs(shown) do
+		buildCard(row, i, ui.phone)
+	end
+	if ui.phone then
+		ui.scroll.CanvasSize = UDim2.fromOffset(0, ui.phone.canvasH)
+		ui.scroll.CanvasPosition = Vector2.new(0, math.min(ui.scroll.CanvasPosition.Y, math.max(0, ui.phone.canvasH - ui.scroll.AbsoluteSize.Y)))
 	end
 	if ui.resize then ui.resize() end -- new Buy plates take the 44 px on screen height
 end
@@ -290,8 +306,66 @@ function StorePanel.init(deps)
 	deps.polishPanel(panel, 16, "wood")
 	local fit = Instance.new("UIScale")
 	fit.Parent = panel
+	local wasPhone = false
 	local function resize()
 		local size = deps.screenGui.AbsoluteSize
+		local phone = StoreLayout.isPhone(size.X, size.Y)
+		if phone then
+			-- phone page: scale 1 (no word shrinks), full width below the tab strip, the cards scroll (StoreLayout.phone)
+			fit.Scale = 1
+			local count = 0
+			for _, c in ipairs(ui and ui.scroll and ui.scroll:GetChildren() or {}) do
+				if c:IsA("GuiObject") and c.Name:sub(1, 5) == "Item_" then count = count + 1 end
+			end
+			local L = StoreLayout.phone(size.X, size.Y, count)
+			local rebuild = ui and (not ui.phone or ui.phone.key ~= L.key)
+			if ui then ui.phone = L end
+			panel.AnchorPoint = Vector2.new(0, 0)
+			panel.Position = UDim2.fromOffset(L.panel.x, L.panel.y)
+			panel.Size = UDim2.fromOffset(L.panel.w, L.panel.h)
+			wasPhone = true
+			if ui then
+				ui.row.Visible = false
+				ui.scroll.Visible, ui.tabs.Visible = true, true
+				ui.scroll.Position, ui.scroll.Size = UDim2.fromOffset(L.scroll.x, L.scroll.y), UDim2.fromOffset(L.scroll.w, L.scroll.h)
+				ui.tabs.Position, ui.tabs.Size = UDim2.fromOffset(L.tabs.x, L.tabs.y), UDim2.fromOffset(L.tabs.w, L.tabs.h)
+				ui.tabs.CanvasSize = UDim2.fromOffset(L.tabs.canvasW, 0)
+				ui.promise.Parent = ui.scroll
+				ui.promise.Position, ui.promise.Size = UDim2.fromOffset(L.note.x, L.note.y), UDim2.fromOffset(L.note.w, L.note.h)
+				ui.promise.TextWrapped, ui.promise.TextSize = true, 15
+				ui.promise.TextXAlignment, ui.promise.TextYAlignment = Enum.TextXAlignment.Left, Enum.TextYAlignment.Top
+				ui.title.Position, ui.title.Size, ui.title.TextSize = UDim2.fromOffset(L.title.x, L.title.y), UDim2.fromOffset(L.title.w, L.title.h), L.title.size
+				ui.title.TextXAlignment = Enum.TextXAlignment.Left
+				ui.title.Visible = true
+				if rebuild then
+					ui.buildCache:reset()
+					StorePanel.refresh() -- other card width or column count: build the cards again
+				end
+			end
+			local x = panel:FindFirstChild("CloseX")
+			if x then x.Size = UDim2.fromOffset(44, 44) end
+			return
+		end
+		if ui then ui.phone = nil end
+		if wasPhone then -- back to the wide panel (a rotated window): centred, below the strip like PanelTabs left it
+			wasPhone = false
+			panel.AnchorPoint = Vector2.new(0.5, 0.5)
+			panel.Position = UDim2.new(0.5, 0, 0.5, PanelLayout.STRIP_NUDGE)
+			panel:SetAttribute("TabShifted", true)
+			panel.Size = UDim2.fromOffset(StoreLayout.PANEL_W, StoreLayout.PANEL_H)
+			if ui then
+				ui.row.Visible = true
+				ui.scroll.Visible, ui.tabs.Visible = false, false
+				ui.promise.Parent = panel
+				ui.promise.Position, ui.promise.Size = UDim2.fromOffset(56, 46), UDim2.new(1, -112, 0, 22)
+				ui.promise.TextWrapped, ui.promise.TextSize = false, 16
+				ui.promise.TextXAlignment, ui.promise.TextYAlignment = Enum.TextXAlignment.Center, Enum.TextYAlignment.Center
+				ui.title.Position, ui.title.Size, ui.title.TextSize = UDim2.fromOffset(56, 8), UDim2.new(1, -112, 0, 36), 26
+				ui.title.TextXAlignment = Enum.TextXAlignment.Center
+				ui.buildCache:reset()
+				StorePanel.refresh()
+			end
+		end
 		fit.Scale = StoreLayout.scale(size.X, size.Y)
 		local bh = StoreLayout.touchH(fit.Scale) -- stays 44 px on screen when the panel shrinks
 		local c = panel:FindFirstChild("Close")
@@ -334,6 +408,72 @@ function StorePanel.init(deps)
 	layout.Padding = UDim.new(0, 14)
 	layout.Parent = row
 
+	-- phone page (StoreLayout.phone): category tabs in a horizontal scroller and one vertical scroller of cards; hidden on the wide panel
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Name = "Cards"
+	scroll.BackgroundTransparency = 1
+	scroll.BorderSizePixel = 0
+	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+	scroll.ScrollBarThickness = 8
+	scroll.ScrollBarImageColor3 = GOLD
+	scroll.ScrollBarImageTransparency = 0
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.None
+	scroll.CanvasSize = UDim2.new()
+	scroll.ClipsDescendants = true
+	scroll.Active = true
+	scroll.ZIndex = 31
+	scroll.Visible = false
+	scroll.Parent = panel
+	local tabs = Instance.new("ScrollingFrame")
+	tabs.Name = "Tabs"
+	tabs.BackgroundTransparency = 1
+	tabs.BorderSizePixel = 0
+	tabs.ScrollingDirection = Enum.ScrollingDirection.X
+	tabs.ScrollBarThickness = 0
+	tabs.AutomaticCanvasSize = Enum.AutomaticSize.None
+	tabs.CanvasSize = UDim2.new()
+	tabs.ClipsDescendants = true
+	tabs.Active = true
+	tabs.ZIndex = 32
+	tabs.Visible = false
+	tabs.Parent = panel
+	local tabButtons = {}
+	local function paintTabs(selected)
+		for id, b in pairs(tabButtons) do
+			b.BackgroundColor3 = id == selected and Color3.fromRGB(40, 100, 50) or WOOD
+			b.TextColor3 = CREAM
+		end
+	end
+	for _, r in ipairs(StoreLayout.tabRects()) do
+		local b = Instance.new("TextButton")
+		b.Name = "Tab_" .. r.id
+		b.Size = UDim2.fromOffset(r.w, r.h)
+		b.Position = UDim2.fromOffset(r.x, r.y)
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 16
+		b.Text = r.text
+		b.AutoButtonColor = false
+		b.BorderSizePixel = 0
+		b.ZIndex = 33
+		b.Parent = tabs
+		deps.roundCorner(b, 8)
+		local st = Instance.new("UIStroke")
+		st.Color = GOLD
+		st.Thickness = 1.5
+		st.Parent = b
+		tabButtons[r.id] = b
+		b.MouseButton1Click:Connect(function()
+			if ui.tab == r.id then return end
+			deps.playClickSfx()
+			ui.tab = r.id
+			paintTabs(r.id)
+			ui.buildCache:reset()
+			StorePanel.refresh()
+			ui.scroll.CanvasPosition = Vector2.new(0, 0)
+		end)
+	end
+	paintTabs("all")
+
 	local close = Instance.new("TextButton")
 	close.Name = "Close"
 	close.Size = UDim2.fromOffset(160, 44)
@@ -351,7 +491,7 @@ function StorePanel.init(deps)
 	resize() -- the Close plate exists now
 
 	ui = {
-		resize = resize, buildCache = Store.newBuildCache(),
+		resize = resize, buildCache = Store.newBuildCache(), scroll = scroll, tabs = tabs, promise = promiseLabel, title = titleLabel, tab = "all",
 		backdrop = backdrop, panel = panel, row = row, roundCorner = deps.roundCorner, polishButton = deps.polishButton,
 		playClickSfx = deps.playClickSfx, purchaseRemote = deps.purchaseRemote, getLatestState = deps.getLatestState,
 		popIn = deps.popIn, popOut = deps.popOut,

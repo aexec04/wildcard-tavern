@@ -123,7 +123,7 @@ local function holds(a, b)
 	return a.x <= b.x + TOL and a.y <= b.y + TOL and a.x + a.w >= b.x + b.w - TOL and a.y + a.h >= b.y + b.h - TOL
 end
 
--- Read a built screen. opts.skip(inst) leaves an instance out, opts.canvas = true when the root scrolls (rects may run below the window).
+-- Read a built screen. opts.skip(inst) leaves an instance out, opts.truncOk lets an ellipsis label run past its width, opts.canvas = true when the root scrolls (rects may run below the window).
 function M.audit(root, w, h, opts)
 	opts = opts or {}
 	local out = { seen = 0, buttons = 0 }
@@ -144,7 +144,8 @@ function M.audit(root, w, h, opts)
 					local px = i.TextSize * k
 					if px < M.MIN_TEXT - 0.01 then add(i, string.format("text %.1f px (at scale %.2f), %d needed", px, k, M.MIN_TEXT)) end
 					local need = textWidth(i.Text, i.TextSize) * k
-					if not i.TextWrapped and need > r.w + 2 then
+					-- opts.truncOk: a one line label that ends in an ellipsis (TextTruncate AtEnd) is meant to be shorter than its text
+					if not i.TextWrapped and need > r.w + 2 and not (opts.truncOk and tostring(i.TextTruncate):find("AtEnd", 1, true)) then
 						add(i, string.format("text \"%s\" needs about %.0f px, the label is %.0f", i.Text:sub(1, 40), need, r.w))
 					elseif i.TextWrapped then
 						local lines = wrapLines(i.Text, i.TextSize * k, r.w)
