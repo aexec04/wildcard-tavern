@@ -36,7 +36,7 @@ ShopSceneLayout.MAX_AMBIENT = 14     -- cap on ambient objects (motes, glow, swa
 ShopSceneLayout.HOVER_OVERLAP = 0.15 -- offers may overlap Marlo by this share of his width
 ShopSceneLayout.MIN_W, ShopSceneLayout.MIN_H = 320, 400
 ShopSceneLayout.FLOOR_W, ShopSceneLayout.FLOOR_H = 320, 300 -- a minimised or tiny window lays out as this size at least: no negative card sizes, the controls keep their 44 px
-ShopSceneLayout.TIGHT_BELOW = 380 -- under this height the Next boss plate shares the tabs' row
+ShopSceneLayout.TIGHT_BELOW = 300 -- under this height the Next boss plate shares the tabs' row (below the 300 floor: phone landscape 360 and 390 high now stacks, because the corner icons (fixed by GearMenu at y 60 to 104) lay over the first card when the cards started at y 73)
 ShopSceneLayout.SHORT_BELOW = 420 -- under this height a wide window uses the one row layout (800x360: the table cards were 77 px wide, the packs ran off the bottom)
 ShopSceneLayout.FACE_X0, ShopSceneLayout.FACE_X1, ShopSceneLayout.FACE_H = 0.25, 0.75, 0.35 -- Marlo's face: middle half of his rect, top 35 percent
 ShopSceneLayout.BOSS_MAX_W = 620
@@ -597,12 +597,32 @@ function ShopSceneLayout.rects(W, H, counts)
 	local qr = require(script.Parent:WaitForChild("GearMenu")).quickRects(W, H)
 	out.icons = rect(qr.speaker.x, qr.speaker.y, qr.tome.x + qr.tome.w - qr.speaker.x, qr.speaker.h)
 	out.purse = rect(W - 16 - purseW, 6, purseW, purseH)
-	if not tight and ShopSceneLayout.touches(out.purse, out.tabs, 8) then
+	if short and not tight then
+		-- phone landscape: row one holds the tabs (300 to 420 wide) and the Tips plate at the right end; row two holds the Next boss plate
+		-- right of the corner icons (which GearMenu fixes at y 60 to 104, x 10 to 166), so a Patron card never starts under an icon
+		local T, gapX = ShopSceneLayout.MIN_TOUCH, 8
+		local tabsW = clamp(math.floor((W - 16 - gapX) * 0.5), 300, 420)
+		out.tabs = rect(8, 2, tabsW, T)
+		local rowTwoY = 2 + T + ShopSceneLayout.TAB_GAP
+		local room = W - 8 - (8 + tabsW + gapX)
+		local purseRowTwo = room < 110
+		purseW = purseRowTwo and 110 or math.min(purseW, room)
+		out.purse = rect(W - 8 - purseW, purseRowTwo and rowTwoY or 2, purseW, purseH)
+		local x0 = out.icons.x + out.icons.w + gapX
+		local x1 = purseRowTwo and (out.purse.x - gapX) or (W - 8)
+		if x1 - x0 >= 200 then
+			local bw = math.min(x1 - x0, ShopSceneLayout.BOSS_MAX_W)
+			out.nextBoss = rect(x0 + (x1 - x0 - bw) / 2, rowTwoY, bw, ShopSceneLayout.BOSS_H)
+		else -- a sliver beside the icons: the plate takes its own row under them
+			local bw = math.min(W - 16, ShopSceneLayout.BOSS_MAX_W)
+			out.nextBoss = rect((W - bw) / 2, out.icons.y + out.icons.h + 6, bw, ShopSceneLayout.BOSS_H)
+		end
+	elseif not tight and ShopSceneLayout.touches(out.purse, out.tabs, 8) then
 		local room = W - 8 - (out.icons.x + out.icons.w + 6) -- beside the corner icons on that row
 		purseW = math.max(110, math.min(purseW, room))
 		out.purse = rect(W - 8 - purseW, out.nextBoss.y, purseW, purseH)
 	end
-	if not tight then
+	if not tight and not short then
 		local clearY = 0
 		if ShopSceneLayout.touches(out.nextBoss, out.purse, 8) then clearY = math.max(clearY, out.purse.y + out.purse.h) end
 		if ShopSceneLayout.touches(out.nextBoss, out.icons, 8) then clearY = math.max(clearY, out.icons.y + out.icons.h) end
@@ -699,10 +719,8 @@ function ShopSceneLayout.rects(W, H, counts)
 			out.tabs = rect(8, 2, tabsW, T)
 			local bossX = 8 + tabsW + gapTop
 			out.nextBoss = rect(bossX, 2, math.max(W - 8 - bossX, 120), ShopSceneLayout.BOSS_H)
-		else
-			out.tabs = rect(8, 2, W - 16, T)
 		end
-		tabsBottom = out.nextBoss.y + out.nextBoss.h
+		tabsBottom = math.max(out.nextBoss.y + out.nextBoss.h, out.icons.y + out.icons.h)
 		local stripY = H - 8 - S
 		out.leave = rect(W - leaveW - 8, stripY, leaveW, S)
 		local total = nOffers + nPacks
