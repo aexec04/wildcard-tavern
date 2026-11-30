@@ -57843,6 +57843,7 @@ for _, t in ipairs(require(script.Parent.FullScreenSkinTests)) do table.insert(t
 for _, t in ipairs(require(script.Parent.RoundStripTests)) do table.insert(tests, t) end -- the one Round Select strip (Tests/RoundStripTests)
 for _, t in ipairs(require(script.Parent.UiLeftoverTests)) do table.insert(tests, t) end -- Nov 28 sweep leftovers: map plates, tab ribbons, menu props (Tests/UiLeftoverTests)
 for _, t in ipairs(require(script.Parent.ShopkeeperActsTests)) do table.insert(tests, t) end
+for _, t in ipairs(require(script.Parent.BannedWordTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.BossRuleIconTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.RecipeShelfTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ShopPropsTests)) do table.insert(tests, t) end
