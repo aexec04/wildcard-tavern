@@ -80,4 +80,41 @@ table.insert(tests, { name = "SaveLock heartbeat: an idle player's lease is rene
 	expectEqual(stolen.value.stats.runs, 9)
 end })
 
+table.insert(tests, { name = "Version guard: an older build never loads, trims or overwrites a profile written by a newer SCHEMA_VERSION, and migrate is never reached for one", fn = function()
+	local SaveLock = require(script.Parent.Parent.Engine.SaveLock)
+	local PlayerProfile = require(script.Parent.Parent.Engine.PlayerProfile)
+	local guard = PlayerProfile.versionGuard
+	local function now() return 1000 end
+	local function nowait() end
+	local future = PlayerProfile.SCHEMA_VERSION + 1
+	expectEqual(guard({ version = future }), "newer")
+	expectEqual(guard({ version = PlayerProfile.SCHEMA_VERSION }), nil)
+	expectEqual(guard({ version = 0 }), nil)
+	expectEqual(guard({}), nil, "a save with no version is an old one")
+	expectEqual(guard(nil), nil)
+	expectEqual(guard("junk"), nil)
+	-- load: a newer profile is reported at once, never claimed, never written, no retries wasted
+	local s = fakeStore({ version = future, stats = { runs = 3 }, futureThing = { a = 1 }, sessionLock = { jobId = "OLD", t = 10 } })
+	local status = SaveLock.load(s, "k", "A", now, SaveLock.RETRY_DELAYS, nowait, guard)
+	expectEqual(status, "newer")
+	expectEqual(s.writes, 0)
+	expectEqual(s.calls, 1)
+	expectEqual(s.value.futureThing.a, 1)
+	-- save: a profile that turned newer after we loaded is not overwritten (final save on leave included)
+	expectEqual(SaveLock.save(s, "k", PlayerProfile.new(), "A", now, true, {}, nowait, guard), "newer")
+	expectEqual(s.writes, 0)
+	expectEqual(s.value.version, future)
+	-- a current or older profile still loads and saves normally with the guard on
+	local cur = fakeStore({ version = PlayerProfile.SCHEMA_VERSION, stats = { runs = 2 } })
+	expectEqual(SaveLock.load(cur, "k", "A", now, {}, nowait, guard), "ok")
+	expectEqual(SaveLock.save(cur, "k", PlayerProfile.new(), "A", now, false, {}, nowait, guard), "ok")
+	-- migrate still drops fields it does not know (that is the contract of the older tests): the guard is what keeps a
+	-- newer profile from ever reaching it, so nothing newer is trimmed
+	local migrated = PlayerProfile.migrate({ version = PlayerProfile.SCHEMA_VERSION, futureThing = { a = 1 } })
+	expectEqual(migrated.futureThing, nil)
+	expectEqual(migrated.version, PlayerProfile.SCHEMA_VERSION)
+	-- a known field of the wrong type is still repaired, not kept
+	expectEqual(type(PlayerProfile.migrate({ tavernXp = "lots" }).tavernXp), "number")
+end })
+
 return tests

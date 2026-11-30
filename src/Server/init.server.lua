@@ -203,7 +203,10 @@ local SaveHealth = { newer = {} } -- save lease helpers in one local (the file i
 -- profile, but saveBlocked is set so that profile can never overwrite the real save.
 local function loadProfile(player)
 	local delays = RunService:IsStudio() and {} or SaveLock.RETRY_DELAYS
-	local status, stored = SaveLock.load(ProfileStore, profileKey(player), game.JobId, os.time, delays, task.wait)
+	local status, stored = SaveLock.load(ProfileStore, profileKey(player), game.JobId, os.time, delays, task.wait, PlayerProfile.versionGuard)
+	if status == "newer" then
+		SaveHealth.newer[player] = true
+	end
 	if status == "ok" then
 		local problems = PlayerProfile.loadProblems(stored)
 		if #problems > 0 then
@@ -243,10 +246,14 @@ local function saveProfile(player, release, force)
 	end
 	-- The final save (release) retries a DataStore error a couple of times; the timer save just waits for the next tick.
 	local delays = (release == true and not RunService:IsStudio()) and SaveLock.SAVE_RETRY_DELAYS or {}
-	local status = SaveLock.save(ProfileStore, profileKey(player), profile, game.JobId, os.time, release, delays, task.wait)
+	local status = SaveLock.save(ProfileStore, profileKey(player), profile, game.JobId, os.time, release, delays, task.wait, PlayerProfile.versionGuard)
 	if status == "ok" then
 		profileDirty[player] = nil
 		lastSaveAt[player] = os.time()
+	elseif status == "newer" then
+		SaveHealth.newer[player] = true
+		saveBlocked[player] = true -- another build wrote a newer profile since we loaded: never write over it
+		warn(string.format("PlayerProfile for %s is now from a newer build: this server stops saving it.", player.Name))
 	elseif status == "locked" and release ~= true then
 		SaveHealth.markLost(player, "save refused")
 	else
@@ -2048,6 +2055,7 @@ local function onPlayerAdded(player)
 		-- claimed (otherwise a quick rejoin finds the save locked for up to SaveLock.LEASE seconds) and drop the leftovers.
 		saveProfile(player, true)
 		saveBlocked[player] = nil
+		SaveHealth.newer[player] = nil
 		lastSaveAt[player] = nil
 		profiles[player] = nil
 		profileDirty[player] = nil
@@ -2065,7 +2073,9 @@ local function onPlayerAdded(player)
 	if not okStreak then
 		warn("[Startup] login streak failed for " .. player.Name .. ": " .. tostring(streakErr))
 	end
-	if saveBlocked[player] then
+	if SaveHealth.newer[player] then
+		pushRewardNotice(player, { text = "Your save is from a newer version of the game, so it is kept safe and will not change here. Rejoin to get the newest version." })
+	elseif saveBlocked[player] then
 		pushRewardNotice(player, { text = "Your progress can't be saved right now. You can still play." })
 	end
 	task.spawn(function()
@@ -2122,6 +2132,7 @@ Players.PlayerRemoving:Connect(function(player)
 	saveEndlessScore(player)
 	RateLimit.forget(player.UserId)
 	saveBlocked[player] = nil
+	SaveHealth.newer[player] = nil
 	lastSaveAt[player] = nil
 	sessions[player] = nil
 	tutorialWanted[player] = nil

@@ -63,15 +63,22 @@ end
 -- Returns status, stored: "ok" (stored may be nil for a new player), "locked" (a live server holds it),
 -- "corrupt" (an entry exists but is not a table: never overwritten) or "error" (every attempt threw).
 -- `delays` are the waits before each retry, `wait` the sleep function.
-function SaveLock.load(store, key, jobId, now, delays, wait)
+-- `guard` (optional) is called with the stored table and may return a reason string (for example "newer": written by a
+-- newer build); the load then returns that reason, claims nothing and writes nothing.
+function SaveLock.load(store, key, jobId, now, delays, wait, guard)
 	local status, stored = "locked", nil
 	for attempt = 1, #delays + 1 do
-		local claimed, corrupt, old0 = false, false, nil
+		local claimed, corrupt, old0, blocked = false, false, nil, nil
 		local ok = pcall(function()
 			store:UpdateAsync(key, function(old)
 				old0, corrupt = old, old ~= nil and type(old) ~= "table"
 				if corrupt then
 					return nil -- keep whatever is there; a blank profile must not replace it
+				end
+				local why = guard and guard(old)
+				if why then
+					blocked = why
+					return nil
 				end
 				if SaveLock.canClaim(old, jobId, now()) then
 					claimed = true
@@ -89,6 +96,8 @@ function SaveLock.load(store, key, jobId, now, delays, wait)
 			return "ok", old0
 		elseif ok and corrupt then
 			return "corrupt", nil
+		elseif ok and blocked then
+			return blocked, nil
 		end
 		status = ok and "locked" or "error"
 		if attempt <= #delays then
@@ -131,12 +140,18 @@ end
 
 -- Writes `profile` (stamped with the lease, or released). Returns "ok", "locked" (another live server owns it:
 -- nothing written) or "error" (every attempt threw, caller keeps the profile dirty).
-function SaveLock.save(store, key, profile, jobId, now, release, delays, wait)
-	local written, ok = false, false
+-- `guard` as in load: a stored profile the guard rejects ("newer") is never overwritten and "newer" is returned.
+function SaveLock.save(store, key, profile, jobId, now, release, delays, wait, guard)
+	local written, ok, blocked = false, false, nil
 	for attempt = 1, #delays + 1 do
 		ok = pcall(function()
 			store:UpdateAsync(key, function(old)
 				if type(old) ~= "nil" and type(old) ~= "table" then
+					return nil
+				end
+				local why = guard and guard(old)
+				if why then
+					blocked = why
 					return nil
 				end
 				if not SaveLock.canClaim(old, jobId, now()) then
@@ -153,6 +168,9 @@ function SaveLock.save(store, key, profile, jobId, now, release, delays, wait)
 	end
 	if ok and written then
 		return "ok"
+	end
+	if ok and blocked then
+		return blocked
 	end
 	return ok and "locked" or "error"
 end

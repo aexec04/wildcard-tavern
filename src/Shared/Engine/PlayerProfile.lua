@@ -288,6 +288,16 @@ function PlayerProfile.new()
 	}
 end
 
+-- VERSION GUARD: a stored profile written by a NEWER build (version above this build's SCHEMA_VERSION) must not be
+-- loaded, trimmed or overwritten by this older one. Returns "newer" for such a profile, nil otherwise; SaveLock.load and
+-- SaveLock.save take this as their `guard`.
+function PlayerProfile.versionGuard(stored)
+	if type(stored) == "table" and type(stored.version) == "number" and stored.version > PlayerProfile.SCHEMA_VERSION then
+		return "newer"
+	end
+	return nil
+end
+
 -- Turns whatever DataStore handed back into a SAFE profile to actually use.
 -- This is the one function standing between a corrupt/foreign/missing
 -- DataStore entry and a hard crash elsewhere -- deliberately paranoid:
