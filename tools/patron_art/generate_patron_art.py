@@ -104,6 +104,7 @@ CATEGORIES = {
     "concept_t_patrons": ("ctp_subjects", "concept_t_patrons", "ConceptTPatronArt.lua", "Concept T Patron card"),
     "concept_t_cards": ("ctc_subjects", "concept_t_cards", "ConceptTCardArt.lua", "Concept T court face"),
     "painted_kit": ("pk_subjects", "painted_kit", "PaintedKitArt.lua", "Painted UI kit"),
+    "runover_skin": ("runover_skin_subjects", "runover_skin", "RunOverSkinArt.lua", "Run Over skin"),
     "concept_t_faces": ("ctf_subjects", "concept_t_faces", "ConceptTCardFaces.lua", "Concept T card face"),
     # fx = procedural textures (tools/patron_art/make_fog_puff.py); upload/record/lua only, never `generate`.
     "fx": ("fx_subjects", "fx", "FxArt.lua", "FX"),
@@ -278,6 +279,9 @@ CATEGORY_OPTS = {
     # Painted UI kit: nine-slice friendly frames, each an EDIT of the table mockup, cut from magenta, trimmed to the alpha box by tools/painted_kit_trim.py
     "painted_kit": {"quality": "medium", "style_key": "pk_style", "transparent": True, "size": "1536x1024",
                     "references": dict((k, "claude/reference/concept-table-reference.png") for k in ("pk_wood_plate", "pk_parchment", "pk_btn_green", "pk_btn_dark", "pk_icon_round", "pk_count_tab", "pk_patron_slot", "pk_score_frame", "pk_banner_l", "pk_banner_r"))},
+    # Run Over skin per Card Set (keys <setid>__<piece>): edits of the Ice Run Over target, cut from magenta, medium quality.
+    "runover_skin": {"quality": "medium", "style_key": "runover_skin_style", "transparent": True, "size": "1536x1024",
+                     "references": dict((_s + "__" + _p, "art-wip/runover_ref_ice.png") for _s in ("winter_evening",) for _p in ("frame", "crest", "banner", "facts", "inset", "ribbon", "pill", "btn_primary", "btn_secondary", "icons_facts", "icons_btns"))},
     "concept_t_faces": {"quality": "low", "style_key": "ctf_style", "transparent": True, "size": "1024x1536", "references": {}},
     "hud_kit": {"quality": "medium", "style_key": "hud_kit_style", "transparent": True, "sizes": {}, "references": {}},
     # Logo: wordmark candidates (the model has no 4:1 size, so 1536x1024 with the line centred; crop to the alpha box after cutout) and a square emblem.
