@@ -100,12 +100,22 @@ end
 -- Items are { category } for a whole category or { category, key } for one image.
 -- Timings are printed ("[ArtLoad] ...") so slow phases show up in the Studio output.
 -- Roblox-only (ContentProvider); a no-op under the plain-Lua test runner.
+-- Allowlists: a category in the plan loads only the keys a live screen reads (Tests/ArtPreloadTests proves it). Keys no screen reads any
+-- more (old per-set backdrops, the Sidebar kit leftovers, unused menu medallions) stay in their maps but are never fetched.
+-- Item form { category, only = { key, ... } } loads just those keys.
+local HUD_LIVE = { "coin_purse", "discard_bin", "flourish_divider", "hands_cards", "sidebar_board", "target_score" }
+local MENU_ICONS_LIVE = { "boss_rush", "daily", "how_to_play", "invite", "menu_bookshelf", "menu_coinjar", "menu_dicecup", "menu_jukebox", "menu_lantern_fg",
+	"menu_maptable", "menu_sign_play", "news", "quests", "road_ahead", "rule_ban", "seed", "store", "tutorial", "weekly" }
 ContentArt.PreloadPlan = {
-	{ name = "menu",     delay = 0, items = { { "backgrounds", "menu_bg" }, { "menu_icons" } } },
-	{ name = "gameplay", delay = 2, items = { { "hud" }, { "backgrounds" } } },
-	{ name = "cosmetics", delay = 3, items = { { "card_backs" }, { "packs" }, { "tutorial_icons" } } },
-	{ name = "collection", delay = 2, deferred = true, items = { { "patrons" }, { "recipes" }, { "boss_rounds" }, { "house_passes" }, { "titles" } } },
-	{ name = "account", delay = 5, deferred = true, items = { { "rank_medals" }, { "quests" }, { "stakes" }, { "challenges" }, { "store_bundles" }, { "events" }, { "discoveries" }, { "endless_rules" }, { "seasons" }, { "legend" }, { "spectate" } } },
+	{ name = "menu",     delay = 0, items = { { "backgrounds", "menu_bg" }, { "menu_icons", only = MENU_ICONS_LIVE } } },
+	{ name = "gameplay", delay = 2, items = { { "hud", only = HUD_LIVE }, { "backgrounds", only = { "round_select_bg", "shop_counter_bg", "shop_bg", "game_over_win_bg", "game_over_lose_bg" } } } },
+	-- the equipped back is what the first table shows; the other 35 backs wait for the deferred phase below
+	{ name = "cosmetics", delay = 3, items = { { "card_backs", "classic" } } },
+	-- panel backdrops, the other card backs, pack and tutorial pictures: wanted only once a panel opens, so after the first Play press
+	{ name = "collection", delay = 1, deferred = true, items = { { "card_backs" }, { "packs" }, { "tutorial_icons" }, { "backgrounds", only = { "challenge_bg", "collection_bg", "how_to_play_bg", "run_setup_bg", "settings_bg" } } } },
+	-- (the Collection phase of old, patrons, recipes, boss rounds, house passes and titles, about 340 images, is gone: Client/CollectionWarm
+	-- warms the same lists on the first hover or press of a Collection or Tome button and the Collection loads its open tab itself)
+	{ name = "account", delay = 5, deferred = true, items = { { "rank_medals" }, { "quests" }, { "stakes" }, { "challenges" }, { "store_bundles" }, { "events" }, { "discoveries" }, { "endless_rules" }, { "seasons", only = { "season_harvest_moon", "season_winter_welcome" } }, { "legend" }, { "spectate", only = { "cheer", "clap", "fire", "gasp", "heart", "laugh" } } } },
 }
 -- Categories left out of the plan on purpose: scenes (39 large images), map_* and fx
 -- (Journey map), rooms. They load on demand through ContentArt.preload.
@@ -128,6 +138,8 @@ function ContentArt.collectUrls(items)
 		elseif type(map) == "table" then
 			if item[2] then
 				add(map[item[2]])
+			elseif item.only then
+				for _, k in ipairs(item.only) do add(map[k]) end
 			else
 				-- sorted keys keep the order stable between runs
 				local keys = {}
@@ -138,6 +150,27 @@ function ContentArt.collectUrls(items)
 		end
 	end
 	return urls
+end
+
+-- Every { category, key } the plan asks for (whole categories expanded), for the "every preloaded key is read" test. Pure.
+function ContentArt.planKeys()
+	local out = {}
+	for _, phase in ipairs(ContentArt.PreloadPlan) do
+		for _, item in ipairs(phase.items) do
+			local map = ContentArt[item[1]]
+			if item[1] == "patrons" or type(map) ~= "table" then
+				-- patrons are keyed through Engine/PatronImage; not in the plan any more
+			elseif item[2] then
+				out[#out + 1] = { item[1], item[2], phase.name }
+			else
+				local keys = {}
+				if item.only then for _, k in ipairs(item.only) do keys[#keys + 1] = k end else for k in pairs(map) do keys[#keys + 1] = k end end
+				table.sort(keys)
+				for _, k in ipairs(keys) do out[#out + 1] = { item[1], k, phase.name } end
+			end
+		end
+	end
+	return out
 end
 
 local requested = {} -- url -> true once a load was started for it
@@ -184,7 +217,7 @@ function ContentArt.preload(items, label, opts)
 end
 
 -- Background loader: runs the eager phases once, in order, never blocking whatever is on screen.
--- Phases marked deferred (the Collection and the account screens, about 400 images) wait for
+-- Phases marked deferred (the panel art and the account screens) wait for
 -- ContentArt.releaseDeferred(): the first Play press (the table is already drawn), or an idle fallback.
 -- The Collection loads its own open tab, so deferring it never leaves a tab empty.
 local preloadStarted = false
