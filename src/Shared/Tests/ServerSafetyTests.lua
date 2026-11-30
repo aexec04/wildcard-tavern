@@ -117,4 +117,49 @@ table.insert(tests, { name = "Version guard: an older build never loads, trims o
 	expectEqual(type(PlayerProfile.migrate({ tavernXp = "lots" }).tavernXp), "number")
 end })
 
+table.insert(tests, { name = "Load retries: about 20 s of backoff while another server holds the lease, a slow release still loads the real save, and a never released lease writes nothing", fn = function()
+	local SaveLock = require(script.Parent.Parent.Engine.SaveLock)
+	local FriendlyErrors = require(script.Parent.Parent.Engine.FriendlyErrors)
+	local total = 0
+	for _, d in ipairs(SaveLock.RETRY_DELAYS) do total = total + d end
+	assert(total >= 18 and total <= 22, "the schedule totals about 20 s, got " .. total)
+	assert(SaveLock.RETRY_DELAYS[#SaveLock.RETRY_DELAYS] <= 8, "no single wait is long")
+	assert(FriendlyErrors.message("loading"):find("Loading your save", 1, true), "the loading line exists")
+	expectEqual(FriendlyErrors.retryable("loading"), false)
+	-- an injected clock the fake wait advances; the old server lets go of the lease at t = 1011 (a slow release)
+	local clock = 1000
+	local function now() return clock end
+	local function wait(sec) clock = clock + sec end
+	local function store(releaseAt)
+		local f = { writes = 0, value = { stats = { runs = 5 }, sessionLock = { jobId = "OLD", t = 1000 } } }
+		function f:UpdateAsync(_, fn)
+			if releaseAt and clock >= releaseAt then self.value.sessionLock = nil end
+			local new = fn(self.value)
+			if new ~= nil then self.value = new self.writes = self.writes + 1 end
+		end
+		return f
+	end
+	local retries = {}
+	local s = store(1011)
+	local status, stored = SaveLock.load(s, "k", "NEW", now, SaveLock.RETRY_DELAYS, wait, nil, function(attempt) retries[#retries + 1] = attempt end)
+	expectEqual(status, "ok", "the real save loads once the old server lets go")
+	expectEqual(stored.stats.runs, 5, "and it is the real profile, not a blank one")
+	expectEqual(s.value.sessionLock.jobId, "NEW")
+	assert(#retries >= 1, "the loading callback ran before the wait")
+	assert(clock - 1000 <= total, "it stopped waiting as soon as it loaded")
+	-- the old server never lets go (a live lease): after the whole schedule it gives up with "locked", nothing written
+	clock = 1000
+	local held = store(nil)
+	held.value.sessionLock.t = 1000
+	status = SaveLock.load(held, "k", "NEW", now, SaveLock.RETRY_DELAYS, wait)
+	expectEqual(status, "locked")
+	expectEqual(held.writes, 0)
+	expectEqual(held.value.stats.runs, 5)
+	expectEqual(clock - 1000, total, "it waited the whole schedule")
+	-- a throwing callback never breaks the load
+	clock = 1000
+	status = SaveLock.load(store(1003), "k", "NEW", now, SaveLock.RETRY_DELAYS, wait, nil, function() error("ui broke") end)
+	expectEqual(status, "ok")
+end })
+
 return tests

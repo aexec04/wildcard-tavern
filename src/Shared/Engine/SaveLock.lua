@@ -12,7 +12,9 @@
 local SaveLock = {}
 
 SaveLock.LEASE = 300 -- seconds; autosave runs every 120s, so a live server always renews well inside this
-SaveLock.RETRY_DELAYS = { 1, 2, 4 } -- seconds to wait before attempts 2, 3 and 4 of a load
+-- Seconds to wait before attempts 2 to 7 of a load: 21 s in all, so a server hop where the old server is slow to release
+-- the lease (or a slow DataStore) still ends with the real save loaded instead of an unsaved session.
+SaveLock.RETRY_DELAYS = { 1, 2, 3, 4, 5, 6 }
 SaveLock.RENEW_EVERY = 75 -- seconds between lease renewals while a player is in the server (well under LEASE)
 SaveLock.RENEW_JITTER = 15 -- +/- seconds, so every player on a server does not renew in the same second
 SaveLock.SAVE_RETRY_DELAYS = { 1, 2 } -- seconds to wait before attempts 2 and 3 of the final save on leave or shutdown
@@ -65,7 +67,8 @@ end
 -- `delays` are the waits before each retry, `wait` the sleep function.
 -- `guard` (optional) is called with the stored table and may return a reason string (for example "newer": written by a
 -- newer build); the load then returns that reason, claims nothing and writes nothing.
-function SaveLock.load(store, key, jobId, now, delays, wait, guard)
+-- `onRetry(attempt, status)` (optional) is called before each wait, so the server can show "Loading your save".
+function SaveLock.load(store, key, jobId, now, delays, wait, guard, onRetry)
 	local status, stored = "locked", nil
 	for attempt = 1, #delays + 1 do
 		local claimed, corrupt, old0, blocked = false, false, nil, nil
@@ -101,6 +104,9 @@ function SaveLock.load(store, key, jobId, now, delays, wait, guard)
 		end
 		status = ok and "locked" or "error"
 		if attempt <= #delays then
+			if onRetry then
+				pcall(onRetry, attempt, status)
+			end
 			wait(delays[attempt])
 		end
 	end

@@ -10,6 +10,7 @@
 	FriendlyErrorFX.watchState(state)        shows the save line once when the server says progress will not save
 	FriendlyErrorFX.expect(token, retryFn)   a server reply is expected: no state arrives in 6 s, a "rejected" toast shows
 	FriendlyErrorFX.arrived()                a state arrived: cancels every pending expectation
+	FriendlyErrorFX.watchLoading()           shows "Loading your save" while the server waits for the save to free up
 ]]
 
 local Players = game:GetService("Players")
@@ -136,6 +137,27 @@ function M.watchState(state)
 		savedWarned = true
 		M.show("save")
 	end
+end
+
+-- The server sets the SaveLoading attribute while a slow load waits for another server to release the save: show the
+-- "Loading your save" line until it clears (the toast re-shows every few seconds, the cooldown keeps it from stacking).
+function M.watchLoading()
+	local lp = Players.LocalPlayer
+	if not lp then return end
+	local running = false
+	local function check()
+		if running or lp:GetAttribute("SaveLoading") ~= true then return end
+		running = true
+		task.spawn(function()
+			while lp:GetAttribute("SaveLoading") == true do
+				M.show("loading")
+				task.wait(FE.HOLD + 0.1)
+			end
+			running = false
+		end)
+	end
+	lp:GetAttributeChangedSignal("SaveLoading"):Connect(check)
+	check()
 end
 
 local wd = Watchdog.new(6)

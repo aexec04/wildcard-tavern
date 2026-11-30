@@ -203,7 +203,11 @@ local SaveHealth = { newer = {} } -- save lease helpers in one local (the file i
 -- profile, but saveBlocked is set so that profile can never overwrite the real save.
 local function loadProfile(player)
 	local delays = RunService:IsStudio() and {} or SaveLock.RETRY_DELAYS
-	local status, stored = SaveLock.load(ProfileStore, profileKey(player), game.JobId, os.time, delays, task.wait, PlayerProfile.versionGuard)
+	-- A load that has to wait (the old server is slow to release the lease) tells the client "Loading your save" through
+	-- this attribute until it ends. Never a blank profile in the meantime: the player has no session until this returns.
+	local function showLoading() player:SetAttribute("SaveLoading", true) end
+	local status, stored = SaveLock.load(ProfileStore, profileKey(player), game.JobId, os.time, delays, task.wait, PlayerProfile.versionGuard, showLoading)
+	player:SetAttribute("SaveLoading", nil)
 	if status == "newer" then
 		SaveHealth.newer[player] = true
 	end

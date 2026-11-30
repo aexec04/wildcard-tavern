@@ -26,6 +26,7 @@ M.MESSAGES = {
 	offline = "Connection lost. Check your internet and try again.",
 	stuck = "That took too long, so we reset the screen.",
 	busy = "One moment, the tavern is catching up.",
+	loading = "Loading your save...",
 	generic = "Something went wrong. Please try again.",
 }
 

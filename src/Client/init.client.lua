@@ -2991,6 +2991,8 @@ do
 	guard(MenuScreen.menuWeeklyChallengeButton, true)
 end
 
+task.spawn(function() pcall(function() require(script.FriendlyErrorFX).watchLoading() end) end) -- "Loading your save" while a slow load waits
+
 StateUpdatedRemote.OnClientEvent:Connect(function(state)
 	pcall(function() -- a reply arrived: nothing is pending, and a save that cannot happen is told once in plain words
 		local fe = require(script.FriendlyErrorFX)
