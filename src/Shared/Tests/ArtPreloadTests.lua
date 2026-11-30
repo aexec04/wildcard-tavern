@@ -53,6 +53,7 @@ table.insert(tests, { name = "Art preload: every preloaded key is read somewhere
 	for _, k in ipairs(CA.planKeys()) do
 		local cat, key = k[1], k[2]
 		local ok = corpus:find("[\"']" .. key:gsub("%p", "%%%0") .. "[\"']") ~= nil
+		if not ok then ok = corpus:find("%." .. key:gsub("%p", "%%%0") .. "%f[^%w_]") ~= nil end -- BackgroundArt.shop_bg style reads
 		if not ok and COMPUTED[cat] then ok = COMPUTED[cat](key) end
 		if not ok then dead[#dead + 1] = cat .. "." .. key end
 	end

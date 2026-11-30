@@ -112,7 +112,7 @@ ContentArt.PreloadPlan = {
 	-- the equipped back is what the first table shows; the other 35 backs wait for the deferred phase below
 	{ name = "cosmetics", delay = 3, items = { { "card_backs", "classic" } } },
 	-- panel backdrops, the other card backs, pack and tutorial pictures: wanted only once a panel opens, so after the first Play press
-	{ name = "collection", delay = 1, deferred = true, items = { { "card_backs" }, { "packs" }, { "tutorial_icons" }, { "backgrounds", only = { "challenge_bg", "collection_bg", "how_to_play_bg", "run_setup_bg", "settings_bg" } } } },
+	{ name = "collection", delay = 2, deferred = true, items = { { "card_backs" }, { "packs" }, { "tutorial_icons" }, { "backgrounds", only = { "challenge_bg", "collection_bg", "how_to_play_bg", "run_setup_bg", "settings_bg" } } } },
 	-- (the Collection phase of old, patrons, recipes, boss rounds, house passes and titles, about 340 images, is gone: Client/CollectionWarm
 	-- warms the same lists on the first hover or press of a Collection or Tome button and the Collection loads its open tab itself)
 	{ name = "account", delay = 5, deferred = true, items = { { "rank_medals" }, { "quests" }, { "stakes" }, { "challenges" }, { "store_bundles" }, { "events" }, { "discoveries" }, { "endless_rules" }, { "seasons", only = { "season_harvest_moon", "season_winter_welcome" } }, { "legend" }, { "spectate", only = { "cheer", "clap", "fire", "gasp", "heart", "laugh" } } } },

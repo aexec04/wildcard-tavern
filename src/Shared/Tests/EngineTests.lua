@@ -18962,7 +18962,8 @@ table.insert(tests, { name = "Left HUD: 5, 6 and 7 Patron seats fit one row; a l
 	local side = read("src/Client/Sidebar.lua")
 	if side then expectTrue(side:find("SeatFit", 1, true) ~= nil and side:find("fitSeats", 1, true) ~= nil, "Sidebar sizes seats with SeatFit") end
 	local rs = read("src/Client/RoundSelect.lua")
-	if rs then expectTrue(rs:find("BossRuleFit", 1, true) ~= nil, "Round Select lifts the labels by BossRuleFit") end
+	local rsIcon = read("src/Client/RoundSelectRuleIcon.lua")
+	if rs then expectTrue(rs:find("BossRuleFit", 1, true) ~= nil or (rsIcon and rsIcon:find("BossRuleFit", 1, true) ~= nil), "Round Select lifts the labels by BossRuleFit") end
 	local pv = read("src/Client/PatronVoice.lua")
 	if pv then expectTrue(pv:find("SidebarBoard", 1, true) ~= nil, "the Patron bubble opens beside the HUD column") end
 end })
@@ -30269,7 +30270,7 @@ table.insert(tests, { name = "Shelf cards: a pack's plate shows a name that fits
 	if not (shop and cards) then return end
 	expectTrue(shop:find("ribbon = Packs.shelfName(pack.name)", 1, true) ~= nil, "the shelf uses the short name")
 	expectTrue(shop:find('kind = "pack", layoutOrder = index, name = pack.name,', 1, true) ~= nil, "the tooltip keeps the full name")
-	expectTrue(cards:find('Text = spec.ribbon or spec.name or "",', 1, true) ~= nil)
+	expectTrue(cards:find('local nameText = spec.ribbon or spec.name or ""', 1, true) ~= nil)
 	expectTrue(shop:find('badge = "PASS"', 1, true) ~= nil, "a House Pass card is tagged PASS")
 	expectTrue(shop:find('badge = "VOUCHER"', 1, true) == nil, "not with another game's word")
 end })
@@ -43745,7 +43746,7 @@ table.insert(tests, { name = "PatronCardSpec: Draft, Counter and seats share one
 			local f = io.open(file, "r")
 			if f then
 				local src = f:read("*a"); f:close()
-				expectTrue(src:find("PatronCardSpec.NAME", 1, true) ~= nil, file .. " uses the shared name range")
+				expectTrue(src:find("PatronCardSpec.NAME", 1, true) ~= nil or src:find("PatronCardSpec.fitNameSize", 1, true) ~= nil, file .. " uses the shared name range")
 				expectTrue(src:find("PatronCardSpec.RARITY_SIZE", 1, true) ~= nil, file .. " uses the shared rarity size")
 			end
 		end
@@ -43832,7 +43833,7 @@ table.insert(tests, { name = "PatronCardSpec: Counter art is a clipped Crop wind
 	if shop then
 		expectTrue(shop:find("ClipsDescendants = true", 1, true) ~= nil, "Counter portrait window is clipped")
 		expectTrue(shop:find("Enum.ScaleType.Crop", 1, true) ~= nil, "Counter portrait is cropped")
-		expectTrue(shop:find("PatronCardSpec.NAME.min, PatronCardSpec.NAME.max", 1, true) ~= nil, "Counter name range is the shared one")
+		expectTrue(shop:find("PatronCardSpec.NAME.min, PatronCardSpec.NAME.max", 1, true) ~= nil or shop:find("PatronCardSpec.fitNameSize", 1, true) ~= nil, "Counter name range is the shared one")
 	end
 	if choice then
 		expectTrue(choice:find("Enum.ScaleType.Crop", 1, true) ~= nil, "Patron pick portrait is cropped")
@@ -55527,6 +55528,7 @@ table.insert(tests, { name = "Round Select live readability: the three cards at 
 	local map = setmetatable({}, { __index = function(_, n) local ok, m = pcall(function() return require(Engine[n]) end) if ok then return m end return nil end })
 	st.services.ReplicatedStorage = { WaitForChild = function() return { WaitForChild = function() return FakeGui.folder(map) end } end }
 	st.services.ReplicatedStorage.Shared = { Engine = setmetatable({}, { __index = function(_, n) return { __module = map[n], __name = n } end }) }
+	stubs.RoundSelectRuleIcon = FakeGui.load("src/Client/RoundSelectRuleIcon.lua", env) -- the real badge and label lift, so the readability audit still sees the lifted labels
 	local RoundSelect = FakeGui.load("src/Client/RoundSelect.lua", env)
 	local found = {}
 	for _, size in ipairs({ { 1920, 957 }, { 1280, 720 }, { 800, 450 } }) do

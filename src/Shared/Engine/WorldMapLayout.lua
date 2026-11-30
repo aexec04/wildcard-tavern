@@ -246,6 +246,12 @@ function WorldMapLayout.compute(opts)
 		end
 		if not placedY then -- no free spot: take the preferred one (the layout test flags this case)
 			placedX, placedY = pp.x + math.floor(spacing * 0.5), math.max(lo, math.min(hi, pp.y + want * step))
+			-- a band too short for two branches above and below the road: the second branch moves right, 24 px clear of the first, instead of on top of it
+			for _, other in ipairs(sideBoxes) do
+				if math.abs(other.x0 + drawn / 2 - placedX) < drawn + 24 and math.abs(other.y0 + drawn / 2 - placedY) < drawn + 24 then
+					placedX = other.x1 + 24 + drawn / 2
+				end
+			end
 		end
 		side[id] = { x = placedX, y = placedY, parent = stop.parent, compact = compact or nil }
 		boxes[#boxes + 1] = WorldMapLayout.box("side", placedX, placedY, nodeSize, nil, compact)

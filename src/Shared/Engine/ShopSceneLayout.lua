@@ -726,8 +726,8 @@ function ShopSceneLayout.rects(W, H, counts)
 		local total = nOffers + nPacks
 		local gap = 8
 		out.bandX0, out.bandX1 = 8, math.floor(W - 8)
-		local top = tabsBottom + 6
-		local bottom = stripY - 8 - ShopSceneLayout.SHORT_PILL
+		local top = tabsBottom + 3 -- 3 px gaps (not 6 and 8): at 800x360 the row is height limited and the cards must stay 110 px wide
+		local bottom = stripY - 5 - ShopSceneLayout.SHORT_PILL
 		local cardH = math.min(bottom - top, ((W - 16 - gap * (total - 1)) / total) / ShopSceneLayout.CARD_RATIO)
 		local cardW = cardH * ShopSceneLayout.CARD_RATIO
 		local x0 = (W - (cardW * total + gap * (total - 1))) / 2

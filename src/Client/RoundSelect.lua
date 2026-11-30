@@ -513,26 +513,7 @@ return function(deps)
 		bossNameLabel.Parent = panel
 		plateOn(bossNameLabel)
 
-		-- Boss rule icon (Engine/BossRuleIcons via Client/BossGlyph): 44 px badge at the left of the name plate; the plate is padded on the left so the name centres in the rest.
-		local ruleIcon = Instance.new("TextLabel")
-		ruleIcon.Name = "BossRuleIcon"
-		ruleIcon.Size = UDim2.fromOffset(44, 44)
-		ruleIcon.AnchorPoint = Vector2.new(0, 0.5)
-		ruleIcon.Position = UDim2.new(0, -50, 0.5, 0) -- the 52 px side padding below shifts the origin; this lands the badge 2 px inside the plate
-		ruleIcon.BackgroundTransparency = 1
-		ruleIcon.Text = ""
-		ruleIcon.Active = false
-		ruleIcon.ZIndex = 12
-		ruleIcon.Visible = false
-		ruleIcon.Parent = bossNameLabel
-		local ruleIconCorner = Instance.new("UICorner")
-		ruleIconCorner.CornerRadius = UDim.new(0, 6)
-		ruleIconCorner.Parent = ruleIcon
-		local namePad = Instance.new("UIPadding")
-		namePad.Name = "RuleIconPad"
-		namePad.PaddingLeft = UDim.new(0, 0)
-		namePad.PaddingRight = UDim.new(0, 0)
-		namePad.Parent = bossNameLabel
+		local ruleIcon, namePad = require(script.Parent.RoundSelectRuleIcon).build(bossNameLabel) -- boss rule badge on the name plate (Client/RoundSelectRuleIcon)
 
 		-- Boss rule text: readable 16px, up to 2 lines, boss panel only (y=358).
 		local bossLabel = Instance.new("TextLabel")
@@ -1036,34 +1017,8 @@ return function(deps)
 					entry.bossLabel.Text = ""
 					entry.bossNameLabel.Text = bossPlateText(entry, '<font size="14" color="rgb(190,215,160)">Rule banned</font>')
 				end
-				do -- the rule icon: the painted or drawn badge of the Night's Boss, none once the rule is banned (its id is blank then) or when Boss Rounds are off
-					local shown = (not bannedCard) and shownBoss and shownBoss.id or nil
-					local okI, drawnI = pcall(function()
-						if not shown then return false end
-						local Icons = require(game:GetService("ReplicatedStorage").Shared.Engine.BossRuleIcons)
-						local line = Icons.line(shown)
-						if line ~= "" and not entry.bossLabel.Text:find("^Rule banned") then entry.bossLabel.Text = line end
-						return require(script.Parent.BossGlyph).apply(entry.ruleIcon, shown, { 246, 196, 70 })
-					end)
-					local on = okI and drawnI == true
-					entry.ruleIcon.Visible = on
-					entry.ruleIcon.BackgroundTransparency = on and 0 or 1
-					entry.namePad.PaddingLeft = UDim.new(0, on and 52 or 0) -- BossRuleIcons.NAME_PAD
-					entry.namePad.PaddingRight = UDim.new(0, 0)
-				end
-				do -- a long rule grows upward: lift the boss name and room labels so nothing is covered or cut
-					local fit = require(game:GetService("ReplicatedStorage").Shared.Engine.BossRuleFit)
-					local okT, bounds = pcall(function()
-						return game:GetService("TextService"):GetTextSize(entry.bossLabel.Text, entry.bossLabel.TextSize, Enum.Font.Gotham, Vector2.new(cardWNow - 20 - 16, 10000))
-					end)
-					local h = okT and (bounds.Y + fit.PAD) or fit.height(fit.lines(entry.bossLabel.Text, entry.bossLabel.TextSize, cardWNow - 36), entry.bossLabel.TextSize)
-					entry.shiftBase0 = entry.shiftBase0 or { entry.shiftBase[1], entry.shiftBase[2] }
-					local lift = cardWNow < CARD_W and math.max(0, h - 60) or fit.extra(h) -- the compact card reserves three 14 px lines
-					if bannedCard then -- no rule text: the room plate settles just above the Target plate, an even gap, off the portrait
-						lift = entry.shiftBase0[2] - (entry.shiftBase[5] - 36 - 8)
-					end
-					entry.shiftBase[1], entry.shiftBase[2] = entry.shiftBase0[1] - lift, entry.shiftBase0[2] - lift
-				end
+				require(script.Parent.RoundSelectRuleIcon).update(entry, (not bannedCard) and shownBoss and shownBoss.id or nil)
+				require(script.Parent.RoundSelectRuleIcon).lift(entry, bannedCard, cardWNow, CARD_W) -- a long rule grows upward: lift the name and room labels
 			else
 				entry.bossLabel.Visible = false
 				entry.bossNameLabel.Visible = false
