@@ -2008,6 +2008,16 @@ local function onPlayerAdded(player)
 		profiles[player] = PlayerProfile.new()
 		saveBlocked[player] = true -- a throw mid-load must never let a blank profile overwrite the real save
 	end
+	if not player.Parent then
+		-- The player left while the load yielded: PlayerRemoving already ran with no profile, so release the lease we just
+		-- claimed (otherwise a quick rejoin finds the save locked for up to SaveLock.LEASE seconds) and drop the leftovers.
+		saveProfile(player, true)
+		saveBlocked[player] = nil
+		lastSaveAt[player] = nil
+		profiles[player] = nil
+		profileDirty[player] = nil
+		return
+	end
 	-- LOGIN STREAK: one check-in per UTC day (a clock error just skips it).
 	local okStreak, streakErr = pcall(function()
 		if LoginStreak.checkIn(profiles[player], LoginStreak.dayNumber(os.time())) then
