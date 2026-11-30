@@ -27,6 +27,7 @@ local ALL = {
 	{ id = "dragon_hearth", name = "The Dragon's Hearth", key = "dragon_hearth", pack = false },
 	{ id = "through_the_trees", name = "Through the Trees", key = "through_the_trees", pack = false },
 	{ id = "would_have_followed", name = "I Would Have Followed", key = "would_have_followed", pack = false },
+	{ id = "folk_tavern", name = "Tavern Folk Melody", key = "folk_tavern", pack = false },
 	{ id = "boss", name = "Boss Theme", key = "boss", pack = false },
 	{ id = "victory_fanfare", name = "Victory Fanfare", key = "victory_fanfare", pack = false },
 	{ id = "shop", name = "Counter Tune", key = "shop", pack = true }, -- the one older track kept for the Music pack
