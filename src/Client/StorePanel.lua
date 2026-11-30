@@ -460,6 +460,7 @@ function StorePanel.init(deps)
 		local st = Instance.new("UIStroke")
 		st.Color = GOLD
 		st.Thickness = 1.5
+		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		st.Parent = b
 		tabButtons[r.id] = b
 		b.MouseButton1Click:Connect(function()
