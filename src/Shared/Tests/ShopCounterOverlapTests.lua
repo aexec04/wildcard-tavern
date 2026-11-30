@@ -74,4 +74,33 @@ table.insert(tests, { name = "Counter: the Your table plate touches no card, or 
 	expectTrue(SL.tableLabelRect(r, 1257, 750) ~= nil, "the plate has a spot on a wide Counter")
 end })
 
+-- The short wide windows (phone landscape, a minimised window) deal ONE row of both kinds: the real card bodies of the Patron row and the
+-- pack row, listed as Client/ShopCards lists them inside their own bands, never lie on one another or on the bottom strip.
+table.insert(tests, { name = "Counter: on short wide windows the Patron cards and the packs sit side by side in one row and never overlap", fn = function()
+	local SL, CS = require(ENGINE.ShopSceneLayout), require(ENGINE.CardShape)
+	for _, s in ipairs({ { 756, 390 }, { 844, 390 }, { 800, 360 }, { 667, 375 }, { 740, 400 }, { 896, 414 } }) do
+		for _, c in ipairs({ { 3, 2 }, { 2, 2 }, { 5, 2 }, { 3, 0 }, { 4, 1 } }) do
+			local W, H = s[1], s[2]
+			local r = SL.rects(W, H, { offers = c[1], packs = c[2] })
+			local sc = SL.cardScales(r)
+			local oS, pS = CS.shape("patron", sc.patron), CS.shape("pack", sc.pack)
+			local rows = SL.rows(r, oS.h + HEAD + 12, pS.h + HEAD + 12)
+			local all = {}
+			local function add(row, shape, n)
+				if not row then return end
+				local x = row.x + (row.w - (n * shape.w + (n - 1) * GAP)) / 2
+				for i = 1, n do all[#all + 1] = { X = x + (i - 1) * (shape.w + GAP), Y = row.y + HEAD, W = shape.w, H = shape.h } end
+			end
+			add(rows.patron, oS, c[1])
+			add(rows.pack, pS, c[2])
+			for i = 1, #all do
+				for j = i + 1, #all do
+					expectTrue(not overlap(all[i], all[j]), string.format("%dx%d Patrons %d packs %d: cards %d and %d overlap", W, H, c[1], c[2], i, j))
+				end
+				expectTrue(all[i].X >= 0 and all[i].X + all[i].W <= W, string.format("%dx%d: card %d inside the width", W, H, i))
+			end
+		end
+	end
+end })
+
 return tests

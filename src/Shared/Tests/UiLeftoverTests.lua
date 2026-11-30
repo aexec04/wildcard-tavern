@@ -23,7 +23,7 @@ table.insert(tests, { name = "Tavern Map: the name plates drawn at their real wi
 		for current = 1, JM.NightCap do
 			local tag = sz[1] .. "x" .. sz[2] .. " Night " .. current
 			local res = Fit.layout(sz[1], sz[2], names, JM.NightCap, nil, current)
-			ok(res.plateMax and res.plateMax <= Route.PLATE_MAX and res.plateMax >= 140, "plateMax in range at " .. tag)
+			ok(res.plateMax and res.plateMax <= Route.PLATE_MAX and res.plateMax >= 120, "plateMax in range at " .. tag)
 			-- the plate the live view draws: Route.plate with the same cap, centred on the node x, below the node
 			local plates = {}
 			for i = 1, #names do
@@ -32,7 +32,7 @@ table.insert(tests, { name = "Tavern Map: the name plates drawn at their real wi
 				ok(plates[i].x0 >= 0 and plates[i].x1 <= res.canvasW, "plate " .. i .. " is inside the canvas at " .. tag)
 			end
 			for i = 1, #names - 1 do
-				ok(plates[i].x1 <= plates[i + 1].x0, "plates " .. i .. " and " .. (i + 1) .. " do not touch at " .. tag .. " (" .. plates[i].x1 .. " vs " .. plates[i + 1].x0 .. ")")
+				ok(plates[i + 1].x0 - plates[i].x1 >= (res.spacing >= 128 and Fit.PLATE_GAP or 0), "plates " .. i .. " and " .. (i + 1) .. " do not touch at " .. tag .. " (" .. plates[i].x1 .. " vs " .. plates[i + 1].x0 .. ")")
 			end
 			ok(Fit.clear(res, names, JM.NightCap), "no node or plate touches another at " .. tag)
 		end
@@ -97,6 +97,26 @@ table.insert(tests, { name = "Menu: New Run (the foot of the Deal Me In frame) n
 		end
 	end
 	ok(checked > 0, "some window sizes really have strip buttons")
+end })
+
+table.insert(tests, { name = "Counter top: the Tips plate, the tab row, the corner icons and the Next boss plate never touch one another at phone, tablet and wide windows, and the offers start below the Next boss plate", fn = function()
+	local SL = require(Engine.ShopSceneLayout)
+	for _, sz in ipairs({ { 320, 568 }, { 360, 640 }, { 390, 844 }, { 430, 932 }, { 600, 800 }, { 668, 679 }, { 756, 679 }, { 834, 679 }, { 844, 390 }, { 1024, 768 }, { 1280, 720 }, { 1920, 957 } }) do
+		local W, H = sz[1], sz[2]
+		local tag = W .. "x" .. H
+		local r = SL.rects(W, H, { offers = 3, packs = 2 })
+		ok(r.purse and r.icons and r.tabs and r.nextBoss, "rects exist at " .. tag)
+		ok(r.purse.x >= 0 and r.purse.x + r.purse.w <= W, "the Tips plate is on screen at " .. tag)
+		ok(not SL.touches(r.purse, r.tabs, 0), "Tips plate clears the tab row at " .. tag)
+		ok(not SL.touches(r.purse, r.icons, 0), "Tips plate clears the corner icons at " .. tag)
+		ok(not SL.touches(r.nextBoss, r.icons, 0), "Next boss plate clears the corner icons at " .. tag)
+		if not (r.short and H < SL.TIGHT_BELOW) then
+			ok(not SL.touches(r.purse, r.nextBoss, 0), "Tips plate clears the Next boss plate at " .. tag)
+			for i, o in ipairs(r.offers) do
+				ok(o.y >= r.nextBoss.y + r.nextBoss.h or o.x + o.w <= r.nextBoss.x or o.x >= r.nextBoss.x + r.nextBoss.w, "offer " .. i .. " starts below the Next boss plate at " .. tag)
+			end
+		end
+	end
 end })
 
 return tests

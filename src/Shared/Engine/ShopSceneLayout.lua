@@ -185,6 +185,12 @@ function ShopSceneLayout.inside(r, area)
 	return r.x >= area.x and r.y >= area.y and r.x + r.w <= area.x + area.w and r.y + r.h <= area.y + area.h
 end
 
+-- True when rect a comes within pad px of rect b (or lies over it).
+function ShopSceneLayout.touches(a, b, pad)
+	pad = pad or 0
+	return a.x < b.x + b.w + pad and b.x < a.x + a.w + pad and a.y < b.y + b.h + pad and b.y < a.y + a.h + pad
+end
+
 -- Phones: portrait or very narrow play areas.
 function ShopSceneLayout.isPhone(W, H)
 	return W < 600 or W < H
@@ -583,6 +589,28 @@ function ShopSceneLayout.rects(W, H, counts)
 	out.tabs = rect((W - tabsW) / 2, 2, tabsW, ShopSceneLayout.MIN_TOUCH) -- a touch target: at least 44 px tall
 	local bossW = clamp(W * 0.32, 240, ShopSceneLayout.BOSS_MAX_W) -- 614 at 1920, narrower on small screens so it stays clear of the corner toast stack
 	out.nextBoss = rect((W - bossW) / 2, 2 +ShopSceneLayout.MIN_TOUCH + ShopSceneLayout.TAB_GAP, bossW, ShopSceneLayout.BOSS_H) -- BOSS_H is the painted plate's height (ShopStage draws it at this rect, so nothing sticks out into the offers)
+	-- The Tips plate (Client/ShopPurse) and the three corner icons (Engine/GearMenu quick rects) share the top with the tabs and the Next
+	-- boss plate: the plate stays top right, drops under the tabs when the tab row reaches it, and the Next boss plate steps below
+	-- whatever row it would touch, so a narrow window stacks them instead of laying them over each other.
+	local tight = short and H < ShopSceneLayout.TIGHT_BELOW
+	local purseW, purseH = phone and 150 or 170, 44
+	local qr = require(script.Parent:WaitForChild("GearMenu")).quickRects(W, H)
+	out.icons = rect(qr.speaker.x, qr.speaker.y, qr.tome.x + qr.tome.w - qr.speaker.x, qr.speaker.h)
+	out.purse = rect(W - 16 - purseW, 6, purseW, purseH)
+	if not tight and ShopSceneLayout.touches(out.purse, out.tabs, 8) then
+		local room = W - 8 - (out.icons.x + out.icons.w + 6) -- beside the corner icons on that row
+		purseW = math.max(110, math.min(purseW, room))
+		out.purse = rect(W - 8 - purseW, out.nextBoss.y, purseW, purseH)
+	end
+	if not tight then
+		local clearY = 0
+		if ShopSceneLayout.touches(out.nextBoss, out.purse, 8) then clearY = math.max(clearY, out.purse.y + out.purse.h) end
+		if ShopSceneLayout.touches(out.nextBoss, out.icons, 8) then clearY = math.max(clearY, out.icons.y + out.icons.h) end
+		if clearY > 0 then -- its own row now: the whole width, so a long boss rule reads in two lines
+			local bw = math.min(W - 16, ShopSceneLayout.BOSS_MAX_W)
+			out.nextBoss = rect((W - bw) / 2, clearY + 6, bw, out.nextBoss.h)
+		end
+	end
 	local tabsBottom = out.nextBoss.y + out.nextBoss.h
 
 	local leaveW, leaveH = clamp(W * 0.14, 110, 220), 64
@@ -694,6 +722,14 @@ function ShopSceneLayout.rects(W, H, counts)
 				out.packs[k - nOffers] = r
 			end
 		end
+		-- ONE row of both kinds: Client/ShopCards centres each kind in its own band, so each band is only as wide as its own cards (without
+		-- these the Patron row and the pack row both centred over the whole width and lay on one another at 756 x 390)
+		local function bandOf(list)
+			if not list[1] then return nil end
+			local last = list[#list]
+			return { x0 = list[1].x - ShopSceneLayout.ROW_PAD, x1 = last.x + last.w + ShopSceneLayout.ROW_PAD }
+		end
+		out.patronBand, out.packBand = bandOf(out.offers), bandOf(out.packs)
 		out.marlo = rect(8, stripY, S * ShopSceneLayout.MARLO_RATIO, S)
 		local by = stripY + (S - T) / 2
 		local ledger = rect(out.leave.x - 8 - 10 - 64, by, 64, T) -- the Haggle hit area reaches 10 px past the book each side

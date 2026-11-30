@@ -30749,7 +30749,7 @@ table.insert(tests, { name = "Menu on a very wide screen: the card table stays a
 	expectTrue(hot:find("plaque.Position = UDim2.new(0.5, 0, 1, -66)", 1, true) ~= nil and hot:find("plaque.Size = UDim2.fromOffset(340, 64)", 1, true) ~= nil,
 		"the sign the rule is sized for: 340 wide, 64 tall, 66 above the frame's bottom (New Run 56 plus a 10 px gap)")
 	expectTrue(hot:find('setMode(button, "plaque", Z_SCENE + 2, UDim2.fromOffset(220, 56))', 1, true) ~= nil, "New Run is 56 px under it")
-	expectTrue(hot:find('if hs.id == "play" and b > h - 24 then', 1, true) ~= nil, "and the 24 px margin under New Run")
+	expectTrue(hot:find('if hs.id == "play" then', 1, true) ~= nil and hot:find("playBottomLimit(w, h)", 1, true) ~= nil and hot:find("(h - 24)", 1, true) ~= nil, "and the 24 px margin under New Run (a narrow window lifts it above the strip buttons)")
 end })
 
 table.insert(tests, { name = "True Wildcard in the reveal: its ghost shows the card it locks in as, never the hidden card it was dealt as, and the banner can be read", fn = function()
@@ -57838,14 +57838,21 @@ end })
 for _, t in ipairs(require(script.Parent.LayoutSweep)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.PanelClickTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.RunOverSkinTests)) do table.insert(tests, t) end
-for _, t in ipairs(require(script.Parent.RecipeShelfTests)) do table.insert(tests, t) end
+for _, t in ipairs(require(script.Parent.StorePolishTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.FullScreenSkinTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.RoundStripTests)) do table.insert(tests, t) end -- the one Round Select strip (Tests/RoundStripTests)
+for _, t in ipairs(require(script.Parent.UiLeftoverTests)) do table.insert(tests, t) end -- Nov 28 sweep leftovers: map plates, tab ribbons, menu props (Tests/UiLeftoverTests)
 for _, t in ipairs(require(script.Parent.ShopkeeperActsTests)) do table.insert(tests, t) end
+for _, t in ipairs(require(script.Parent.RecipeShelfTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ShopPropsTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ShopCounterOverlapTests)) do table.insert(tests, t) end
 
 return tests
+
+
+
+
+
 
 
 

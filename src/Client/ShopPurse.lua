@@ -9,16 +9,29 @@ local ShopPurse = {}
 
 local NAME = "PursePlate"
 
+local function place(shopFrame, plate)
+	-- where the Counter layout puts it: top right, or under the tabs on a narrow window (Engine/ShopSceneLayout purse)
+	local size = shopFrame.AbsoluteSize
+	if size.X > 0 and size.Y > 0 then
+		local ok, r = pcall(function() return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ShopSceneLayout")).rects(size.X, size.Y).purse end)
+		if ok and r then
+			plate.Position = UDim2.fromOffset(r.x, r.y)
+			plate.Size = UDim2.fromOffset(r.w, r.h)
+		end
+	end
+end
+
 function ShopPurse.update(shopFrame, tips)
 	local plate = shopFrame:FindFirstChild(NAME)
 	if not plate then
 		local Kit = require(script.Parent.TavernKit)
 		plate = Kit.pill(shopFrame, "", "wood")
 		plate.Name = NAME
-		plate.AnchorPoint = Vector2.new(1, 0)
+		plate.AnchorPoint = Vector2.new(0, 0)
 		plate.Size = UDim2.fromOffset(170, 44)
-		plate.Position = UDim2.new(1, -16, 0, 6)
+		plate.Position = UDim2.fromOffset(shopFrame.AbsoluteSize.X - 186, 6)
 		plate.ZIndex = 12
+		shopFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() place(shopFrame, plate) end)
 		local word = plate:FindFirstChild("Word")
 		if word then word.TextSize = 20; word.ZIndex = 14 end
 		pcall(function()
@@ -29,6 +42,7 @@ function ShopPurse.update(shopFrame, tips)
 			end
 		end)
 	end
+	place(shopFrame, plate)
 	local word = plate:FindFirstChild("Word")
 	if word then word.Text = string.format("Tips  %d", math.floor(tips or 0)) end
 	return plate

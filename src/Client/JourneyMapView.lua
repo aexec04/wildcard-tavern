@@ -863,7 +863,7 @@ return function(deps)
 			local size = node.ntype == "boss" and bossSize or (index == currentNode and currentSize or nodeSize) -- the boss node is larger, the current one next
 			node.button.Size = UDim2.fromOffset(size, size)
 			node.icon.TextSize = math.floor(size * 0.45)
-			local plate = RouteRules.plate(info.name, node.name.TextSize, RouteRules.PLATE_MAX) -- never wider than 180 px, two lines at most
+			local plate = RouteRules.plate(info.name, node.name.TextSize, fit.plateMax or RouteRules.PLATE_MAX) -- never wider than the gap between two stops (MapFit.plateMax, 180 at most), two lines
 			local fits = not plate.wrap
 			local labelH = plate.h
 			if fits then -- plate = text plus 12 px each side, sized by the engine (AutomaticSize), centred
@@ -881,6 +881,12 @@ return function(deps)
 				node.name.TextWrapped = true
 				node.name.TextXAlignment = Enum.TextXAlignment.Center
 				node.name.Size = UDim2.fromOffset(plate.w, labelH)
+				local pad = node.name:FindFirstChildOfClass("UIPadding") -- a wrapped plate keeps 8 px of air each side so a one line name never touches the edge
+				if not pad then
+					pad = Instance.new("UIPadding")
+					pad.Parent = node.name
+				end
+				pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 8), UDim.new(0, 8)
 			end
 			-- Labels always sit BELOW the node (never over its icon or the detail popup above).
 			node.name.AnchorPoint = Vector2.new(0.5, 0)
@@ -944,7 +950,7 @@ return function(deps)
 		end
 		scenery.layout(canvasW, canvasH, minY - nodeSize / 2 - LABEL_GAP - 2 * 21 - 12, maxY + nodeSize / 2 + LABEL_GAP + 2 * 21 + 8 + TAG_H + 16, nodeXs, size.X)
 		fogBand.layout(canvasW, canvasH)
-		worldGraph.layout(canvasW, canvasH, nodeSize, nodePixel)
+		worldGraph.layout(canvasW, canvasH, nodeSize, nodePixel, fit.plateMax)
 		worldDiscoveries.layout(canvasW, canvasH, nodeSize)
 		updateFog(false)
 		placeMarker()
@@ -1603,8 +1609,16 @@ return function(deps)
 			local cap = (st and tonumber(st.nightCap)) or JourneyMap.NightCap
 			if cap and cap < 999 and data.night == cap then keyNight = cap end
 		end
+		local keyBranch = nil -- a region's last Night on the road taken so far says the first clear earns a Key
+		if data.night and data.kind ~= "endless" and not keyNight then
+			local st = deps.getLatestState()
+			pcall(function()
+				local route = st and st.worldRoute
+				keyBranch = route ~= nil and route[data.night] ~= nil and require(Engine:WaitForChild("BossRoom")).branchKeyNote({ night = data.night, round = 3, worldRoute = route, config = { roundsPerNight = 3 } }) ~= nil
+			end)
+		end
 		return MapSelectRules.describe({ name = node.name.Text, -- the chosen road's stop name when the road is picked
-			description = info.description, typeId = node.ntype, state = node.state, target = target, bossLine = bossLine, keyNight = keyNight }),
+			description = info.description, typeId = node.ntype, state = node.state, target = target, bossLine = bossLine, keyNight = keyNight, keyBranch = keyBranch }),
 			mapArt(info.art), info.icon
 	end
 	-- the panel steps down to a strip, then to a tab, when it would cover a node or label (MapSelectRules.pickMode)
