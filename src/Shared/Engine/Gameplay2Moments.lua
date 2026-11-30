@@ -187,9 +187,10 @@ function M.ruleChip(r, w, h, name, rule)
 		return false
 	end
 	local guard = 0
-	-- the tray (slots, Use, Sell, prompt) sits low on the left: lift the chip until it clears every tray plate by 4 px
+	-- the Recipe shelf (cards, Use, Sell) sits low on the left: lift the chip until it clears every shelf plate by 4 px; the tooltip card
+	-- (trayPrompt) opens over the chip only while a Recipe is selected, so it does not push the chip up beside the first Patron seat
 	local function hitsTray(q)
-		for _, k in ipairs({ "traySlot1", "traySlot2", "trayUse", "traySell", "trayPrompt" }) do
+		for _, k in ipairs({ "traySlot1", "traySlot2", "trayUse", "traySell" }) do
 			local t = r[k]
 			if t and q.x < t.x + t.w + 4 and t.x - 4 < q.x + q.w and q.y < t.y + t.h + 4 and t.y - 4 < q.y + q.h then return true end
 		end

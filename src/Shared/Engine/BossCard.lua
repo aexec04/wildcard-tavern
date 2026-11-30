@@ -87,7 +87,7 @@ function M.rawCardRect(r, viewW, viewH)
 	local x, w = pl.x, pl.w
 	if x < M.EDGE then x = M.EDGE; w = pl.w - (M.EDGE - pl.x) end -- 12 px from the screen edge, the right side stays put
 	local top = math.floor(M.PANEL_Y * viewH + 0.5)
-	for _, key in ipairs({ "traySlot1", "traySlot2", "trayUse", "traySell", "trayPrompt" }) do
+	for _, key in ipairs({ "traySlot1", "traySlot2", "trayUse", "traySell" }) do -- the Recipe shelf; its tooltip card (trayPrompt) opens over this panel only while a Recipe is selected
 		local t = r[key]
 		if t then top = math.max(top, t.y + t.h + 6) end
 	end
@@ -97,7 +97,7 @@ function M.rawCardRect(r, viewW, viewH)
 		local try = { x = x, y = top, w = w, h = h }
 		local ok = true
 		for name, rect in pairs(r) do
-			if name ~= "slots" and name ~= "bar" and type(rect) == "table" and rect.x and hit(try, rect) then ok = false end
+			if name ~= "slots" and name ~= "bar" and name ~= "trayPrompt" and type(rect) == "table" and rect.x and hit(try, rect) then ok = false end
 		end
 		for _, s in ipairs(r.slots or {}) do
 			for _, part in ipairs({ s.card, s.label, s.pill }) do if part and hit(try, part) then ok = false end end

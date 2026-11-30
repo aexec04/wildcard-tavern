@@ -487,6 +487,9 @@ function M.install(layer, deps, z)
 		close.Name = "RecipeModalClose"
 		close.ZIndex = z + 43
 		close.MouseButton1Click:Connect(function() back.Visible = false; refresh() end)
+		pcall(function()
+			require(script.Parent.PopupDismiss).attach(back, { panel = win, policy = "dismiss", button = true, close = function() back.Visible = false; refresh() end })
+		end)
 		local head = Instance.new("TextLabel")
 		head.Name = "RecipeModalHeading"
 		head.BackgroundTransparency = 1

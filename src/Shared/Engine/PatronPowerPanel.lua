@@ -93,7 +93,7 @@ local function try(r, viewW, viewH, avoid, x, w0, bottom, top)
 	local plate = { x = x, y = bottom - plateH, w = w, h = plateH }
 	local button = nil
 	for name, rect in pairs(r) do
-		if name ~= "bar" and name ~= "slots" and type(rect) == "table" and rect.x and (hit(plate, rect) or (button and hit(button, rect))) then return nil end
+		if name ~= "bar" and name ~= "slots" and name ~= "trayPrompt" and type(rect) == "table" and rect.x and (hit(plate, rect) or (button and hit(button, rect))) then return nil end
 	end
 	for _, s in ipairs(r.slots) do
 		for _, part in ipairs({ s.card, s.label, s.pill }) do

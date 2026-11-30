@@ -427,7 +427,7 @@ function M.flat(r)
 end
 
 -- bar parts sit inside the bar on purpose
-M.ALLOWED = { ["bar|round"] = true, ["bar|target"] = true, ["bar|tips"] = true, ["play|playCount"] = true, ["discard|discardCount"] = true } -- the count pills are attached to their button
+M.ALLOWED = { ["bar|round"] = true, ["bar|target"] = true, ["bar|tips"] = true, ["play|playCount"] = true, ["discard|discardCount"] = true, ["bossCard|trayPrompt"] = true } -- the count pills are attached to their button; the Recipe tooltip card opens over the Boss card only while a Recipe is selected
 
 function M.overlaps(r)
 	local flat = M.flat(r)

@@ -104,7 +104,7 @@ local function placeAt(r, viewW, viewH, avoid, topAt)
 	local pad = 8
 	local cols = {
 		{ x0 = pad, x1 = r.stage.x - pad }, -- left of the stage
-		{ x0 = r.stage.x + r.stage.w + pad, x1 = viewW - pad }, -- right of it
+		{ x0 = r.stage.x + r.stage.w + pad, x1 = viewW - 12 }, -- right of it, 12 px clear of the right edge
 	}
 	for _, col in ipairs(cols) do
 		local plateW = math.min(math.max(M.PLATE_MIN_W, math.min(360, math.floor(0.19 * viewW + 0.5))), col.x1 - col.x0) -- the mockup plate is 317 of 1672 wide

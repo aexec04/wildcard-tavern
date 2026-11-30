@@ -740,8 +740,15 @@ function ShopSceneLayout.rects(W, H, counts)
 			out.shadows[k] = rect(x + cardW * 0.1, y + cardH - 6, cardW * 0.8, 8)
 		end
 		if nOffers > 0 then y = y + cardH + gap end
+		-- the pack row ends with its price plates SHORT_PILL under the cards: on the tightest phone window (360 x 640) that reaches Next Round,
+		-- so the pack row is centred in the space left of Next Round instead of the whole width (Client/ShopCards centres in packBand)
+		local packX0, packX1 = out.bandX0, out.bandX1
+		if nPacks > 0 and y + cardH + ShopSceneLayout.SHORT_PILL > out.leave.y then
+			packX1 = math.max(packX0 + 1, math.floor(out.leave.x - 4))
+			out.packBand = { x0 = packX0, x1 = packX1 }
+		end
 		for k = 1, nPacks do
-			local x = (W - (cardW * nPacks + 8 * (nPacks - 1))) / 2 + (k - 1) * (cardW + 8)
+			local x = packX0 + math.max(0, ((packX1 - packX0) - (cardW * nPacks + 8 * (nPacks - 1))) / 2) + (k - 1) * (cardW + 8) -- a row wider than its band starts at the band's left edge and scrolls
 			out.packs[k] = rect(x, y, cardW, cardH)
 		end
 		-- bell and ledger sit on the counter's back edge, right of Marlo
@@ -756,6 +763,32 @@ function ShopSceneLayout.rects(W, H, counts)
 			bell = rect(bellX, by, p, p * 0.85),
 			ledger = rect(bellX - extra - 8 - lw - (hitW - lw) / 2, by, lw, p * 0.8),
 		}
+		-- When the card rows rose over the wall (the counter is too low for two rows at SCALE_MIN) they would lie over the bell and the
+		-- ledger, whose hit areas (with their name plates) must stay clickable: the two controls then move to the bottom strip, left of
+		-- Next Round, as on the short window layout.
+		local function propsHitCards()
+			local hits = { ShopSceneLayout.bellHit(out.props.bell, H), ShopSceneLayout.haggleHit(out.props.ledger, H) }
+			for _, list in ipairs({ out.offers, out.packs }) do
+				for _, c in ipairs(list) do
+					for _, hr in ipairs(hits) do
+						if ShopSceneLayout.intersects(hr, c) then return true end
+					end
+				end
+			end
+			return false
+		end
+		if propsHitCards() then
+			local T = ShopSceneLayout.MIN_TOUCH
+			local cardsLow = 0
+			for _, list in ipairs({ out.offers, out.packs }) do
+				for _, c in ipairs(list) do cardsLow = math.max(cardsLow, c.y + c.h + ShopSceneLayout.SHORT_PILL + 2) end -- a price plate hangs under each card
+			end
+			local sy = math.min(math.max(out.leave.y + (out.leave.h - T) / 2, cardsLow), H - 4 - T)
+			local ledger = rect(out.leave.x - 8 - 10 - 64, sy, 64, T) -- the Haggle hit area reaches 10 px past the book each side
+			local hitLeft = ShopSceneLayout.haggleHit(ledger).x
+			local bellExtra = (ShopSceneLayout.REROLL_TAG_W - 48) / 2
+			out.props = { bell = rect(hitLeft - 8 - bellExtra - 48, sy, 48, T), ledger = ledger }
+		end
 		out.light = rect(8, out.surfaceY, W - 16, counterH * 0.4)
 		local bx = out.marlo.x + out.marlo.w + 8
 		out.bubble = rect(bx, out.marlo.y, W - bx - 8, ShopSceneLayout.BUBBLE_H)
