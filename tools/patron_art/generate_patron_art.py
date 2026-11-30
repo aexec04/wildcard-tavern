@@ -79,6 +79,7 @@ CATEGORIES = {
     "shop": ("shop_subjects", "shop", "ShopArt.lua", "Shop"),
     "menu_scene": ("menu_scene_subjects", "menu_scene", "MenuSceneArt.lua", "Menu Scene"),
     "bonds": ("bond_subjects", "bonds", "BondArt.lua", "Bond"),
+    "recipe_shelf": ("recipe_shelf_subjects", "recipe_shelf", "RecipeShelfArt.lua", "Recipe Shelf"),
     "set_panels": ("set_panel_subjects", "set_panels", "SetPanelArt.lua", "Set Panel"),
     "flair_ui": ("flair_ui_subjects", "flair_ui", "FlairUiArt.lua", "Flair UI"),
     "ledger_ui": ("ledger_ui_subjects", "ledger_ui", "LedgerArt.lua", "Ledger"),
@@ -157,6 +158,8 @@ CATEGORY_OPTS = {
     # shop_counter is a wide strip; the rest are single objects or portraits
     "shop": {"quality": "low", "style_key": "house_style", "sizes": {"shop_counter": "1536x1024"}},
     "bonds": {"quality": "low", "style_key": "house_style"},
+    "recipe_shelf": {"quality": "medium", "style_key": "house_style", "transparent": True, "opaque": ["recipe_shelf_board"],
+                     "sizes": {"recipe_card_face": "1024x1536", "recipe_seal": "1024x1024", "recipe_seal_broken": "1024x1024", "recipe_shelf_board": "1536x1024"}},
     "shop_scene": {"quality": "low", "style_key": "house_style", "transparent": True, "opaque": ["shop_wall", "shop_room_a", "shop_room_b", "shop_room_c"],
                    "sizes": {"shop_wall": "1536x1024", "shop_marlo_behind": "1024x1536", "shop_marlo_wave": "1024x1536", "shop_innkeeper_behind": "1024x1536", "shop_innkeeper_wave": "1024x1536", "shop_keeper_behind": "1024x1536", "shop_keeper_present": "1024x1536", "shop_keeper_shrug": "1024x1536", "shop_keeper_wink": "1024x1536", "shop_keeper_thumbs": "1024x1536", "shop_keeper_lean": "1024x1536", "shop_keeper_lookLeft": "1024x1536", "shop_keeper_lookRight": "1024x1536", "shop_keeper_wave": "1024x1536",
                              "shop_counter_top": "1536x1024", "shop_counter_props": "1536x1024", "shop_counter_props_winter_evening": "1536x1024", "shop_counter_props_festival_night": "1536x1024", "shop_counter_props_closing_time": "1536x1024", "shop_counter_props_golden_gala": "1536x1024", "shop_counter_props_meadow_picnic": "1536x1024", "shop_counter_props_riverside_evening": "1536x1024", "shop_counter_props_summit_camp": "1536x1024", "shop_counter_props_dune_market": "1536x1024", "shop_counter_props_marsh_lanterns": "1536x1024", "shop_counter_props_snowy_hearth": "1536x1024", "shop_counter_props_harbor_lights": "1536x1024", "shop_counter_props_tavern_feast": "1536x1024", "shop_counter_props_harvest_table": "1536x1024", "shop_counter_props_winter_table": "1536x1024", "shop_light_pool": "1536x1024",

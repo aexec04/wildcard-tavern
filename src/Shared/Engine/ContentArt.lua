@@ -59,6 +59,7 @@ local ContentArt = {
 	shop_scene   = require(Engine:WaitForChild("ShopSceneArt")),      -- shop_wall, shop_marlo_behind, shop_marlo_wave, shop_counter_top, shop_counter_props, shop_light_pool (Counter v2, empty until Image ids are recorded)
 	table_scene  = require(Engine:WaitForChild("TableSceneArt")),     -- table_play, table_boss, table_counter, table_runover (candlelit scenes, decal ids until chat Claude records the Image ids)
 	ambient      = require(Engine:WaitForChild("AmbientArt")),       -- ambient_butterfly_*, ambient_cloud_*, leaves, petals, snow, fireflies, ... (living backdrops, empty until Image ids are recorded)
+	recipe_shelf = require(Engine:WaitForChild("RecipeShelfArt")),    -- recipe_card_face, recipe_seal, recipe_seal_broken, recipe_shelf_board (Recipe Shelf tray)
 	bonds        = require(Engine:WaitForChild("BondArt")),           -- keyed by Bonds id plus bond_locked (Collection Bonds tab, Bond threads)
 	option_icons = require(Engine:WaitForChild("OptionArt")),         -- keyed by event option kind (RunEvents.OPTION_KINDS)
 	blessing_icons = require(Engine:WaitForChild("BlessingIconArt")), -- keyed by RunModifiers id (Choice cards, Blessing chip)

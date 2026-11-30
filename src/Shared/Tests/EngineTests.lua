@@ -57847,6 +57847,7 @@ for _, t in ipairs(require(script.Parent.BossRuleIconTests)) do table.insert(tes
 for _, t in ipairs(require(script.Parent.RecipeShelfTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ShopPropsTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ShopBellCardsTests)) do table.insert(tests, t) end
+for _, t in ipairs(require(script.Parent.RecipeShelfArtTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ShopCounterOverlapTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.FirstFiveTests)) do table.insert(tests, t) end -- first five minutes (Tests/FirstFiveTests)
 

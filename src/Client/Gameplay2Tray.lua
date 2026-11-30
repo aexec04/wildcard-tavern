@@ -22,6 +22,9 @@ local Layout = require(Engine:WaitForChild("Gameplay2Layout"))
 
 local okArt, ART = pcall(function() return require(Engine:WaitForChild("RecipeArt")) end)
 if not okArt or type(ART) ~= "table" then ART = {} end
+-- painted card face, wax seals and shelf board (RecipeShelfArt); a missing id keeps the plain frame versions below
+local okShelf, SHELF = pcall(function() return require(Engine:WaitForChild("RecipeShelfArt")) end)
+if not okShelf or type(SHELF) ~= "table" then SHELF = {} end
 
 local M = {}
 
@@ -179,6 +182,53 @@ local function paintCard(b, slot, armed, z)
 	shine.ZIndex = z + 5
 	round(shine, 3)
 	shine.Position, shine.Size = UDim2.fromOffset(4, 4), UDim2.fromOffset(6, 6)
+	-- painted pieces (full-size cards only): the parchment face replaces the fill, inset and name plate frames; the wax seal image replaces the seal frame
+	local face = b:FindFirstChild("CardFace")
+	local facePainted = SHELF.recipe_card_face ~= nil and not compact
+	if facePainted and not face then
+		face = Instance.new("ImageLabel")
+		face.Name = "CardFace"
+		face.BackgroundTransparency = 1
+		face.ScaleType = Enum.ScaleType.Stretch
+		face.Active = false
+		face.Size = UDim2.fromScale(1, 1)
+		face.Parent = b
+	end
+	if face then
+		face.Image = SHELF.recipe_card_face or ""
+		face.ZIndex = z
+		face.Visible = facePainted
+	end
+	if facePainted then
+		b.BackgroundTransparency = 1
+		rim.Transparency = armed and 0 or 1 -- the painted rim is gold; only the armed card keeps the thick stroke
+		inset.BackgroundTransparency, plate.BackgroundTransparency = 1, 0.55
+		for _, o in ipairs(plate:GetChildren()) do if o:IsA("UIStroke") then o.Enabled = false end end
+	else
+		inset.BackgroundTransparency, plate.BackgroundTransparency = 0, 0
+		for _, o in ipairs(plate:GetChildren()) do if o:IsA("UIStroke") then o.Enabled = true end end
+	end
+	local sealArt = seal:FindFirstChild("SealArt")
+	local sealPainted = SHELF.recipe_seal ~= nil
+	if sealPainted and not sealArt then
+		sealArt = Instance.new("ImageLabel")
+		sealArt.Name = "SealArt"
+		sealArt.BackgroundTransparency = 1
+		sealArt.ScaleType = Enum.ScaleType.Fit
+		sealArt.Active = false
+		sealArt.Size = UDim2.fromScale(1, 1)
+		sealArt.Parent = seal
+	end
+	if sealArt then
+		sealArt.Image = SHELF.recipe_seal or ""
+		sealArt.ZIndex = z + 5
+		sealArt.Visible = sealPainted
+	end
+	seal.BackgroundTransparency = sealPainted and 1 or 0
+	for _, o in ipairs(seal:GetChildren()) do
+		if o:IsA("UIStroke") then o.Enabled = not sealPainted end
+	end
+	shine.Visible = not sealPainted
 	if compact then
 		inset.Visible, seal.Visible = false, false
 		plate.Visible = false
@@ -206,7 +256,7 @@ local function paintEmpty(b)
 	b.AutoButtonColor = false
 	b.BackgroundTransparency = 1
 	b.Text = ""
-	for _, n in ipairs({ "Inset", "NamePlate", "TrayArt", "TrayIcon", "Seal" }) do
+	for _, n in ipairs({ "Inset", "NamePlate", "TrayArt", "TrayIcon", "Seal", "CardFace" }) do
 		local c = b:FindFirstChild(n)
 		if c then c.Visible = false end
 	end
@@ -374,7 +424,21 @@ function M.install(layer, deps, z)
 	local board = frame(layer, "TrayShelfBoard", Color3.fromRGB(122, 84, 48), math.max(1, z - 2))
 	board.Visible = false
 	round(board, 3)
-	stroke(board, Color3.fromRGB(222, 182, 104), 1)
+	local boardStroke = stroke(board, Color3.fromRGB(222, 182, 104), 1)
+	if SHELF.recipe_shelf_board then
+		-- painted board: a tiled image child (it survives the board being resized), the plain frame fill and stroke stay as the fallback
+		local img = Instance.new("ImageLabel")
+		img.Name = "BoardArt"
+		img.BackgroundTransparency = 1
+		img.Active = false
+		img.Size = UDim2.fromScale(1, 1)
+		img.Image = SHELF.recipe_shelf_board
+		img.ScaleType = Enum.ScaleType.Stretch
+		img.ZIndex = board.ZIndex
+		img.Parent = board
+		board.BackgroundTransparency = 1
+		if boardStroke then boardStroke.Enabled = false end
+	end
 	local heading = Instance.new("TextLabel")
 	heading.Name = "TrayHeading"
 	heading.BackgroundTransparency = 1

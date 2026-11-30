@@ -12,6 +12,10 @@ local ClientSettings = require(script.Parent.ClientSettings)
 
 local M = {}
 M.LIFT_TIME, M.BREAK_TIME = 0.4, 0.3
+local okShelf, SHELF = pcall(function()
+	return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("RecipeShelfArt"))
+end)
+if not okShelf or type(SHELF) ~= "table" then okShelf, SHELF = false, {} end
 
 function M.play(layer, card, stage)
 	if not layer or not card or not card.Parent then return false end
@@ -43,8 +47,18 @@ function M.play(layer, card, stage)
 		-- the seal breaks: the whole seal swaps for two shards that fly apart while the card fades
 		local seal = copy:FindFirstChild("Seal")
 		local sx, sy = tw / 2, 0
-		if seal then seal.Visible = false end
-		for i, dir in ipairs({ -1, 1 }) do
+		-- painted seal: the same spot shows the broken seal picture for the break time (the code drawn shards stay as the fallback)
+		local sealArt = seal and seal:FindFirstChild("SealArt")
+		local brokenId = okShelf and SHELF.recipe_seal_broken
+		local paintedBreak = sealArt ~= nil and sealArt.Visible and brokenId ~= nil
+		if paintedBreak then
+			sealArt.Image = brokenId
+			sealArt.Size = UDim2.fromScale(1.3, 1.3)
+			sealArt.Position = UDim2.fromScale(-0.15, -0.15)
+		elseif seal then
+			seal.Visible = false
+		end
+		for i, dir in ipairs(paintedBreak and {} or { -1, 1 }) do
 			local shard = Instance.new("Frame")
 			shard.Name = "SealShard" .. i
 			shard.BackgroundColor3 = Color3.fromRGB(150, 36, 36)
