@@ -57,7 +57,7 @@ TutorialSteps.Steps = {
 	-- After the combos the round is cleared and the Shop opens (`shop = true` marks this section). Each step is
 	-- ONE action: tap the spotlighted piece ("tap") or do the named thing.
 	-- (the Counter shows the Tips on its own plate, top right: Client/ShopPurse)
-	{ id = "panel_tips", action = "tap", target = "shopTips", allow = { "tap" }, shop = true, text = "Tips are money for the Counter." },
+	{ id = "panel_tips", action = "tap", target = "shopTips", allow = { "tap" }, shop = true, text = "Tips are coins for the Counter." },
 	{ id = "shop_patrons", action = "tap", target = "shopPatronsRow", allow = { "tap" }, shop = true, text = "Patrons give you bonuses every hand." },
 	{ id = "buy_patron", action = "buy_patron", target = "cheapestPatron", allow = { "buy" }, shop = true, text = "Buy the cheapest Patron." },
 	{ id = "buy_pack", action = "buy_pack", target = "cheapestPack", allow = { "pack" }, shop = true, text = "Buy a Pack and open it." },
