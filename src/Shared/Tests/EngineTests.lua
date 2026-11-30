@@ -40284,8 +40284,11 @@ table.insert(tests, { name = "AnalyticsEvents: names stable and unique, payload 
 			seen[name] = true
 		end
 	end
-	expectEqual(table.concat(AE.Steps, ","), "menu_opened,run_started,first_hand_played,first_round_cleared,first_night_cleared,first_patron_bought,second_run_started")
-	expectEqual(AE.stepIndex("second_run_started"), 7)
+	expectEqual(table.concat(AE.Steps, ","), "joined,menu_opened,run_started,first_hand_played,first_round_cleared,first_night_cleared,first_patron_bought,third_night_cleared,first_run_over,second_run_started")
+	expectEqual(AE.stepIndex("second_run_started"), 10)
+	expectEqual(AE.runEndedPayload(3, 9, "boss", "gilded_deck").fields.cardset, "gilded_deck")
+	expectEqual(AE.runEndedPayload(3, 9, "boss", "Bob Smith").fields.cardset, "unknown")
+	expectEqual(AE.tutorialSkippedPayload().name, "tutorial_skipped")
 	expectEqual(AE.economyPayload("earn", "round_clear", 12.9, 40).amount, 12)
 	expectEqual(AE.economyPayload("spend", "reroll", 5, 3).flow, "Sink")
 	expectEqual(AE.economyPayload("earn", "reroll", 5, 3), nil)
@@ -40308,8 +40311,8 @@ table.insert(tests, { name = "AnalyticsEvents: names stable and unique, payload 
 	expectTrue(not a.step(p, "bogus"))
 	a.runStarted(p); a.runStarted(p); a.runStarted(p)
 	expectEqual(#log, 3) -- menu_opened, run_started, second_run_started
-	expectEqual(log[2][4], 2); expectEqual(log[3][4], 7); expectEqual(log[1][3], log[3][3], "one funnel session id")
-	for i = 1, 3 do a.step(p, AE.Steps[i + 2]) end
+	expectEqual(log[2][4], 3); expectEqual(log[3][4], 10); expectEqual(log[1][3], log[3][3], "one funnel session id")
+	for i = 1, 3 do a.step(p, AE.Steps[i + 3]) end
 	a.earned(p, "round_clear", 6, 20); a.spent(p, "shop_patron", 5, 15)
 	expectEqual(tostring(log[#log][2]):match("[^%.]+$"), "Sink"); expectEqual(log[#log][6], "shop_patron") -- real Studio passes the Enum item, the plain runner the string
 	a.runEnded(p, 2, 300, "hands"); a.bossLost(p, "the_bouncer")
@@ -40332,6 +40335,8 @@ table.insert(tests, { name = "AnalyticsEvents: names stable and unique, payload 
 	local n = #log
 	off.step(p, "menu_opened"); off.earned(p, "selling", 3, 3); off.runEnded(p, 1, 1, "won")
 	expectEqual(#log, n)
+	expectTrue(a.tutorialSkipped(p)); expectTrue(not a.tutorialSkipped(p), "skip is sent once per session")
+	expectEqual(log[#log][2], "tutorial_skipped")
 	local none = AE.new({})
 	expectTrue(none.step(p, "menu_opened")); expectEqual(none.bossLost(p, "x"), false)
 end })
@@ -41823,10 +41828,10 @@ table.insert(tests, { name = "Exploit audit: no shop loop of buy, sell and rerol
 	expectTrue(q.pendingStartTips <= Quests.MAX_PENDING_TIPS)
 end })
 
-table.insert(tests, { name = "Funnel coverage: all 7 launch steps and all 8 first five minutes steps have a server call site, fire once in a scripted run, and carry no name or free text", fn = function()
+table.insert(tests, { name = "Funnel coverage: all 10 launch steps and all 8 first five minutes steps have a server call site, fire once in a scripted run, and carry no name or free text", fn = function()
 	local AE = require(script.Parent.Parent.Engine.AnalyticsEvents)
 	local Funnel = require(script.Parent.Parent.Engine.Funnel)
-	expectEqual(#AE.Steps, 7)
+	expectEqual(#AE.Steps, 10)
 	expectEqual(#Funnel.Steps, 8)
 	-- a scripted run: the whole funnel twice, then the same steps again (every step must go out exactly once)
 	local sent = {}
@@ -41835,12 +41840,12 @@ table.insert(tests, { name = "Funnel coverage: all 7 launch steps and all 8 firs
 	end }, now = function() return 1000 end })
 	local player = { UserId = 4242, Name = "Robin", DisplayName = "Robin the Great" }
 	for _ = 1, 2 do
-		log.step(player, "menu_opened")
+		log.step(player, "joined"); log.step(player, "menu_opened")
 		log.runStarted(player)
 		log.step(player, "first_hand_played"); log.step(player, "first_round_cleared"); log.step(player, "first_night_cleared")
-		log.step(player, "first_patron_bought"); log.runStarted(player)
+		log.step(player, "first_patron_bought"); log.step(player, "third_night_cleared"); log.step(player, "first_run_over"); log.runStarted(player)
 	end
-	expectEqual(#sent, 7, "each of the 7 steps went out exactly once")
+	expectEqual(#sent, 10, "each of the 10 steps went out exactly once")
 	local seenStep = {}
 	for i, s in ipairs(sent) do
 		expectFalse(seenStep[s.step], s.step .. " sent twice")

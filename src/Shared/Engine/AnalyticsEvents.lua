@@ -18,15 +18,16 @@ local AnalyticsEvents = {}
 AnalyticsEvents.FUNNEL_NAME = "LaunchFunnel"
 
 -- Funnel order. The index is the step number sent to Roblox.
+-- run_started is the Deal Me In press (the first real run of the session, tutorial excluded).
 AnalyticsEvents.Steps = {
-	"menu_opened", "run_started", "first_hand_played", "first_round_cleared",
-	"first_night_cleared", "first_patron_bought", "second_run_started",
+	"joined", "menu_opened", "run_started", "first_hand_played", "first_round_cleared",
+	"first_night_cleared", "first_patron_bought", "third_night_cleared", "first_run_over", "second_run_started",
 }
 
 AnalyticsEvents.EarnSources = { "round_clear", "events", "selling" }
 AnalyticsEvents.SpendSinks = { "shop_patron", "shop_pack", "reroll" }
 AnalyticsEvents.Causes = { "boss", "hands", "quit", "won" }
-AnalyticsEvents.CustomEvents = { "run_ended", "boss_lost" }
+AnalyticsEvents.CustomEvents = { "run_ended", "boss_lost", "tutorial_skipped" }
 AnalyticsEvents.CURRENCY = "Tips"
 AnalyticsEvents.MAX_ECONOMY = 30 -- economy events per player per minute
 
@@ -67,10 +68,16 @@ function AnalyticsEvents.economyPayload(kind, name, amount, balance)
 	return nil
 end
 
-function AnalyticsEvents.runEndedPayload(night, score, cause)
+-- cardSet is a Card Set id (fixed lowercase word); anything else is sent as "unknown", never as free text.
+function AnalyticsEvents.runEndedPayload(night, score, cause, cardSet)
 	local n, s = whole(night), whole(score)
 	if not n or not s or not CAUSE[cause] then return nil end
-	return { name = "run_ended", value = s, fields = { night = tostring(n), cause = cause } }
+	return { name = "run_ended", value = s, fields = { night = tostring(n), cause = cause,
+		cardset = AnalyticsEvents.cleanId(cardSet) or "unknown" } }
+end
+
+function AnalyticsEvents.tutorialSkippedPayload()
+	return { name = "tutorial_skipped", value = 1, fields = {} }
 end
 
 function AnalyticsEvents.bossLostPayload(bossId)
@@ -160,8 +167,16 @@ function AnalyticsEvents.new(opts)
 		note(p.name)
 		return call(function() opts.service:LogCustomEvent(player, p.name, p.value, p.fields) end)
 	end
-	function self.runEnded(player, night, score, cause)
-		return custom(player, AnalyticsEvents.runEndedPayload(night, score, cause))
+	function self.runEnded(player, night, score, cause, cardSet)
+		return custom(player, AnalyticsEvents.runEndedPayload(night, score, cause, cardSet))
+	end
+	-- Once per player session.
+	function self.tutorialSkipped(player)
+		if not player then return false end
+		local s = slot(player)
+		if s.skipSent then return false end
+		s.skipSent = true
+		return custom(player, AnalyticsEvents.tutorialSkippedPayload())
 	end
 	function self.bossLost(player, bossId) return custom(player, AnalyticsEvents.bossLostPayload(bossId)) end
 
