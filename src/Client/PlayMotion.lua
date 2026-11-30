@@ -18,6 +18,10 @@ local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Engine = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine")
 local PM = require(Engine:WaitForChild("PlayMotion"))
+-- required once here: the per frame hand pass below used to call require and WaitForChild for every card on every frame
+local HandRefill = require(Engine:WaitForChild("HandRefill"))
+local HandLift = require(Engine:WaitForChild("HandLift"))
+local CardPolish = require(Engine:WaitForChild("CardPolish"))
 local ClientSettings = require(script.Parent.ClientSettings)
 
 local M = {}
@@ -66,7 +70,7 @@ function M.install(deps)
 	-- an empty hand slot (no visible card: the played ones leave before the new hand arrives) draws nothing: no contact
 	-- shadow, no fill, no stroke. Its size stays, so the row does not jump (Engine/HandRefill)
 	local function drawEmptySlot(slot, draws)
-		local look = require(Engine:WaitForChild("HandRefill")).emptyLook()
+		local look = HandRefill.emptyLook()
 		local sh = slot:FindFirstChild("ContactShadow")
 		if sh then
 			if not draws and sh.Visible then sh.Visible = look.shadow; slot:SetAttribute("ShadowHid", true)
@@ -85,17 +89,17 @@ function M.install(deps)
 		end
 		table.sort(slots, function(a, b) return a.LayoutOrder < b.LayoutOrder end)
 		local selected = 0
-		local HL = require(game:GetService("ReplicatedStorage").Shared.Engine.HandLift)
+		local HL = HandLift
 		local liftCards, liftBtns = {}, {}
 		for i, slot in ipairs(slots) do
 			-- Roblox does not draw Rotation on a layout-controlled slot (AbsoluteRotation stays 0), so the tilt goes on the
 			-- card button inside the slot and the slot keeps the target in an attribute
 			-- plus up to 1 degree of stable per-card tilt (Engine/CardPolish), so the hand never looks ruler-straight
-			local tilt = PM.cardTilt(i, #slots) + (PM.HAND_FAN_ENABLED and 0 or require(game:GetService("ReplicatedStorage").Shared.Engine.CardPolish).tilt(slot:GetAttribute("HandIndex"))) -- a fanned hand is one smooth arc: no per-card wobble on top
+			local tilt = PM.cardTilt(i, #slots) + (PM.HAND_FAN_ENABLED and 0 or CardPolish.tilt(slot:GetAttribute("HandIndex"))) -- a fanned hand is one smooth arc: no per-card wobble on top
 			slot.Rotation = 0
 			slot:SetAttribute("FanRot", tilt)
 			local tbtn = slot:FindFirstChildOfClass("TextButton")
-			drawEmptySlot(slot, require(Engine:WaitForChild("HandRefill")).slotDraws(tbtn ~= nil, tbtn ~= nil and tbtn.Visible))
+			drawEmptySlot(slot, HandRefill.slotDraws(tbtn ~= nil, tbtn ~= nil and tbtn.Visible))
 			if tbtn and not slot:GetAttribute("Dealing") and tbtn.Rotation ~= tilt then tbtn.Rotation = tilt end
 			-- fan offset (tuck and dip) lives in slot attributes; the hub's lift tween adds it to its own target
 			local fx, fy = PM.cardOffset(i, #slots)
@@ -144,7 +148,7 @@ function M.install(deps)
 	-- Settings): while one is open the copies are hidden, and they come back when it closes (Engine/HandRefill.outlineShows)
 	local lastGhostSweep = 0
 	local function sweepGhosts(modal)
-		local HR = require(Engine:WaitForChild("HandRefill"))
+		local HR = HandRefill
 		for _, g in ipairs(root:GetChildren()) do
 			if g:IsA("GuiObject") and (g.Name == "ScoreGhost" or g.Name == "DiscardGhost") then
 				local hid = g:GetAttribute("ModalHid") == true
@@ -205,7 +209,7 @@ function M.install(deps)
 		local slot = button.Parent
 		local fromX = deck.AbsolutePosition.X + deck.AbsoluteSize.X / 2 - (slot.AbsolutePosition.X + slot.AbsoluteSize.X / 2)
 		local fromY = deck.AbsolutePosition.Y + deck.AbsoluteSize.Y / 2 - (slot.AbsolutePosition.Y + slot.AbsoluteSize.Y / 2)
-		local plan = require(Engine:WaitForChild("HandRefill")).schedule(count, false)[order] or { delay = 0, dur = 0.25 } -- 0.04 s apart, 0.25 s each
+		local plan = HandRefill.schedule(count, false)[order] or { delay = 0, dur = 0.25 } -- 0.04 s apart, 0.25 s each
 		local delay, dur = plan.delay, plan.dur
 		local landX, landY = slot:GetAttribute("FanX") or 0, slot:GetAttribute("FanY") or 0
 		slot:SetAttribute("Dealing", true)
@@ -221,7 +225,7 @@ function M.install(deps)
 				local t = (os.clock() - t0) / dur
 				if t >= 1 then
 					conn:Disconnect()
-					button.Position = UDim2.new(0.5, landX, 0.5, require(game:GetService("ReplicatedStorage").Shared.Engine.HandLift).landY(landY, slot:GetAttribute("LiftY")))
+					button.Position = UDim2.new(0.5, landX, 0.5, HandLift.landY(landY, slot:GetAttribute("LiftY")))
 					button.Rotation = slot:GetAttribute("FanRot") or 0
 					slot:SetAttribute("Dealing", nil)
 					return
