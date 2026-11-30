@@ -131,11 +131,11 @@ function SeasonPanel.init(deps)
 		end
 	end
 	local nameLabel = label(banner, {
-		Size = UDim2.new(1, -150, 1, 0), Position = UDim2.fromOffset(14, 0), TextSize = 22, TextColor3 = CREAM,
+		Size = UDim2.new(1, -220, 1, 0), Position = UDim2.fromOffset(14, 0), TextSize = 22, TextColor3 = CREAM,
 		TextXAlignment = Enum.TextXAlignment.Left, Text = "Tavern Season",
 	})
 	local daysLabel = label(banner, {
-		Size = UDim2.fromOffset(132, 46), Position = UDim2.new(1, -140, 0, 0), TextSize = 20, TextColor3 = GOLD,
+		Size = UDim2.fromOffset(132, 46), Position = UDim2.new(1, -204, 0, 0), TextSize = 20, TextColor3 = GOLD,
 		TextXAlignment = Enum.TextXAlignment.Right, Text = "",
 	})
 	outline(nameLabel)

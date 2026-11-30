@@ -70,6 +70,7 @@ function LegendPanel.init(deps)
 	backdrop.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 	backdrop.BackgroundTransparency = 0.35
 	backdrop.Visible = false
+	backdrop.Active = true -- the dark margin sinks clicks too: nothing behind (the Menu's scene, its buttons) ever sees a click on the Legend
 	backdrop.ZIndex = 40
 	backdrop.Parent = deps.screenGui
 
