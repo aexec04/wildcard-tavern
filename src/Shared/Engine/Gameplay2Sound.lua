@@ -45,7 +45,7 @@ M.UI_MOMENTS = {
 	{ moment = "Collection reward claim", cue = "reward_claim", file = "src/Client/CollectionRewardsPanel.lua", marker = '"reward_claim"' },
 	{ moment = "login streak claim", cue = "reward_claim", file = "src/Client/LoginStreakUI.lua", marker = '"reward_claim"' },
 	{ moment = "daily chest claim", cue = "reward_claim", file = "src/Client/DailyStrip.lua", marker = '"reward_claim"' },
-	{ moment = "Night cleared", cue = "night_clear", file = "src/Client/NightVictory.lua", marker = '"night_clear"' },
+	{ moment = "Night cleared", cue = "night_clear", file = "src/Client/RunBeats.lua", marker = '"night_clear"' },
 	{ moment = "pack open", cue = "pack_open", file = "src/Client/PackRevealFX.lua", marker = '"pack_open"' },
 	{ moment = "boss intro", cue = "boss_intro", file = "src/Client/BossFight.lua", marker = '"boss_intro"' },
 	{ moment = "button hover", cue = "hover", file = "src/Client/ActionButtonFX.lua", marker = '"hover"' },

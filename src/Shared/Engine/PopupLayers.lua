@@ -39,7 +39,9 @@ PopupLayers.PARTIAL = {
 	ChoiceBackdrop = true, SeasonPreviewBackdrop = true, VolumeBackdrop = true,
 	TwistPopupBackdrop = true, SettingsBackdrop = true,
 	RunSetupBackdrop = true, WinCardBackdrop = true, RestartConfirmBackdrop = true,
-	NewsBackdrop = true,
+	NewsBackdrop = true, RunBeatBackdrop = true, -- the short run beats (Client/RunBeats): click or Escape skips
+	MapBeatBackdrop = true, -- the map walk after a cleared Night (Client/MapBeat): click or Escape skips
+	RecipeModalBackdrop = true, MapStripBackdrop = true, -- the compact Recipes modal (Client/Gameplay2Tray) and the map strip window (Client/MapStrip): the table stays alive behind them
 }
 function PopupLayers.isClassified(name)
 	return PopupLayers.FULL_SCREEN[name] == true or PopupLayers.PARTIAL[name] == true

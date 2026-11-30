@@ -307,7 +307,7 @@ return function(deps)
 			store.Visible = false
 		end
 		pcall(function() require(script.Parent.ResultGuard).hold(backdrop.Parent) end) -- keeps the Store hidden while this plate is up
-		pcall(function() require(script.Parent.Cue).play("night_clear") end)
+		-- the night_clear cue plays with the celebration beat (Client/RunBeats) just before this plate
 		button.Active = true
 		pcall(function() button.Interactable = true end) -- nothing may leave the one exit switched off
 		backdrop.Visible = true
@@ -357,6 +357,9 @@ return function(deps)
 		end)
 	end
 
+	-- Run beats (Client/RunBeats): the Night 8 celebration before this plate, and a short "sit down" beat when a fresh run begins.
+	-- Built here so the hub gains no local. Each plays once per key and never blocks the run.
+	local Beats = require(script.Parent.RunBeats)({ screenGui = deps.screenGui })
 	local lastWon = nil
 	deps.StateUpdatedRemote.OnClientEvent:Connect(function()
 		task.defer(function()
@@ -366,12 +369,12 @@ return function(deps)
 			end
 			local won = state.wonRun == true
 			if lastWon == false and won then
-				-- Let the round-win scoring finish before the banner.
-				task.delay(1.5, function()
-					present(state)
+				task.delay(1.5, function() -- let the round-win scoring finish first
+					Beats.victory(state, function() present(state) end)
 				end)
 			end
 			lastWon = won
+			Beats.watchRunStart(state)
 		end)
 	end)
 
