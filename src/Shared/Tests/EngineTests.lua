@@ -55691,7 +55691,7 @@ tests[#tests + 1] = ({ name = "BossCardFX LIVE: frozen_hand, quiet_tavern and sh
 		HoverGlowFX = { attach = function() end },
 	}
 	local env, state = FakeGui.env({ stubs = stubs })
-	local map = { BossCard = require(Engine.BossCard), Gameplay2Moments = require(Engine.Gameplay2Moments), ContentArt = { getImageId = function() return nil end }, BossRuleGlyphs = require(Engine.BossRuleGlyphs) }
+	local map = { BossCard = require(Engine.BossCard), Gameplay2Moments = require(Engine.Gameplay2Moments), ContentArt = { getImageId = function() return nil end }, BossRuleGlyphs = require(Engine.BossRuleGlyphs), BossRuleIcons = require(Engine.BossRuleIcons) }
 	env.game = { GetService = function(_, name)
 		if name == "ReplicatedStorage" then return { WaitForChild = function() return { WaitForChild = function() return FakeGui.folder(map) end } end } end
 		return state.services[name] or {}
@@ -57843,6 +57843,7 @@ for _, t in ipairs(require(script.Parent.FullScreenSkinTests)) do table.insert(t
 for _, t in ipairs(require(script.Parent.RoundStripTests)) do table.insert(tests, t) end -- the one Round Select strip (Tests/RoundStripTests)
 for _, t in ipairs(require(script.Parent.UiLeftoverTests)) do table.insert(tests, t) end -- Nov 28 sweep leftovers: map plates, tab ribbons, menu props (Tests/UiLeftoverTests)
 for _, t in ipairs(require(script.Parent.ShopkeeperActsTests)) do table.insert(tests, t) end
+for _, t in ipairs(require(script.Parent.BossRuleIconTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.RecipeShelfTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ShopPropsTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ShopCounterOverlapTests)) do table.insert(tests, t) end

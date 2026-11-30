@@ -414,7 +414,7 @@ function M.boss(layer, rects, state, w, h)
 				hit.AutoButtonColor = false; hit.BorderSizePixel = 0; hit.ZIndex = 8; hit.Parent = layer
 				tip = Instance.new("TextLabel"); tip.Name = "BossRuleTip"; tip.Visible = false; tip.Active = false
 				tip.BorderSizePixel = 0; tip.BackgroundColor3 = Color3.fromRGB(30, 22, 18); tip.BackgroundTransparency = 0.05
-				tip.Font = Enum.Font[Style.FONTS.ui]; tip.TextSize = 14; tip.TextColor3 = color("cream")
+				tip.Font = Enum.Font[Style.FONTS.ui]; tip.TextSize = 16; tip.TextWrapped = true; tip.TextColor3 = color("cream")
 				tip.TextTransparency = 0; tip.TextStrokeTransparency = 1; tip.ZIndex = 9
 				local tc = Instance.new("UICorner"); tc.CornerRadius = UDim.new(0, 6); tc.Parent = tip
 				tip.Parent = layer
@@ -424,6 +424,11 @@ function M.boss(layer, rects, state, w, h)
 			hit.Position = UDim2.fromOffset(tr.hit.x, tr.hit.y); hit.Size = UDim2.fromOffset(tr.hit.w, tr.hit.h)
 			tip.Position = UDim2.fromOffset(tr.tip.x, tr.tip.y); tip.Size = UDim2.fromOffset(tr.tip.w, tr.tip.h)
 			tip.Text = Rules.tapLine(rule)
+			pcall(function() -- the line wears the Card Set's plate and ink (7:1)
+				local st = require(Engine:WaitForChild("BossRuleIcons")).lineStyle(Kit.plateSetId())
+				tip.BackgroundColor3 = Color3.fromRGB(st.plate[1], st.plate[2], st.plate[3]); tip.BackgroundTransparency = 0
+				tip.TextColor3 = Color3.fromRGB(st.ink[1], st.ink[2], st.ink[3])
+			end)
 			local gui = layer:FindFirstAncestorOfClass("ScreenGui")
 			local key = Rules.introKey(state)
 			if Rules.introShouldShow(layer:GetAttribute("RuleIntroShown"), key, gui and gui:GetAttribute("PopupsOpen"), layer:FindFirstChild("BossIntro") ~= nil) then

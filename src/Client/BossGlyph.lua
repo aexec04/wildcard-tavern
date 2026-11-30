@@ -7,6 +7,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Engine = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine")
 local Glyphs = require(Engine:WaitForChild("BossRuleGlyphs"))
+local Icons = require(Engine:WaitForChild("BossRuleIcons"))
+local ContentArt = require(Engine:WaitForChild("ContentArt"))
 
 local M = {}
 
@@ -14,7 +16,21 @@ local M = {}
 function M.apply(icon, bossId, edge)
 	local old = icon:FindFirstChild("Glyph")
 	if old then old:Destroy() end
-	local g = Glyphs.get(bossId)
+	local oldArt = icon:FindFirstChild("RuleArt")
+	if oldArt then oldArt:Destroy() end
+	local res = Icons.resolve(ContentArt, bossId)
+	local g = res and { shapes = Icons.shapes(bossId) } or nil
+	if res and res.kind == "art" then -- a painted 128 px rule icon: the vector badge below stays as the load fallback
+		local img = Instance.new("ImageLabel")
+		img.Name = "RuleArt"
+		img.BackgroundTransparency = 1
+		img.Active = false
+		img.Size = UDim2.fromScale(1, 1)
+		img.Image = res.id
+		img.ScaleType = Enum.ScaleType.Fit
+		img.ZIndex = icon.ZIndex + 4
+		img.Parent = icon
+	end
 	if not g then
 		local oldStroke = icon:FindFirstChild("GlyphEdge")
 		if oldStroke then oldStroke:Destroy() end

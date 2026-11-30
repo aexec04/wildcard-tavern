@@ -257,7 +257,7 @@ function M.plateLine(name, rule)
 end
 
 -- Tap the rule chip: one kind line (60 characters or less) saying what the rule does.
-M.TAP_MAX, M.TAP_HIT, M.TAP_TIP_H, M.TAP_CHAR_W = 60, 44, 24, 7.2
+M.TAP_MAX, M.TAP_HIT, M.TAP_TIP_H, M.TAP_CHAR_W = 60, 44, 28, 8.4 -- the line is 16 px text
 function M.tapLine(rule)
 	local r = tostring(rule or ""):gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
 	if r == "" then return "No special rule this round." end
@@ -273,10 +273,12 @@ function M.tapRects(chipRect, w, h, text)
 	local hx = math.max(0, math.min(w - hw, chipRect.x))
 	local hy = math.max(0, math.min(h - M.TAP_HIT, chipRect.y + chipRect.h / 2 - M.TAP_HIT / 2))
 	local tw = math.min(w - 8, math.ceil(#tostring(text) * M.TAP_CHAR_W) + 16)
+	local lines = math.max(1, math.ceil(#tostring(text) * M.TAP_CHAR_W / math.max(40, tw - 16)))
+	local th = M.TAP_TIP_H + (lines - 1) * 20 -- a narrow screen wraps the 16 px line instead of cutting it
 	local tx = math.max(4, math.min(w - tw - 4, hx))
 	local ty = hy + M.TAP_HIT + 2
-	if ty + M.TAP_TIP_H > h then ty = hy - M.TAP_TIP_H - 2 end
-	return { hit = { x = hx, y = hy, w = hw, h = M.TAP_HIT }, tip = { x = tx, y = ty, w = tw, h = M.TAP_TIP_H } }
+	if ty + th > h then ty = hy - th - 2 end
+	return { hit = { x = hx, y = hy, w = hw, h = M.TAP_HIT }, tip = { x = tx, y = ty, w = tw, h = th } }
 end
 
 -- The first moment of a boss round: the rule chip shows its line once (static, so Calm is the same) for INTRO_HOLD seconds.
