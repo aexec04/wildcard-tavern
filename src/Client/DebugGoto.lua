@@ -278,6 +278,14 @@ function DebugGoto.init(deps)
 			if deps and deps.root then deps.root.Visible = true end
 			hideTutorialOverlay()
 			local key = target.key or "boon"
+			if target.setId then -- shop:60:golden_gala, night:3:harvest_table ...: preview that Card Set (local only) over the jumped screen
+				local setJ = require(ReplicatedStorage.Shared.Engine.CosmeticSets).getById(target.setId)
+				if not setJ then error("unknown card set " .. target.setId) end
+				local ViewJ = require(script.Parent.CosmeticSetsView)
+				pcall(ViewJ.stopPreview)
+				ViewJ.preview(setJ.id, setJ.cardBackId)
+				print("[DebugGoto] jump set=" .. setJ.id)
+			end
 			local okJ, errJ = pcall(function() remotes:WaitForChild("DebugJump"):FireServer(key) end)
 			if okJ then print("[DebugGoto] " .. key .. " ok") else warn("[DebugGoto] " .. key .. " failed: " .. tostring(errJ)) end
 			return

@@ -38,4 +38,30 @@ function M.priceText(n)
 	return (out:gsub("^,", ""))
 end
 
+-- Width of a text in GothamBold at a size, estimated (0.6 of the size a letter) for pure tests and as the fallback when TextService fails.
+function M.estimateWidth(text, size)
+	return #tostring(text or "") * size * 0.6
+end
+
+-- Largest size in NAME.max down to NAME.min at which every word fits availW whole and the wrapped lines fit height h (line = size + 2);
+-- measure(text, size) -> width is optional (TextService on the client), the estimate is used without it. Returns min when nothing fits.
+function M.fitNameSize(text, availW, h, measure)
+	measure = measure or M.estimateWidth
+	text = tostring(text or "")
+	for size = M.NAME.max, M.NAME.min, -1 do
+		local wordsFit = true
+		local lines, lineW = 1, 0
+		local spaceW = measure(" ", size)
+		for word in text:gmatch("%S+") do
+			local ww = measure(word, size)
+			if ww > availW then wordsFit = false break end
+			if lineW == 0 then lineW = ww
+			elseif lineW + spaceW + ww <= availW then lineW = lineW + spaceW + ww
+			else lines = lines + 1; lineW = ww end
+		end
+		if wordsFit and lines * (size + 2) <= h then return size end
+	end
+	return M.NAME.min
+end
+
 return M

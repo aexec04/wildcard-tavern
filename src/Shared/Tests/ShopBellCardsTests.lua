@@ -37,4 +37,15 @@ table.insert(tests, { name = "Counter props: the bell and the ledger never sit b
 	end
 end })
 
+table.insert(tests, { name = "Patron name size: the largest of 16 to 14 where every word fits whole, never below 14, wraps at spaces", fn = function()
+	local Spec = require(ENGINE.PatronCardSpec)
+	expectTrue(Spec.fitNameSize("Cook", 150, 38) == 16, "a short name keeps 16")
+	local size = Spec.fitNameSize("Lighthouse Keeper", 110, 38)
+	expectTrue(size >= 14 and size <= 16, "Lighthouse Keeper in range, got " .. size)
+	expectTrue(Spec.estimateWidth("Lighthouse", size) <= 110, "the longest word fits whole at the chosen size")
+	expectTrue(Spec.fitNameSize("Lighthouse Keeper", 60, 38) == 14, "nothing fits: the floor, 14")
+	-- a measure function replaces the estimate (TextService on the client)
+	expectTrue(Spec.fitNameSize("Ab", 100, 38, function(t, sz) return 30 * (sz - 13) end) == 14, "measured widths pick the size that fits")
+end })
+
 return tests

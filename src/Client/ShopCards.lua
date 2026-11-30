@@ -516,14 +516,18 @@ function ShopCards.new(deps)
 			BackgroundColor3 = WOOD_DARK })
 		corner(banner, 6)
 		stroke(banner, GOLD, 1.5, 0)
-		-- shrinks (16 down to 14) so a long name like "Wholesale Pricing" wraps at the space, never mid-word
-		local nameLabel = label(banner, { Position = UDim2.fromOffset(6, 0), Size = UDim2.new(1, -12, 1, 0), Text = spec.ribbon or spec.name or "",
-			TextColor3 = CREAM, TextWrapped = true, TextSize = PatronCardSpec.NAME.max, TextScaled = true, TextStrokeTransparency = 1 })
-		if nameLabel then
-			local fit = Instance.new("UITextSizeConstraint")
-			fit.MinTextSize, fit.MaxTextSize = PatronCardSpec.NAME.min, PatronCardSpec.NAME.max
-			fit.Parent = nameLabel
-		end
+		-- The name takes the largest size in 16 down to 14 at which every word fits the ribbon whole and the wrapped lines fit its height, so a
+		-- long name wraps at the spaces ("Lighthouse / Keeper"), never mid word (TextScaled alone picks 16 and breaks inside the word).
+		local nameText = spec.ribbon or spec.name or ""
+		local nameAvailW = W - 4 - 12
+		local nameSize = PatronCardSpec.fitNameSize(nameText, nameAvailW, BANNER_H - 2, function(t, size)
+			local okT, v = pcall(function()
+				return game:GetService("TextService"):GetTextSize(t, size, Enum.Font.GothamBold, Vector2.new(10000, 1000)).X
+			end)
+			return okT and v or PatronCardSpec.estimateWidth(t, size)
+		end)
+		local nameLabel = label(banner, { Position = UDim2.fromOffset(6, 0), Size = UDim2.new(1, -12, 1, 0), Text = nameText,
+			TextColor3 = CREAM, TextWrapped = true, TextSize = nameSize, TextStrokeTransparency = 1 })
 
 		-- ===== Dim when it cannot be afforded =====
 		local affordable = spec.affordable ~= false
