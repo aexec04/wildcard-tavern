@@ -15,7 +15,7 @@ MusicMix.MAP_PHASES = { roundSelect = true, roundselect = true, road = true, map
 function MusicMix.screenOf(state, inMenu)
 	if inMenu then return "menu" end
 	if type(state) ~= "table" then return "table" end
-	if state.runOver then return "runover" end
+	if state.runOver or state.phase == "gameover" then return "runover" end
 	if state.phase == "shop" then return "shop" end
 	if MusicMix.MAP_PHASES[state.phase] then return "map" end
 	if state.bossModifier then return "boss" end

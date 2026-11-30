@@ -124,4 +124,12 @@ table.insert(tests, { name = "Run Over: the table's Play Hand and Discard row is
 	expectTrue(vis == true and parked == nil, "no Run Over, no change")
 end })
 
+table.insert(tests, { name = "Run Over music: a finished run (runOver or the gameover phase) gets the Run Over bed, whose track differs from the menu and table tracks", fn = function()
+	local MM = require(ENGINE.MusicMix)
+	local SoundIds = require(ENGINE.SoundIds)
+	expectTrue(MM.screenOf({ runOver = true }, false) == "runover", "runOver flag")
+	expectTrue(MM.screenOf({ phase = "gameover" }, false) == "runover", "gameover phase")
+	expectTrue(SoundIds.Music.runover ~= SoundIds.Music.menu and SoundIds.Music.runover ~= SoundIds.Music.gameplay, "own track")
+end })
+
 return tests
