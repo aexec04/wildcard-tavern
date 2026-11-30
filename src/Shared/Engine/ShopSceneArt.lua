@@ -13,7 +13,7 @@ return {
 	["shop_counter_props_closing_time"] = "rbxassetid://72828067708479",
 	["shop_counter_props_dune_market"] = "rbxassetid://135702467933774",
 	["shop_counter_props_festival_night"] = "rbxassetid://129558113178888",
-	["shop_counter_props_golden_gala"] = "rbxassetid://117784456044604",
+	["shop_counter_props_golden_gala"] = "rbxassetid://136069207607354",
 	["shop_counter_props_harbor_lights"] = "rbxassetid://101392121061008",
 	["shop_counter_props_harvest_table"] = "rbxassetid://110308214987629",
 	["shop_counter_props_marsh_lanterns"] = "rbxassetid://106331424788954",
