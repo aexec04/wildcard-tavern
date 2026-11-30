@@ -46,7 +46,8 @@ local Tags = {}
 -- never catch up to a real win no matter how long the run goes.
 local function tipJarAmount(state)
 	local uncapped = math.ceil(state.config.tipsPerRoundWin / 2) + (state.night - 1)
-	return math.min(uncapped, state.config.tipsPerRoundWin - 1)
+	-- never 0: a run that stacked Run Modifiers down to 1 Tip per win would otherwise get an empty Tip Jar (and an empty On the House fallback)
+	return math.max(1, math.min(uncapped, state.config.tipsPerRoundWin - 1))
 end
 
 local function unownedPatrons(state)

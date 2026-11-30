@@ -277,6 +277,20 @@ table.insert(tests, { name = "Tags: Tip Jar pays 1 to (win reward - 1) Tips, nev
 	end
 end })
 
+table.insert(tests, { name = "Tags: Tip Jar and the On the House fallback never pay 0 Tips, even when a run pays only 1 Tip per round", fn = function()
+	for win = 1, 8 do
+		local state = RunState.new(nil, one)
+		state.config.tipsPerRoundWin = win
+		local before = state.tips
+		local r = Tags.getById("tip_jar").apply(state)
+		ok(r.amount >= 1 and state.tips - before == r.amount, "win " .. win .. " Tip Jar paid " .. r.amount)
+		local full = RunState.new(nil, one)
+		full.config.tipsPerRoundWin = win
+		local r2 = Tags.getById("on_the_house").apply(full)
+		ok(r2.kind == "tips" and r2.amount >= 1, "win " .. win .. " fallback paid " .. tostring(r2.amount))
+	end
+end })
+
 table.insert(tests, { name = "Tags: On the House grants one unowned Patron, and falls back to Tips when full or when none are left", fn = function()
 	local tag = Tags.getById("on_the_house")
 	local state = RunState.new(nil, one)
