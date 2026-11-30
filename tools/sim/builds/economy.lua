@@ -23,6 +23,7 @@ return {
 	patronBonus = function(def, owned)
 		local id = def.id
 		local n = #owned
+		if id == "gold_standard" then return 1.0 end -- x per Tip held
 		if id == "nest_egg" then return 1.0 end -- doubles the interest cap
 		if SCALERS[id] then return 0.5 end
 		if HELD[id] then return 0.4 end

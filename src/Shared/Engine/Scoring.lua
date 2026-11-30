@@ -30,11 +30,11 @@ Scoring.HandBase = {
 	["High Card"]       = { chips = 5,   mult = 1 },
 	["Pair"]             = { chips = 10,  mult = 2 },
 	["Two Pair"]          = { chips = 20,  mult = 2 },
-	["Three of a Kind"]   = { chips = 40, mult = 5 },
-	["Straight"]          = { chips = 45, mult = 6 },
-	["Flush"]             = { chips = 45,  mult = 6 },
-	["Full House"]        = { chips = 45,  mult = 5 },
-	["Four of a Kind"]    = { chips = 70,  mult = 8 },
+	["Three of a Kind"]   = { chips = 30, mult = 3 },
+	["Straight"]          = { chips = 30, mult = 4 },
+	["Flush"]             = { chips = 40, mult = 5 },
+	["Full House"]        = { chips = 40, mult = 4 },
+	["Four of a Kind"]    = { chips = 60, mult = 7 },
 	["Straight Flush"]    = { chips = 100, mult = 8 },
 }
 
@@ -43,15 +43,15 @@ Scoring.HandBase = {
 -- numbers, tuned so leveling up a hand you use often is a real strategy,
 -- not just a shop side-grade.
 Scoring.HandLevelGrowth = {
-	["High Card"]       = { chips = 20, mult = 3 },
-	["Pair"]             = { chips = 15, mult = 2 },
-	["Two Pair"]          = { chips = 20, mult = 2 },
-	["Three of a Kind"]   = { chips = 40, mult = 7 },
-	["Straight"]          = { chips = 45, mult = 7 },
-	["Flush"]             = { chips = 40, mult = 5 },
-	["Full House"]        = { chips = 40, mult = 5 },
-	["Four of a Kind"]    = { chips = 45, mult = 6 },
-	["Straight Flush"]    = { chips = 60, mult = 8 },
+	["High Card"]       = { chips = 10, mult = 1 },
+	["Pair"]             = { chips = 15, mult = 1 },
+	["Two Pair"]          = { chips = 20, mult = 1 },
+	["Three of a Kind"]   = { chips = 50, mult = 9 },
+	["Straight"]          = { chips = 50, mult = 8 },
+	["Flush"]             = { chips = 45, mult = 7 },
+	["Full House"]        = { chips = 50, mult = 8 },
+	["Four of a Kind"]    = { chips = 55, mult = 8 },
+	["Straight Flush"]    = { chips = 70, mult = 10 },
 }
 
 -- `rng` follows the same convention as Deck.shuffle/BossRounds.pick:

@@ -2,6 +2,7 @@
 -- Contract: tools/sim/builds/README.lua.
 
 local PAIR_PATRONS = {
+	matchmaker = 1.0, twin_tally = 0.8, double_feature = 0.9,
 	lucky_dice = 0.9,        -- +15 Chips with a Pair
 	regulars_round = 1.2,    -- +10 Mult with a Pair
 	big_portions = 0.9,      -- +25 Chips with a Pair
@@ -52,15 +53,18 @@ local function rankCounts(hand)
 	return counts, order
 end
 
-return {
+local PROFILE = {
 	id = "pair",
 	label = "Pair build",
 	hands = {
 		["Pair"] = 1.0,
 		["Two Pair"] = 1.1,
-		["Three of a Kind"] = 0.4, -- trips still count as "contains a Pair" for most Pair Patrons
+		["Three of a Kind"] = 1.0, -- trips still count as "contains a Pair" for most Pair Patrons
+		["Full House"] = 1.0,
+		["Four of a Kind"] = 1.0,
 	},
-	playBias = 0.25,
+	playBias = 0.0,
+	drawFirst = false,
 	recipeHand = "Pair",
 	patronBonus = function(def, owned)
 		local id = def.id
@@ -99,3 +103,13 @@ return {
 		return keep
 	end,
 }
+
+-- Commitment: a build Patron (bonus 0.8 or more) is worth three times what the neutral probe says, like a player who chases the build.
+local innerBonus = PROFILE.patronBonus
+PROFILE.patronBonus = function(def, owned)
+	local b = innerBonus(def, owned)
+	if b < 0 then return b * 0.25 end -- a Patron for another hand is a small loss, not a ban: the build still plays other hands half the time
+	if b >= 0.8 then return b * 3 end
+	return b
+end
+return PROFILE
