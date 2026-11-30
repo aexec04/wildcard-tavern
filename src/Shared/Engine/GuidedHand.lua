@@ -127,4 +127,27 @@ function M.skipRect(p, viewW, handY)
 	return { x = x, y = y, w = M.SKIP_W, h = M.SKIP_H }
 end
 
+-- Phone portrait (the older play screen, under 720 wide): the real hand and Play/Discard row are read from the live frames.
+-- portraitRects(viewW, viewH, hand, actions, top) -> { plate, skip }   hand and actions are { x, y, w, h } absolute rects; top is the
+-- safe top inset (status bar and Roblox top bar). The plate stands in the free band above the hand and the buttons, with Skip at its
+-- right end, both inside an 8 px side margin, so neither covers a card, Play Hand or Discard.
+function M.portraitRects(viewW, viewH, hand, actions, top)
+	local margin = 8
+	local topSafe = math.max(tonumber(top) or 0, 56)
+	local lowest = math.min(hand.y, actions and actions.y or hand.y)
+	local h = 52
+	local y = lowest - h - 6
+	if y < topSafe then
+		y = topSafe
+		h = math.max(24, math.min(h, lowest - 6 - topSafe))
+	end
+	local skipW = M.SKIP_W
+	local w = viewW - margin * 2 - skipW - 6
+	local plate = { x = margin, y = y, w = w, h = h }
+	local sh = M.SKIP_H
+	local skip = { x = margin + w + 6, y = y + math.floor((h - sh) / 2), w = skipW, h = sh }
+	if skip.y + sh > lowest - 2 then skip.y = lowest - 2 - sh end
+	return { plate = plate, skip = skip }
+end
+
 return M

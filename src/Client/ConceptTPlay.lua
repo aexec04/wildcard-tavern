@@ -328,7 +328,10 @@ function M.install(deps)
 		local on = lastState ~= nil and lastState.phase == "playing" and deps.handFrame.Visible and Layout.fits(size.X, size.Y)
 		active = on
 		shell(on)
-		if not on then fanHand(false, size.Y); restoreOld(); return end
+		if not on then
+			pcall(function() require(script.Parent.GuidedHint).updatePortrait(layer, lastState, deps, size) end)
+			fanHand(false, size.Y); restoreOld(); return
+		end
 		pcall(function() require(script.Parent.AmbienceFX).start() end) -- quiet tavern bed (silent until SoundIds.Ambience has an id)
 		local FX = require(script.Parent.HudTickFX) -- number pops, deck shake (nothing in Calm mode)
 		local oldCoins, oldHands, oldDeck = coinsText.Text, handsText.Text, deckText.Text

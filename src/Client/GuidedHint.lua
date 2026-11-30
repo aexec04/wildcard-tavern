@@ -92,7 +92,7 @@ function M.hide()
 	for _, o in ipairs(extra) do o.Enabled = false; o.Parent = nil end
 end
 
-function M.update(layer, state, selectedCount, firstCard, playButton, r, cards)
+function M.update(layer, state, selectedCount, firstCard, playButton, r, cards, portrait)
 	local calm = ClientSettings.get("reduceShake") == true
 	local hint = Guided.hint(state and state.guidedFirstHand == true, state and state.handsPlayedTotal, selectedCount, calm)
 	if not plate or plate.Parent ~= layer then build(layer) end
@@ -103,7 +103,7 @@ function M.update(layer, state, selectedCount, firstCard, playButton, r, cards)
 	if line1.Text ~= hint.line1 then pcall(function() require(script.Parent.Cue).play("chip", 0.8) end) end -- a new guided line ticks softly (it used to appear silently)
 	plate.Visible = true
 	line1.Text, line2.Text = hint.line1, hint.line2
-	local pr = Guided.plateRect(r, layer.AbsoluteSize.Y)
+	local pr = portrait and portrait.plate or Guided.plateRect(r, layer.AbsoluteSize.Y)
 	-- a short window leaves under 44 px: one line only, so nothing is cut
 	local one = pr.h < 44
 	line2.Visible = not one
@@ -111,7 +111,7 @@ function M.update(layer, state, selectedCount, firstCard, playButton, r, cards)
 	line1.TextSize = one and math.max(14, math.min(18, pr.h - 6)) or 18
 	plate.Size = UDim2.fromOffset(pr.w, pr.h)
 	plate.Position = UDim2.fromOffset(pr.x + pr.w / 2, pr.y)
-	local sr = Guided.skipRect(pr, layer.AbsoluteSize.X, r.hand and r.hand.y)
+	local sr = portrait and portrait.skip or Guided.skipRect(pr, layer.AbsoluteSize.X, r.hand and r.hand.y)
 	skipBtn.Visible = true
 	skipBtn.Size = UDim2.fromOffset(math.max(44, sr.w), math.max(44, sr.h))
 	skipBtn.Position = UDim2.fromOffset(sr.x, sr.y)
@@ -160,6 +160,20 @@ function M.update(layer, state, selectedCount, firstCard, playButton, r, cards)
 			outline.Transparency = 0
 		end
 	end
+end
+
+-- Phone portrait (older play screen, under 720 wide): same hint, placed from the live hand and button rows (Engine/GuidedHand.portraitRects).
+function M.updatePortrait(layer, state, deps, size)
+	local show = deps.selectedCount and state and state.phase == "playing" and state.guidedFirstHand == true and deps.handFrame.Visible and deps.actionFrame
+	if not show then
+		if plate then M.hide() end
+		return
+	end
+	local o = layer.AbsolutePosition
+	local function rect(f) return { x = f.AbsolutePosition.X - o.X, y = f.AbsolutePosition.Y - o.Y, w = f.AbsoluteSize.X, h = f.AbsoluteSize.Y } end
+	local inset = game:GetService("GuiService"):GetGuiInset().Y
+	local pr = Guided.portraitRects(size.X, size.Y, rect(deps.handFrame), rect(deps.actionFrame), inset + 4)
+	M.update(layer, state, deps.selectedCount(), deps.firstCard and deps.firstCard(), deps.playButton, nil, deps.cards and deps.cards(), pr)
 end
 
 return M

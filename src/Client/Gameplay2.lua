@@ -993,7 +993,7 @@ function M.install(deps)
 					end
 				end
 			end
-			pcall(function() require(script.Parent.NightIntroFX).reset(layer) end) -- the next round shows its intro again
+			pcall(function() require(script.Parent.NightIntroFX).reset(layer); require(script.Parent.GuidedHint).updatePortrait(layer, lastState, deps, size) end) -- next round intro again; phone portrait guided hint
 			fanHand(false, size.Y); restoreOld()
 			for _, c in ipairs(deps.actionFrame:GetChildren()) do -- the restored Rank | Suit toggle only shows on the play screen
 				local tg = c:IsA("Frame") and c.LayoutOrder == 0 and c:FindFirstChild("SortToggle")

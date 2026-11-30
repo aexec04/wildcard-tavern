@@ -105,4 +105,19 @@ table.insert(tests, { name = "First five minutes: the first Patron buy has a one
 	end
 end })
 
+table.insert(tests, { name = "First five minutes: on a phone portrait screen (390x844) the guided plate and Skip sit on screen, clear of the hand, Play Hand and Discard, and 44 px tall to tap", fn = function()
+	local G = require(ENGINE.GuidedHand)
+	for _, v in ipairs({ { 390, 844, 520, 640 }, { 360, 640, 360, 470 }, { 412, 915, 560, 700 } }) do
+		local hand = { x = 0, y = v[3], w = v[1], h = 130 }
+		local actions = { x = 0, y = v[4], w = v[1], h = 56 }
+		local pr = G.portraitRects(v[1], v[2], hand, actions, 47)
+		for name, box in pairs(pr) do
+			assert(box.x >= 0 and box.x + box.w <= v[1] and box.y >= 47 and box.y + box.h <= v[2], name .. " on screen at " .. v[1])
+			assert(not overlap(box, hand) and not overlap(box, actions), name .. " clear of the hand and buttons at " .. v[1])
+		end
+		assert(pr.skip.h >= 44 and pr.skip.w >= 44, "Skip is at least 44 px")
+		assert(not overlap(pr.plate, pr.skip), "plate and Skip do not touch")
+	end
+end })
+
 return tests
