@@ -61,10 +61,23 @@ local function plain(parent, props)
 end
 
 -- Runs step() every `interval` seconds while holder is alive and visible.
+-- True while the holder is parented and no ancestor up to its ScreenGui is hidden. A closed Collection or Patron plate hides a
+-- backdrop high above the card, so the old check of the direct parent alone kept starting tweens on cards nobody could see.
+local function onScreen(holder)
+	if not holder.Parent then return false end
+	local p = holder.Parent
+	while p do
+		if p:IsA("GuiObject") and not p.Visible then return false end
+		if p:IsA("LayerCollector") then return p.Enabled end
+		p = p.Parent
+	end
+	return true -- not in a gui yet (still being built): behave as before
+end
+
 local function loop(holder, interval, step)
 	task.spawn(function()
 		while holder.Parent do
-			if holder.Parent:IsA("GuiObject") and holder.Parent.Visible then
+			if onScreen(holder) then
 				pcall(step)
 			end
 			task.wait(interval)
@@ -219,7 +232,7 @@ function M.apply(frame, rarityId, opts)
 				task.spawn(function()
 					task.wait(sparkIndex * 0.7)
 					while spark.Parent do
-						if holder.Parent and holder.Parent:IsA("GuiObject") and holder.Parent.Visible then
+						if onScreen(holder) then
 							spark.Position = UDim2.new(0.15 + 0.3 * ((sparkIndex + math.random()) % 3) / 2, 0, 1, -4)
 							spark.BackgroundTransparency = 0.1
 							TweenService:Create(spark, TweenInfo.new(2.2, Enum.EasingStyle.Sine), {
@@ -261,7 +274,7 @@ function M.apply(frame, rarityId, opts)
 				task.spawn(function()
 					task.wait(sparkleIndex * 0.45)
 					while sparkle.Parent do
-						if holder.Parent and holder.Parent:IsA("GuiObject") and holder.Parent.Visible then
+						if onScreen(holder) then
 							sparkle.Position = UDim2.fromScale(0.1 + 0.8 * math.random(), 0.1 + 0.8 * math.random())
 							sparkle.BackgroundTransparency = 0.1
 							TweenService:Create(sparkle, TweenInfo.new(0.9, Enum.EasingStyle.Sine), {
