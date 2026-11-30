@@ -1135,7 +1135,7 @@ return function(deps)
 		if not framed then -- framed portraits carry their name on the frame's brass plate
 			nameLabel = label(tile, {
 				Size = UDim2.new(1, -8, 0, 36), Position = UDim2.new(0, 4, 0, 68),
-				Font = Enum.Font.GothamBold, TextSize = 14, TextWrapped = true, ZIndex = 22,
+				Font = Enum.Font.GothamBold, TextSize = 15, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 22, -- two lines of 15 px fit the plate; a longer name ends in an ellipsis (the detail card has it whole)
 				TextColor3 = found and CREAM or DIM,
 				Text = shownName(item),
 			})
@@ -1174,7 +1174,7 @@ return function(deps)
 		if found and not fxKind and item.tab == "titles" and view.equippedTitleId == item.id then
 			label(tile, {
 				Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 2),
-				Font = Enum.Font.GothamBold, TextSize = 14, ZIndex = 25, TextColor3 = GOLD,
+				Font = Enum.Font.GothamBold, TextSize = 15, ZIndex = 25, TextColor3 = GOLD,
 				Text = "EQUIPPED",
 			})
 		end

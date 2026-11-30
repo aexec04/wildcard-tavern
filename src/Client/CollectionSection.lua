@@ -136,7 +136,7 @@ function CollectionSection.new(opts)
 
 	local function newTag(parent, r, z)
 		local tag = make("TextLabel", parent, {
-			Name = "NewTag", Text = "NEW", Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = INK_BRASS, BackgroundColor3 = BRASS,
+			Name = "NewTag", Text = "NEW", Font = Enum.Font.GothamBold, TextSize = 15, TextColor3 = INK_BRASS, BackgroundColor3 = BRASS,
 			BorderSizePixel = 0, ZIndex = z, TextStrokeTransparency = 1,
 		})
 		tag.Position = UDim2.fromOffset(r.x + 30, r.y + 2) -- the rarity gem sits at the slot corner
@@ -208,7 +208,7 @@ function CollectionSection.new(opts)
 			local ink, transparency = inkOf(BRASS_RGB, false) -- plate text is always solid
 			local plate = make("TextButton", frame, {
 				Name = "Plate", AutoButtonColor = false, BackgroundColor3 = BRASS, BorderSizePixel = 0,
-				Text = tostring(info.name), Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = ink, TextWrapped = true,
+				Text = tostring(info.name), Font = Enum.Font.GothamBold, TextSize = 15, TextColor3 = ink, TextWrapped = true,
 				TextTransparency = transparency, TextStrokeTransparency = 1, ZIndex = z + 3,
 			})
 			rect(plate, (Layout.plateFit(info.name, slot.plate)))
@@ -268,7 +268,7 @@ function CollectionSection.new(opts)
 			local ink, transparency = inkOf(BRASS_RGB, false) -- plate text is always solid
 			local plate = make("TextButton", frame, {
 				Name = "Plate", AutoButtonColor = false, BackgroundColor3 = BRASS, BorderSizePixel = 0,
-				Text = tostring(info.name), Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = ink, TextWrapped = true,
+				Text = tostring(info.name), Font = Enum.Font.GothamBold, TextSize = 15, TextColor3 = ink, TextWrapped = true,
 				TextTransparency = transparency, TextStrokeTransparency = 1, ZIndex = z + 3,
 			})
 			rect(plate, (Layout.plateFit(info.name, slot.plate)))

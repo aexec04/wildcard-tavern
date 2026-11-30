@@ -216,7 +216,7 @@ function M.style(kind, tile, o)
 			t.BackgroundTransparency = 1
 			t.Size = UDim2.fromScale(1, 1)
 			t.Font = Enum.Font.GothamBold
-			t.TextSize = 14
+			t.TextSize = 15
 			t.Text = "\226\156\147"
 			t.TextColor3 = CREAM
 			t.TextTransparency = 0

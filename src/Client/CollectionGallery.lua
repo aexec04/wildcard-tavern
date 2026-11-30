@@ -119,7 +119,7 @@ function CollectionGallery.frameTile(tile, found, rarityColor, nameText)
 	name.Size = UDim2.new(1, -16, 1, 0)
 	name.Position = UDim2.fromOffset(8, 0)
 	name.Font = Enum.Font.GothamBold
-	name.TextSize = 14
+	name.TextSize = 15
 	name.TextColor3 = found and ENGRAVE or Color3.fromRGB(250, 240, 220) -- cream on the duller locked brass (5:1)
 	name.TextTransparency = 0
 	name.TextStrokeTransparency = 1
@@ -273,7 +273,7 @@ function CollectionGallery.pinCard(tile, found, id, nameLabel, lockedText)
 		t.BackgroundTransparency = 1
 		t.Size = UDim2.fromScale(1, 1)
 		t.Font = Enum.Font.GothamBold
-		t.TextSize = 14
+		t.TextSize = 15
 		t.TextColor3 = Color3.fromRGB(250, 240, 220)
 		t.TextTransparency = 0
 		t.TextStrokeTransparency = 1
@@ -374,7 +374,7 @@ function CollectionGallery.mountChest(panel)
 	text.BackgroundTransparency = 1
 	text.Size = UDim2.fromScale(1, 1)
 	text.Font = Enum.Font.GothamBold
-	text.TextSize = 14
+	text.TextSize = 15
 	text.TextColor3 = Color3.fromRGB(250, 240, 220)
 	text.TextTransparency = 0
 	text.TextStrokeTransparency = 1
@@ -435,7 +435,7 @@ function CollectionGallery.newTag(tile)
 	tag.BackgroundColor3 = Color3.fromRGB(214, 170, 74)
 	tag.BorderSizePixel = 0
 	tag.Font = Enum.Font.GothamBold
-	tag.TextSize = 14
+	tag.TextSize = 15
 	tag.TextColor3 = Color3.fromRGB(40, 26, 14)
 	tag.TextTransparency = 0
 	tag.TextStrokeTransparency = 1
