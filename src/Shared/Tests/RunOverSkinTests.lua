@@ -92,4 +92,21 @@ table.insert(tests, { name = "Run Over skins: layout has no overlap and fits 192
 	if not okAll then error(err, 0) end
 end })
 
+-- the Play Again words follow the plate the set wears: navy only on a bright plate (Ice), cream on the dark green ones (Golden Gala was navy on dark green)
+table.insert(tests, { name = "Run Over skins: the Play Again word colour reads on the set's own plate in every skinned set", fn = function()
+	local Skins = require(ENGINE.RunOverSkins)
+	local Style = require(ENGINE.TavernStyle)
+	local dark, cream = 0, 0
+	for _, id in ipairs(order()) do
+		if Skins.get(id) then
+			local look = Style.labelLook("play", id)
+			expectTrue(look.contrast >= 4.5, id .. ": Play Again word contrast " .. string.format("%.2f", look.contrast))
+			if look.dark then dark = dark + 1 else cream = cream + 1 end
+		end
+	end
+	expectTrue(Style.labelLook("play", "golden_gala").dark == false, "Golden Gala's dark green plate takes cream words, not navy")
+	expectTrue(Style.labelLook("play", "winter_evening").dark == true, "Ice's bright cyan plate takes dark words")
+	expectTrue(dark >= 1 and cream >= 1, "both word colours are in use")
+end })
+
 return tests

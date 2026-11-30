@@ -239,6 +239,16 @@ function MenuRoomLayout.rects(W, H)
 	return out
 end
 
+-- Where the Deal Me In frame (which carries New Run at its foot) may end: 24 px above the screen bottom, and, when props became strip buttons along
+-- the bottom (a narrow or tall window), above the name plates that hang over those buttons (30 px plate plus 2 px, 4 px clear).
+function MenuRoomLayout.playBottomLimit(W, H)
+	local limit = H - 24
+	for id, o in pairs(MenuRoomLayout.layout(W, H)) do
+		if id ~= "play" and o.strip then limit = math.min(limit, o.t - 36) end
+	end
+	return limit
+end
+
 -- Point the Menu hotspots at the picture: each gets its rectangle, and MenuLayout.rect maps it through the crop. Returns the count set.
 function MenuRoomLayout.apply(MenuLayout)
 	local moved = 0

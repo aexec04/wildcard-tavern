@@ -935,7 +935,12 @@ function Hotspots.build(opts)
 			local ui = hotspotUI[hs.id]
 			if f then
 				local l, t, r, b = Layout.rect(hs, w, h)
-				if hs.id == "play" and b > h - 24 then t, b = t - (b - (h - 24)), h - 24 end -- 24 px margin under New Run
+				local shiftY = 0 -- how far the Deal Me In frame was lifted: the oval round the table stays where the table is
+				if hs.id == "play" then -- 24 px margin under New Run, and New Run stays above the bottom strip buttons and their name plates of a narrow window
+					local okL, limit = pcall(function() return require(Engine:WaitForChild("MenuRoomLayout")).playBottomLimit(w, h) end)
+					limit = okL and limit or (h - 24)
+					if b > limit then shiftY = b - limit t, b = t - shiftY, limit end
+				end
 				f.Position = UDim2.fromOffset((l + r) / 2, (t + b) / 2)
 				f.Size = UDim2.fromOffset(r - l, b - t)
 				local aspect = f:FindFirstChildOfClass("UIAspectRatioConstraint")
@@ -953,7 +958,7 @@ function Hotspots.build(opts)
 							local hx, hy = info.vl - l, info.vt - t
 							local oval = require(Engine:WaitForChild("MenuRoomLayout")).hugRect(hs.id, r - l, b - t)
 							if oval then -- Deal Me In: an oval round the table top and the deck, never a rectangle round the whole zone
-								ui.hug.Position = UDim2.fromOffset(oval.x, oval.y)
+								ui.hug.Position = UDim2.fromOffset(oval.x, oval.y + shiftY)
 								ui.hug.Size = UDim2.fromOffset(oval.w, oval.h)
 								ui.hugRound.CornerRadius = UDim.new(0.5, 0)
 							else

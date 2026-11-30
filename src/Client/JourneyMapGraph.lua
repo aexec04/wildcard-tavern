@@ -45,7 +45,6 @@ return function(deps)
 	root.Parent = canvas
 
 	local nodeSize, canvasH = 72, 300
-	local plateMax = RouteRules.PLATE_MAX -- name plate cap, narrowed by the view to the gap between two stops
 	local nightPixel = function() return 0, 0 end
 	local laidOut = false -- build() waits for layout(): before it nightPixel is a (0,0) stub that stacked every stop at x=0
 	local lastState = nil
@@ -383,7 +382,7 @@ return function(deps)
 					end
 				end
 				if not isBubble and v ~= "teaser" and stop.name and stop.name ~= "" then -- no label plate for a "?" bubble or an empty name
-					local plate = RouteRules.plate(stop.name, 16, plateMax)
+					local plate = RouteRules.plate(stop.name, 16, RouteRules.PLATE_MAX)
 					local lab = textLabel(stop.name, p.x, p.y + size / 2 + 6, plate.w, plate.h, 16, 26)
 					lab.TextYAlignment = Enum.TextYAlignment.Center -- sized to its text: no empty line under the name
 					if plate.wrap then
@@ -588,8 +587,7 @@ return function(deps)
 	end
 
 	return {
-		layout = function(canvasW, h, size, pixelFn, plateCap)
-			plateMax = plateCap or RouteRules.PLATE_MAX
+		layout = function(canvasW, h, size, pixelFn)
 			canvasH = h
 			nodeSize = size
 			nightPixel = pixelFn

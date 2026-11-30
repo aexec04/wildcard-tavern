@@ -783,7 +783,9 @@ return function(deps)
 		local vpY = cam and cam.ViewportSize.Y or 720
 		local vpX = cam and cam.ViewportSize.X or 1280
 		local own = roundSelectFrame.AbsoluteSize -- the screen's own size: Studio's scale:WxH shrinks it while the camera keeps the window size, which left full height cards in a 450 px screen
-		if own and own.X > 0 and own.Y > 0 and (own.X < vpX or own.Y < vpY) then vpX, vpY = own.X, own.Y end
+		local rootGui = roundSelectFrame:FindFirstAncestor("GameRoot")
+		local emulating = rootGui ~= nil and rootGui:GetAttribute("DebugSize") ~= nil -- Studio only: scale:WxH or a Studio capture harness set a pixel size on the screen (a window can be wider than the Studio viewport)
+		if own and own.X > 0 and own.Y > 0 and (own.X < vpX or own.Y < vpY or emulating) then vpX, vpY = own.X, own.Y end
 		local compact = RSL.isCompact(vpY)
 		local okM, met = pcall(RSL.metrics, vpX, vpY) -- the same numbers the layout test checks
 		if not okM then met = nil end

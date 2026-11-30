@@ -863,7 +863,7 @@ return function(deps)
 			local size = node.ntype == "boss" and bossSize or (index == currentNode and currentSize or nodeSize) -- the boss node is larger, the current one next
 			node.button.Size = UDim2.fromOffset(size, size)
 			node.icon.TextSize = math.floor(size * 0.45)
-			local plate = RouteRules.plate(info.name, node.name.TextSize, fit.plateMax or RouteRules.PLATE_MAX) -- never wider than the gap between two stops (MapFit.plateMax, 180 at most), two lines
+			local plate = RouteRules.plate(info.name, node.name.TextSize, RouteRules.PLATE_MAX) -- never wider than 180 px, two lines at most
 			local fits = not plate.wrap
 			local labelH = plate.h
 			if fits then -- plate = text plus 12 px each side, sized by the engine (AutomaticSize), centred
@@ -944,7 +944,7 @@ return function(deps)
 		end
 		scenery.layout(canvasW, canvasH, minY - nodeSize / 2 - LABEL_GAP - 2 * 21 - 12, maxY + nodeSize / 2 + LABEL_GAP + 2 * 21 + 8 + TAG_H + 16, nodeXs, size.X)
 		fogBand.layout(canvasW, canvasH)
-		worldGraph.layout(canvasW, canvasH, nodeSize, nodePixel, fit.plateMax)
+		worldGraph.layout(canvasW, canvasH, nodeSize, nodePixel)
 		worldDiscoveries.layout(canvasW, canvasH, nodeSize)
 		updateFog(false)
 		placeMarker()

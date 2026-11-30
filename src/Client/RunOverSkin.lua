@@ -123,6 +123,7 @@ end
 -- Holds a label's colour against the plate systems that restyle buttons later (a Card Set preview or skin change): while the attribute SkinInk is
 -- set the colour is forced back; M.release clears it when the classic look is drawn.
 function M.pin(obj, color)
+	if obj:GetAttribute("SkinInkOrig") == nil then obj:SetAttribute("SkinInkOrig", obj.TextColor3) end -- the classic word colour, put back by release
 	obj.TextColor3 = color
 	obj:SetAttribute("SkinInk", color)
 	if not obj:GetAttribute("SkinInkPinned") then
@@ -133,11 +134,19 @@ function M.pin(obj, color)
 		end)
 	end
 end
+local function unpin(o)
+	o:SetAttribute("SkinInk", nil)
+	local orig = o:GetAttribute("SkinInkOrig")
+	if orig ~= nil then
+		o.TextColor3 = orig -- the classic look gets its own word colour back (navy words stayed on the dark green plate after an Ice run)
+		o:SetAttribute("SkinInkOrig", nil)
+	end
+end
 function M.release(obj)
 	if obj then
-		obj:SetAttribute("SkinInk", nil)
+		unpin(obj)
 		local kl = obj:FindFirstChild("KitLabel")
-		if kl then kl:SetAttribute("SkinInk", nil) end
+		if kl then unpin(kl) end
 	end
 end
 
@@ -175,6 +184,9 @@ function M.apply(ctx)
 		crest.ScaleType = Enum.ScaleType.Fit
 		pos(crest, W / 2 - 30, -out - 14, 60, 60)
 		crest.Visible = true
+	else
+		local old = content:FindFirstChild("SkinCrest") -- a cold set's snowflake must not stay on a warm set after a Card Set change
+		if old then old.Visible = false end
 	end
 
 	local t = r.title
@@ -208,6 +220,9 @@ function M.apply(ctx)
 		wm.Position = UDim2.fromScale(0.62, 0.5)
 		wm.Size = UDim2.fromOffset(s, s)
 		wm.Visible = true
+	else
+		local oldWm = pf:FindFirstChild("Watermark")
+		if oldWm then oldWm.Visible = false end
 	end
 
 	-- ribbons behind the section headings: Patrons used, Night boons taken (the strip's own label)
@@ -276,14 +291,19 @@ function M.apply(ctx)
 		end
 	end
 
-	-- plates carry their own picture: no flat stroke or inner rim around them; the bright Play Again plate takes dark navy words (4.5 to 1 on cyan)
+	-- plates carry their own picture: no flat stroke or inner rim around them; the Play Again words follow the plate (navy on a bright plate, cream on a dark one)
 	for _, b in ipairs(ctx.buttons or {}) do
 		for _, d in ipairs(b:GetChildren()) do
 			if d:IsA("UIStroke") then d.Enabled = false end
 			if d.Name == "InnerRim" then d.Visible = false end
 		end
 		if b == ctx.playAgain then
+			-- the word colour comes from the plate this set really wears (Engine/TavernStyle.labelLook): navy on Ice's bright cyan plate, cream on the dark green ones
 			local ink = Color3.fromRGB(8, 26, 54)
+			local okL, look = pcall(function() return require(Engine:WaitForChild("TavernStyle")).labelLook("play", skin.id) end)
+			if okL and type(look) == "table" and look.text then
+				ink = look.dark and Color3.fromRGB(8, 26, 54) or Color3.fromRGB(look.text[1], look.text[2], look.text[3])
+			end
 			M.pin(b, ink)
 			local kl = b:FindFirstChild("KitLabel")
 			if kl then M.pin(kl, ink) kl.TextStrokeTransparency = 1 end

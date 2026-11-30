@@ -80,4 +80,23 @@ table.insert(tests, { name = "Menu: every prop hotspot, its name plate and the s
 	end
 end })
 
+table.insert(tests, { name = "Menu: New Run (the foot of the Deal Me In frame) never sits on a bottom strip button or its name plate at any window size", fn = function()
+	local R = require(Engine.MenuRoomLayout)
+	local checked = 0
+	for w = 480, 2000, 37 do
+		for h = 320, 1400, 41 do
+			local out = R.layout(w, h)
+			local limit = R.playBottomLimit(w, h)
+			ok(limit <= h - 24 + 0.5, "the limit keeps the 24 px bottom margin at " .. w .. "x" .. h)
+			for id, o in pairs(out) do
+				if id ~= "play" and o.strip then
+					checked = checked + 1
+					ok(limit <= o.t - 34 + 0.5, "New Run ends above the " .. id .. " strip name plate at " .. w .. "x" .. h .. " (limit " .. math.floor(limit) .. ", strip top " .. math.floor(o.t) .. ")")
+				end
+			end
+		end
+	end
+	ok(checked > 0, "some window sizes really have strip buttons")
+end })
+
 return tests
