@@ -48,4 +48,46 @@ table.insert(tests, { name = "FirstHandBoost: a guided first hand always holds a
 	end
 end })
 
+local function words(s)
+	local n = 0
+	for _ in tostring(s):gmatch("%S+") do n = n + 1 end
+	return n
+end
+
+table.insert(tests, { name = "First five minutes: every tutorial caption is 8 words or fewer and every guided hint line 7 or fewer (a kid reads each in 3 seconds), no dashes", fn = function()
+	local Steps = require(ENGINE.TutorialSteps)
+	local G = require(ENGINE.GuidedHand)
+	for _, s in ipairs(Steps.Steps) do
+		assert(words(s.text) <= 8, s.id .. " caption has " .. words(s.text) .. " words")
+		assert(not s.text:find("\226\128\148") and not s.text:find("%-%-"), s.id .. " has no dash")
+	end
+	for played = 0, 3 do
+		for picked = 0, 2 do
+			local h = G.hint(true, played, picked, false)
+			if h then
+				assert(words(h.line1) <= 7 and words(h.line2) <= 7, "hint " .. played .. "/" .. picked .. " lines are short")
+			end
+		end
+	end
+end })
+
+table.insert(tests, { name = "First five minutes: the guided hint plate and its Skip never cover the hand, Play Hand, Discard or the Patron seats at 1920x1080, 1280x720 and the phone landscape 844x390", fn = function()
+	local G = require(ENGINE.GuidedHand)
+	local L = require(ENGINE.Gameplay2Layout)
+	for _, v in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 844, 390 } }) do
+		local r = L.rects(v[1], v[2])
+		local p = G.plateRect(r, v[2])
+		local sk = G.skipRect(p, v[1], r.hand.y)
+		for bi, box in ipairs({ p, sk }) do
+			local tag = (bi == 1 and "plate " or "skip ") .. v[1] .. " " .. box.x .. "," .. box.y .. "," .. box.w .. "," .. box.h
+			assert(box.x >= 0 and box.x + box.w <= v[1] and box.y >= 0 and box.y + box.h <= v[2], "on screen: " .. tag)
+			for _, nm in ipairs({ "hand", "play", "discard" }) do
+				local o = r[nm]
+				assert(not overlap(box, o), "clear of " .. nm .. " " .. o.x .. "," .. o.y .. "," .. o.w .. "," .. o.h .. ": " .. tag)
+			end
+			for i = 1, 5 do assert(not overlap(box, r.slots[i].card), "clear of seat " .. i .. " at " .. v[1]) end
+		end
+	end
+end })
+
 return tests

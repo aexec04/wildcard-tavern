@@ -17857,7 +17857,7 @@ table.insert(tests, { name = "Tutorial captions: always the step's own text, the
 	expectFalse(Steps.handShowable(nil, true, true, false), "unknown phase is not the table")
 	expectTrue(Steps.handShowable("playing", true, true, false), "the hand shows on the table")
 	expectEqual(Steps.Steps[2].id, "select_round", "the Night step comes before any hand step")
-	expectEqual(Steps.Steps[2].text, "Pick The Corner Table to start your first round.")
+	expectEqual(Steps.Steps[2].text, "Pick The Corner Table to start.")
 	expectEqual(Steps.screenOf(Steps.Steps[2]), "roundSelect")
 	expectEqual(Steps.screenOf(Steps.Steps[3]), "table")
 	local f = io and io.open and io.open("src/Client/TutorialWalkthrough.lua", "r")

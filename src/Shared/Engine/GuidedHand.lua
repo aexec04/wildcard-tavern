@@ -119,10 +119,12 @@ end
 
 M.SKIP_W, M.SKIP_H = 72, 44
 
-function M.skipRect(p, viewW)
+function M.skipRect(p, viewW, handY)
 	local x = p.x + p.w + 6
 	if x + M.SKIP_W > viewW then x = viewW - M.SKIP_W end -- no room beside the plate: hang on its right end, on screen
-	return { x = x, y = p.y + math.floor((p.h - M.SKIP_H) / 2), w = M.SKIP_W, h = M.SKIP_H }
+	local y = p.y + math.floor((p.h - M.SKIP_H) / 2)
+	if handY and y + M.SKIP_H > handY - 2 then y = handY - 2 - M.SKIP_H end -- a short plate: never dip into the hand
+	return { x = x, y = y, w = M.SKIP_W, h = M.SKIP_H }
 end
 
 return M

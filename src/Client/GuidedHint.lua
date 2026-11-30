@@ -111,7 +111,7 @@ function M.update(layer, state, selectedCount, firstCard, playButton, r, cards)
 	line1.TextSize = one and math.max(14, math.min(18, pr.h - 6)) or 18
 	plate.Size = UDim2.fromOffset(pr.w, pr.h)
 	plate.Position = UDim2.fromOffset(pr.x + pr.w / 2, pr.y)
-	local sr = Guided.skipRect(pr, layer.AbsoluteSize.X)
+	local sr = Guided.skipRect(pr, layer.AbsoluteSize.X, r.hand and r.hand.y)
 	skipBtn.Visible = true
 	skipBtn.Size = UDim2.fromOffset(math.max(44, sr.w), math.max(44, sr.h))
 	skipBtn.Position = UDim2.fromOffset(sr.x, sr.y)
