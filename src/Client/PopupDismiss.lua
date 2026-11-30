@@ -197,7 +197,25 @@ local function insidePanel(entry, obj)
 	return false
 end
 
-local function outside(entry, obj)
+-- the rects a click must miss to count as outside: every panel of the entry plus the backdrop's own visible Active children (tab strip)
+local function bodyRects(entry)
+	local rects = {}
+	local function add(inst)
+		if inst:IsA("GuiObject") and inst.Visible and inst.AbsoluteSize.X > 0 and inst.AbsoluteSize.Y > 0 then
+			rects[#rects + 1] = { x = inst.AbsolutePosition.X, y = inst.AbsolutePosition.Y, w = inst.AbsoluteSize.X, h = inst.AbsoluteSize.Y }
+		end
+	end
+	for _, panel in ipairs(panelsOf(entry)) do add(panel) end
+	for _, child in ipairs(entry.backdrop:GetChildren()) do
+		if child:IsA("GuiObject") and (child.Active or child:IsA("GuiButton")) then
+			local a, b = child.AbsoluteSize, entry.backdrop.AbsoluteSize
+			if not Rules.isDimLayer(a.X, a.Y, b.X, b.Y) then add(child) end
+		end
+	end
+	return rects
+end
+
+local function outside(entry, obj, input)
 	if entry.spec.outside == false or #panelsOf(entry) == 0 then return end
 	if obj ~= entry.backdrop then
 		if insidePanel(entry, obj) then return end
@@ -205,6 +223,12 @@ local function outside(entry, obj)
 		if not Rules.isDimLayer(a.X, a.Y, b.X, b.Y) then return end
 	end
 	if topmostEntry() ~= entry then return end
+	-- a click on the panel is reported to the backdrop too: only a pointer that is over none of the panel bodies is "outside"
+	if input and input.Position then
+		local okI, inset = pcall(function() return game:GetService("GuiService"):GetGuiInset() end)
+		local insets = okI and inset and { inset.Y } or {}
+		if not Rules.landsOutside(input.Position.X, input.Position.Y, bodyRects(entry), insets) then return end
+	end
 	run(entry, Rules.action(policyOf(entry), "outside"))
 end
 
@@ -213,7 +237,7 @@ local function wire(entry, obj)
 	entry.wired[obj] = true
 	obj.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			outside(entry, obj)
+			outside(entry, obj, input)
 		end
 	end)
 end
