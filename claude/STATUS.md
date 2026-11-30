@@ -630,3 +630,16 @@ Roblox poker-hand roguelike deckbuilder, solo project aiming for the Roblox Home
 - Tests: local run 2337 passed, 1 failed before 50d2b36; Studio start of play 2337 passed, 1 failed (same Run Over test, since fixed). Last local run had 80 failures from another agent's unfinished PlayerProfile and init.server.lua edits.
 - Proven live: Legend click at (300,600) no longer closes it (1506x711 and emulated 756x679), Season clock left of the Close X, guided gold ring and Skip, Round Select boss badge, Counter at 390x844 and 844x390, boss chip 15 px, [ArtLoad] startup phases (menu 20, gameplay 11, cosmetics 1, collection 52, account 87 images).
 - Not proven live: guided hint at 844x390 and 390x844, Counter other sets and 360x640 and 640x360, boss1 on all rules and sets, Collection/Shop missing image sweep after the preload trim, the Nov 30 live round two list, phone performance items (PlayMotion applyDepth, Gameplay2 loop, GetMouseLocation) and the phone layout commits from the layout agent.
+
+## Lead cleanup run 2 (Nov 30)
+Commits: 7cc5c7e (Skip plate 50 px, Loading toast under the wordmark), ce75ac1 (PlayMotion applyDepth gated, Gameplay2 poll idles hidden, ModalStage skips GetMouseLocation without a mouse). Suite in Studio at a120bef: 2348 passed, 0 failed.
+Proven live: first Counter gold outline, Skip plate, Counter shelf names at 360x640 to 844x390, hand lift and fan after the PlayMotion change, Collection shelves with no blank art, menu New Run hidden on a fresh profile.
+Not proven live: loading toast final position, PokerHandsReference mouse skip (not changed), phone commit list item 4, rule badges at 1920x1080, Ice dialog, Daily strip, Tavern Map phones, Marlo haggle pose, live_ui_audit.luau, Store and Season phone pages after 5641420 and a120bef (captures not retaken).
+
+## Cleanup run 3 (Nov 30), branch concept-t-2d
+Commits: 40e2f06 (plan ids are rbxassetid:// numbers, test), f24dd89 (admin key quests), 7be66b1 (Marlo says 'Hire the gold one, friend!' on the first Counter), 1c3b1e6 (Loading your save toast along the bottom on phone widths), 871e589 (loading screen tip no longer squeezed on tall phones), a6e991d (winter_evening buttons flat: no snow strip behind confirm words).
+Full Studio suite: 2353 passed, 0 failed (2348 before, 5 new tests).
+Proven live at 1506x711: first Counter bubble, Loading toast at the menu, boss chip 15 px, Quests panel, Restart Run confirm on winter_evening, winter_table, snowy_hearth, Daily Rewards, shimmer (epic sweep, legendary and mythical loops, stop when hidden), live_ui_audit on 9 screens (no text overflow).
+Proven by layout functions and tests only (the scale key does not re-lay these): Loading toast and loading screen at 390x844, Store and Season phone pages, boss chip at 844x390 and 390x844, Collection tiles, Tavern Map panel, Card Sets, Stats, Flair, Victory. A real phone sized Studio window is still needed for those.
+Image ids 79128290260860, 89891386226465, 95182689491515 load Success (Image assets owned by the creator); the old IsLoaded false was laziness.
+Left: Marlo haggle win pose live, Round Select badges at 1920x1080, recipe shelf on 2 sets, console line 'rbxassetid://203785492 Asset type does not match requested type' (no holder found).
