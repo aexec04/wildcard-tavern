@@ -25,14 +25,14 @@ DebugGotoRules.FX = { wildcard = true, legendary = true }
 
 -- one step jumps that open an existing overlay by its OverlayManager opener id
 DebugGotoRules.OPENERS = {
-	daily = "dailyRewards", ["daily:done"] = "dailyLeaderboard", weekly = "dailyLeaderboard", settings = "settings",
+	daily = "dailyRewards", quests = "quests", ["daily:done"] = "dailyLeaderboard", weekly = "dailyLeaderboard", settings = "settings",
 }
 
 -- an extra argument handed to the opener: the weekly key opens the leaderboard on its Weekly tab
 DebugGotoRules.OPENER_ARGS = { weekly = "weekly" }
 
 -- every admin jump key, for the header comment and the tests
-DebugGotoRules.ADMIN_KEYS = { "freshsave", "daily", "daily:done", "weekly", "seed", "store", "store:<tab>", "season", "collection", "collection:<tab>",
+DebugGotoRules.ADMIN_KEYS = { "freshsave", "daily", "quests", "daily:done", "weekly", "seed", "store", "store:<tab>", "season", "collection", "collection:<tab>",
 	"cardset:<id>", "settings", "share", "tavernmap:night=<n>", "hotspots:on", "hotspots:off" }
 
 -- A StringValue only fires Changed when the text changes, so jumping to the same key twice needs the value cleared first.
