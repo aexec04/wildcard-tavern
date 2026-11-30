@@ -147,6 +147,7 @@ local function buildCard(row, order)
 		Name = "Perks", Size = UDim2.fromOffset(R.perks.w, R.perks.h), Position = UDim2.fromOffset(R.perks.x, R.perks.y), Text = "• " .. table.concat(row.perks or {}, "\n• "),
 		TextSize = 15, Font = Enum.Font.GothamMedium, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = INK,
+		TextTruncate = Enum.TextTruncate.AtEnd, -- three lines at most, so a long list ends in an ellipsis and never runs into the price and the Buy plate
 	})
 	local priceText = StorePanel.priceText(row, priceCache)
 	local priceOnPlate = row.available and StoreStyle.buyText("Buy", priceText) ~= "Buy" -- a real price rides on the green plate
@@ -309,9 +310,9 @@ function StorePanel.init(deps)
 	resize()
 	deps.screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
 
-	local titleLabel = label(panel, { Name = "Title", Size = UDim2.new(1, 0, 0, 36), Position = UDim2.fromOffset(0, 8), Text = "The Tavern Store", TextSize = 26, TextColor3 = CREAM })
+	local titleLabel = label(panel, { Name = "Title", Size = UDim2.new(1, -112, 0, 36), Position = UDim2.fromOffset(56, 8), Text = "The Tavern Store", TextSize = 26, TextColor3 = CREAM })
 	local promiseLabel = label(panel, {
-		Name = "Promise", Size = UDim2.new(1, -40, 0, 22), Position = UDim2.fromOffset(20, 46),
+		Name = "Promise", Size = UDim2.new(1, -112, 0, 22), Position = UDim2.fromOffset(56, 46),
 		Text = "Cosmetics and small conveniences only. Nothing here helps you win.", TextSize = 16, TextColor3 = GOLD,
 		Font = Enum.Font.GothamMedium,
 	})
