@@ -23,6 +23,31 @@ local skipped = false -- Skip hides the hint for the rest of this session; the s
 
 local GOLD = Color3.fromRGB(246, 196, 70)
 
+-- A UIStroke straight on a card button never painted (the card art and face are its children, and the button itself draws no ring), so each
+-- outline lives on its own empty ring Frame (z 70, rounded like the card) that is parented to the card: place(stroke, card) / place(stroke, nil).
+local rings = setmetatable({}, { __mode = "k" })
+local function ringOf(stroke)
+	local f = rings[stroke]
+	if not f then
+		f = Instance.new("Frame")
+		f.Name = "GuidedRing"
+		f.Size = UDim2.fromScale(1, 1)
+		f.BackgroundTransparency = 1
+		f.BorderSizePixel = 0
+		f.Active = false
+		f.ZIndex = 70
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, 8)
+		c.Parent = f
+		stroke.Parent = f
+		rings[stroke] = f
+	end
+	return f
+end
+local function place(stroke, target)
+	ringOf(stroke).Parent = target
+end
+
 local function build(layer)
 	plate = Instance.new("Frame")
 	plate.Name = "GuidedHint"
@@ -90,9 +115,9 @@ function M.hide()
 	if skipBtn then skipBtn.Visible = false end
 	if pulseLoop then pulseLoop.cancel(); pulseLoop = nil end
 	outlineOn = nil
-	if outline then outline.Enabled = false; outline.Parent = nil end
-	if outline2 then outline2.Enabled = false; outline2.Parent = nil end
-	for _, o in ipairs(extra) do o.Enabled = false; o.Parent = nil end
+	if outline then outline.Enabled = false; place(outline, nil) end
+	if outline2 then outline2.Enabled = false; place(outline2, nil) end
+	for _, o in ipairs(extra) do o.Enabled = false; place(o, nil) end
 end
 
 function M.update(layer, state, selectedCount, firstCard, playButton, r, cards, portrait)
@@ -121,8 +146,8 @@ function M.update(layer, state, selectedCount, firstCard, playButton, r, cards, 
 	local best = hint.target == "card" and state and Guided.bestPlay(state.hand) or nil
 	local target = hint.target == "card" and firstCard or playButton
 	outline2.Enabled = false
-	outline2.Parent = nil
-	for _, o in ipairs(extra) do o.Enabled = false; o.Parent = nil end
+	place(outline2, nil)
+	for _, o in ipairs(extra) do o.Enabled = false; place(o, nil) end
 	if best and cards then -- outline the cards of the best legal hand (Engine/GuidedHand.bestPlay); steady, so Calm mode is static
 		local first = cards[best.indices[1]]
 		if first and first.Parent then target = first end
@@ -132,16 +157,16 @@ function M.update(layer, state, selectedCount, firstCard, playButton, r, cards, 
 				local o = extra[k - 1]
 				if not o then o = outline:Clone(); o.Name = "GuidedOutlineBest"; extra[k - 1] = o end
 				o.Transparency = 0
-				o.Parent = c
+				place(o, c)
 				o.Enabled = true
 			end
 		end
 	elseif hint.target == "card" and cards and cards[2] and cards[2].Parent then
-		outline2.Parent = cards[2]
+		place(outline2, cards[2])
 		outline2.Enabled = true
 	end
 	if target and target.Parent then
-		if outline.Parent ~= target then outline.Parent = target end
+		if ringOf(outline).Parent ~= target then place(outline, target) end
 		outline.Enabled = true
 		if hint.pulse and outlineOn ~= target then
 			outlineOn = target
@@ -149,7 +174,7 @@ function M.update(layer, state, selectedCount, firstCard, playButton, r, cards, 
 			if pulseLoop then pulseLoop.cancel() end
 			local t0 = os.clock()
 			pulseLoop = FxLoop.add(function()
-				if not outline or outline.Parent == nil or not outline.Enabled then pulseLoop = nil; return true end
+				if not outline or ringOf(outline).Parent == nil or not outline.Enabled then pulseLoop = nil; return true end
 				if ClientSettings.get("reduceShake") == true then -- Calm mode switched on: a steady outline, loop ends
 					outline.Transparency = 0
 					pulseLoop = nil

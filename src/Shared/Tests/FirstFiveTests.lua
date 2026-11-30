@@ -146,6 +146,8 @@ table.insert(tests, { name = "First five minutes: the guided gold ring strokes t
 	f:close()
 	assert(s:find("outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border", 1, true), "ring uses Border mode")
 	assert(s:find('skipBtn:FindFirstChild("Shade")', 1, true), "Skip drops the skin's Shade gradient")
+	assert(s:find('f.Name = "GuidedRing"', 1, true) and s:find("stroke.Parent = f", 1, true), "the ring is a stroke on its own Frame child of the card (a stroke on the card button itself never painted, proven live)")
+	assert(not s:find("outline.Parent = target", 1, true), "no stroke is parented straight onto the card button")
 end })
 
 return tests
