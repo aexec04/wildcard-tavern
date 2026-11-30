@@ -341,4 +341,16 @@ function RunOverLayout.computeTouch(sw, sh, spec)
 	return r
 end
 
+-- The table's Play Hand / Discard row sits under the Run Over dim and its painted plates would show below the panel as two empty plates
+-- (the Nov 30 ghost plates). While the Run Over is up the row is parked hidden; afterwards it comes back to what it was.
+-- parkActions(runOverUp, rowVisible, parked) -> newVisible, newParked   (parked = the value remembered while parked, nil when not parked)
+function RunOverLayout.parkActions(runOverUp, rowVisible, parked)
+	if runOverUp then
+		if parked == nil then parked = rowVisible end
+		return false, parked
+	end
+	if parked ~= nil then return parked, nil end
+	return rowVisible, nil
+end
+
 return RunOverLayout

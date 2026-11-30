@@ -109,4 +109,19 @@ table.insert(tests, { name = "Run Over skins: the Play Again word colour reads o
 	expectTrue(dark >= 1 and cream >= 1, "both word colours are in use")
 end })
 
+table.insert(tests, { name = "Run Over: the table's Play Hand and Discard row is parked hidden while the Run Over is up and comes back as it was", fn = function()
+	local L = require(ENGINE.RunOverLayout)
+	local vis, parked = L.parkActions(true, true, nil)
+	expectTrue(vis == false and parked == true, "parks a visible row")
+	vis, parked = L.parkActions(true, false, parked)
+	expectTrue(vis == false and parked == true, "stays parked and remembers the first value")
+	vis, parked = L.parkActions(false, false, parked)
+	expectTrue(vis == true and parked == nil, "returns the remembered visibility")
+	vis, parked = L.parkActions(true, false, nil)
+	vis, parked = L.parkActions(false, false, parked)
+	expectTrue(vis == false and parked == nil, "a row that was hidden stays hidden")
+	vis, parked = L.parkActions(false, true, nil)
+	expectTrue(vis == true and parked == nil, "no Run Over, no change")
+end })
+
 return tests
