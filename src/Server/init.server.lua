@@ -197,6 +197,7 @@ end
 
 local tutorialWanted = {} -- [player] = true: the Tutorial tile was pressed before this player's session existed (see StartTutorial)
 local saveBlocked = {} -- [player] = true when the stored profile could not be loaded or is held by another server
+local SaveHealth = { newer = {} } -- save lease helpers in one local (the file is near Lua's local limit): markLost, heartbeat, pushState, newer[player]
 
 -- Loads and claims the profile. Retries with backoff (not in Studio); on failure the player still plays with a fresh
 -- profile, but saveBlocked is set so that profile can never overwrite the real save.
@@ -219,19 +220,18 @@ local function loadProfile(player)
 end
 
 local lastSaveAt = {} -- [player] = os.time() of the last good save, for the SaveLock.MIN_SAVE_GAP throttle
-local pushStateLate -- assigned right after pushState exists (further down)
 
 -- This server no longer owns the stored save (another server claimed it): stop saving and tell the client once. The
 -- state push carries saveDisabled, which the client shows as its save toast.
-local function markSaveLost(player, why)
+function SaveHealth.markLost(player, why)
 	if saveBlocked[player] then
 		return
 	end
 	saveBlocked[player] = true
 	warn(string.format("PlayerProfile lease lost for %s (%s): this server stops saving it.", player.Name, tostring(why)))
 	pushRewardNotice(player, { text = "Your save is open on another server, so progress here will not save. Rejoin to keep your progress." })
-	if pushStateLate then
-		pcall(pushStateLate, player)
+	if SaveHealth.pushState then
+		pcall(SaveHealth.pushState, player)
 	end
 end
 
@@ -248,7 +248,7 @@ local function saveProfile(player, release, force)
 		profileDirty[player] = nil
 		lastSaveAt[player] = os.time()
 	elseif status == "locked" and release ~= true then
-		markSaveLost(player, "save refused")
+		SaveHealth.markLost(player, "save refused")
 	else
 		warn(string.format("PlayerProfile save failed for %s: %s", player.Name, status))
 		-- Leave profileDirty set -- the next autosave tick (or the final PlayerRemoving/BindToClose attempt) will retry.
@@ -1977,15 +1977,15 @@ end
 -- LEASE HEARTBEAT: the lease is otherwise renewed only by dirty saves, so an idle player could lose it to another server
 -- after SaveLock.LEASE seconds. Renews the stored lease every 60 to 90 s (jittered, pcall wrapped) until the player leaves,
 -- the save is blocked, or the lease is found to belong to someone else.
-local function runLeaseHeartbeat(player)
-	while player.Parent and profiles[player] and not saveBlocked[player] do
+function SaveHealth.heartbeat(player)
+	while player.Parent and profiles[player] and saveBlocked[player] == nil do
 		task.wait(SaveLock.renewDelay(math.random()))
 		if not player.Parent or saveBlocked[player] then
 			break
 		end
 		local okCall, status = pcall(SaveLock.renew, ProfileStore, profileKey(player), game.JobId, os.time)
 		if okCall and status == "lost" then
-			markSaveLost(player, "renewal found another owner")
+			SaveHealth.markLost(player, "renewal found another owner")
 			break
 		end
 	end
@@ -2053,8 +2053,8 @@ local function onPlayerAdded(player)
 		profileDirty[player] = nil
 		return
 	end
-	if not saveBlocked[player] then
-		task.spawn(runLeaseHeartbeat, player)
+	if saveBlocked[player] == nil then
+		task.spawn(SaveHealth.heartbeat, player)
 	end
 	-- LOGIN STREAK: one check-in per UTC day (a clock error just skips it).
 	local okStreak, streakErr = pcall(function()
@@ -2097,7 +2097,7 @@ local function onPlayerAdded(player)
 	end
 end
 
-pushStateLate = pushState
+SaveHealth.pushState = pushState
 Players.PlayerAdded:Connect(onPlayerAdded)
 Players.PlayerRemoving:Connect(function(player)
 	-- Final save attempt before this player's data goes away -- on top of

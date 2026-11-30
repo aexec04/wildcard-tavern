@@ -13,6 +13,8 @@ local SaveLock = {}
 
 SaveLock.LEASE = 300 -- seconds; autosave runs every 120s, so a live server always renews well inside this
 SaveLock.RETRY_DELAYS = { 1, 2, 4 } -- seconds to wait before attempts 2, 3 and 4 of a load
+SaveLock.RENEW_EVERY = 75 -- seconds between lease renewals while a player is in the server (well under LEASE)
+SaveLock.RENEW_JITTER = 15 -- +/- seconds, so every player on a server does not renew in the same second
 SaveLock.SAVE_RETRY_DELAYS = { 1, 2 } -- seconds to wait before attempts 2 and 3 of the final save on leave or shutdown
 
 -- May this server read-and-claim the stored profile? `stored` is whatever the DataStore returned (nil for a new player).
@@ -94,6 +96,37 @@ function SaveLock.load(store, key, jobId, now, delays, wait)
 		end
 	end
 	return status, stored
+end
+
+-- Seconds to wait before the next lease renewal; `rand` is a number in [0, 1) (math.random() on the server). 60 to 90.
+function SaveLock.renewDelay(rand)
+	rand = type(rand) == "number" and math.max(0, math.min(1, rand)) or 0.5
+	return SaveLock.RENEW_EVERY - SaveLock.RENEW_JITTER + 2 * SaveLock.RENEW_JITTER * rand
+end
+
+-- Refreshes the lease time on the STORED copy without writing the in-memory profile (an idle player has nothing new to
+-- save, and a renewal must never overwrite what another writer stored). Returns "ok", "lost" (the stored lease is not
+-- ours any more: another server claimed or wrote the profile, so this server must stop saving) or "error" (the call threw;
+-- try again next tick).
+function SaveLock.renew(store, key, jobId, now)
+	local held = false
+	local ok = pcall(function()
+		store:UpdateAsync(key, function(old)
+			local lock = type(old) == "table" and old.sessionLock or nil
+			if type(lock) ~= "table" or lock.jobId ~= jobId then
+				return nil
+			end
+			held = true
+			local out = {}
+			for k, v in pairs(old) do out[k] = v end
+			out.sessionLock = { jobId = jobId, t = now() }
+			return out
+		end)
+	end)
+	if not ok then
+		return "error"
+	end
+	return held and "ok" or "lost"
 end
 
 -- Writes `profile` (stamped with the lease, or released). Returns "ok", "locked" (another live server owns it:
