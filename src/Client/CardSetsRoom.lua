@@ -27,7 +27,7 @@ local CREAM = Color3.fromRGB(250, 240, 220)
 local GOLD = Color3.fromRGB(255, 214, 130)
 local INK = Color3.fromRGB(44, 26, 12)
 local DIM_INK = Color3.fromRGB(88, 64, 40)
-local BODY_TEXT = 14
+local BODY_TEXT = 15
 local NAME_PAD = 6 -- a Card Set name keeps 6 px clear of both edges of its plate
 local BROWN = Color3.fromRGB(96, 66, 34)
 
