@@ -241,6 +241,15 @@ function LedgerLayout.bookRect(deskW, deskH, slot)
 	return { x = slot.x * deskW + (sw - bw) / 2, y = (slot.y + slot.h) * deskH - bh, w = bw, h = bh }
 end
 
+-- True when the page tabs must be plain 44 px plates on the desk: a narrow desk (a phone) or a desk so short that the red ribbons on the book's
+-- edge would be under 44 px tall (an 844 x 390 phone held sideways has a wide desk and 24 px ribbons).
+function LedgerLayout.plateTabs(deskW, deskH, slot)
+	if not (deskW and deskW > 0) then return false end
+	if deskW < LedgerLayout.PHONE_W then return true end
+	local book = LedgerLayout.bookRect(deskW, deskH, slot)
+	return book.h * LedgerLayout.TABS.h < LedgerLayout.TAB_H
+end
+
 -- names: the page names in order. Returns { mode = "strip" | "column", wrap = bool, rects = { { x, y, w, h } ... } } in desk pixels.
 function LedgerLayout.phoneTabs(deskW, deskH, slot, names)
 	local book = LedgerLayout.bookRect(deskW, deskH, slot)

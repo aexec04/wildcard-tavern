@@ -606,7 +606,7 @@ function LedgerBook.build(deps, desk)
 	local function paintTabs()
 		local ls = ledgerSkin()
 		local dw, dh = desk.AbsoluteSize.X, desk.AbsoluteSize.Y
-		local phone = dw > 0 and dw < Layout.PHONE_W and Layout.phoneTabs(dw, dh, R.bookCompact, Pages.PAGES) or nil
+		local phone = Layout.plateTabs(dw, dh, R.bookCompact) and Layout.phoneTabs(dw, dh, R.bookCompact, Pages.PAGES) or nil
 		for i, b in ipairs(tabButtons) do
 			local on = i == pageIndex
 			b.BackgroundColor3 = ls and (on and ls.tabOn or ls.tabOff) or (on and Color3.fromRGB(150, 44, 44) or Color3.fromRGB(108, 34, 34))
