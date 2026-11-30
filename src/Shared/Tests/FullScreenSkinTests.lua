@@ -78,4 +78,10 @@ table.insert(tests, { name = "Full screen skins: every skinned Card Set dresses 
 	expectTrue(built >= 1, "at least one skinned set")
 end })
 
+table.insert(tests, { name = "Set skins: sets with a drift strip button plate keep flat button colours, and every flat set is a real Card Set", fn = function()
+	local SS, TS = require(script.Parent.Parent.Engine.SkinSlice), require(script.Parent.Parent.Engine.ThemeScenes)
+	assert(SS.FLAT_BUTTON_SETS.winter_evening == true, "winter_evening buttons are flat")
+	for id in pairs(SS.FLAT_BUTTON_SETS) do assert(table.find(TS.ORDER, id), id .. " is a Card Set") end
+end })
+
 return tests

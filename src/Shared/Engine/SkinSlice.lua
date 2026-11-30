@@ -20,6 +20,9 @@ SkinSlice.WIDE_TO = 0.80 -- and where it ends
 SkinSlice.WIDE_CAP = 6 -- source px kept as an end cap on a wide plate (the button is rounded with a corner instead)
 SkinSlice.MIN_CAPS_WIDE = 3 -- narrower than this many caps and the plate falls back to flat colour
 SkinSlice.MAX_FRAME_SHRINK = 0 -- the frame always fills the card edge to edge; a small window moves the index, never the frame
+-- Sets whose uploaded button plate draws as a thin ribbon with a snow drift through the middle of the button (seen live on the Restart Run
+-- confirm buttons, a drift strip behind the words). Their buttons keep the flat set colours instead of the plate picture.
+SkinSlice.FLAT_BUTTON_SETS = { winter_evening = true }
 SkinSlice.INDEX_PAD = 0.02 -- card fraction between the window edge and the index
 
 function SkinSlice.metrics(setId, slot)

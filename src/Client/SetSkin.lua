@@ -223,6 +223,7 @@ local function style(inst, kind, skin)
 	-- Plates sit at the element's own ZIndex (behind its content), never above text, buttons or maps.
 	local m = image and kind ~= "panel" and SkinSlice.metrics(skin.id, SLOT_KEY[kind]) or nil
 	if kind ~= "panel" and not m then image = nil end -- no measured box: never draw unmeasured (stretched) art
+	if kind == "button" and skin.id and SkinSlice.FLAT_BUTTON_SETS[skin.id] then image = nil end -- the plate shows a drift strip behind the words (Engine/SkinSlice)
 	if kind == "button" and inst:GetAttribute("FlatFace") then image = nil end -- plate art has a baked mark (classic_tavern lantern bracket): flat face
 	-- Tome tabs and every Close button are one clean plate: the plate crops showed small garbled shapes at the left and a thin bar at the
 	-- right of the label, so they keep their own wood and gold look (tabs also get the faint set wash below).
