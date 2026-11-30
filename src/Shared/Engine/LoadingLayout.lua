@@ -34,10 +34,14 @@ function M.rects(sw, sh)
 	local lineH = M.MIN_TEXT + 8
 	local status = rect(sw * 0.15, bar.b + 6, sw * 0.7, M.STATUS_TEXT + 8)
 	-- the tip keeps clear of the Skip button at the right and may wrap to two lines on narrow screens
-	local tipW = math.min(sw * 0.86, sw - 2 * (M.SKIP.w + M.SKIP.margin + 10))
-	local tip = rect(sw / 2 - tipW / 2, status.b + 4, tipW, (M.TIP_TEXT + 4) * 2)
-	local title = rect(sw * 0.1, sh * 0.09, sw * 0.8, sh * 0.12)
 	local skip = rect(sw - M.SKIP.margin - M.SKIP.w, sh - M.SKIP.margin - M.SKIP.h, M.SKIP.w, M.SKIP.h)
+	local tipH = (M.TIP_TEXT + 4) * 2
+	-- only a tip that ends below the top of Skip needs the side room; on a tall phone the tip sits well above Skip and takes the full width
+	-- (it was squeezed to 110 px at 390 wide and 80 px at 360, three or four clipped lines)
+	local tipW = math.min(sw * 0.86, sw - 2 * (M.SKIP.w + M.SKIP.margin + 10))
+	if sw < 700 and status.b + 4 + tipH <= skip.y - 4 then tipW = sw * 0.86 end
+	local tip = rect(sw / 2 - tipW / 2, status.b + 4, tipW, tipH)
+	local title = rect(sw * 0.1, sh * 0.09, sw * 0.8, sh * 0.12)
 	return { title = title, bar = bar, status = status, tip = tip, skip = skip }
 end
 

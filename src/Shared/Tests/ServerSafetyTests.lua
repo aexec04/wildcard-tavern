@@ -178,4 +178,14 @@ table.insert(tests, { name = "Loading your save toast: inside the screen at ever
 	end
 end })
 
+table.insert(tests, { name = "LoadingLayout: on a tall phone (390x844, 360x640) the tip takes most of the width (never a 110 px sliver) and still clears Skip", fn = function()
+	local LL = require(script.Parent.Parent.Engine.LoadingLayout)
+	for _, sz in ipairs({ { 390, 844 }, { 360, 640 } }) do
+		local r = LL.rects(sz[1], sz[2])
+		assert(r.tip.w >= sz[1] * 0.8, sz[1] .. " tip is wide enough for two lines")
+		assert(r.tip.x >= 0 and r.tip.r <= sz[1], "tip on screen")
+		assert(r.tip.b < r.skip.y or r.tip.r < r.skip.x, "tip clears Skip")
+	end
+end })
+
 return tests
