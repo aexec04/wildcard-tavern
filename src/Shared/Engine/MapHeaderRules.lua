@@ -41,7 +41,7 @@ function M.layout(sw, sh)
 		stat[k] = { x = cx, y = stats.y, w = w, h = stats.h }
 		cx = cx + w
 	end
-	local panelH = clamp(math.floor(sh * 0.29), 110, 300)
+	local panelH = clamp(math.floor(sh * 0.29), 136, 300) -- 136 holds the name, type, two 15 px lines and a 44 px Continue
 	local panelW = clamp(math.floor(sw * 0.40), 300, 760)
 	local panelZone = { x = m, y = sh - panelH - m, w = panelW, h = panelH }
 	local cs = clamp(math.floor(sh * 0.07), 30, 64)

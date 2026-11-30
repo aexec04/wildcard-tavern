@@ -104,7 +104,7 @@ end
 local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 
 -- Heights of the three modes: full = the whole zone, compact = name + Continue only, tab = one small plate with the name.
-M.COMPACT_H, M.TAB_H = 56, 36
+M.COMPACT_H, M.TAB_H = 60, 36 -- 60 leaves the Continue plate 44 px between 8 px paddings
 M.FULL_MAX_H = 220 -- the full panel never grows past this: no empty parchment between the description and the Target line
 
 function M.panelRect(zone, mode)
@@ -120,7 +120,7 @@ function M.rects(zone, mode)
 	mode = mode or "full"
 	local pad = M.PAD
 	local r = M.panelRect(zone, mode)
-	local py = r.h < 170 and 8 or pad -- sides keep the full clear padding; a short panel trades vertical padding for the two line description
+	local py = r.h < 176 and 8 or pad -- sides keep the full clear padding; a short panel trades vertical padding for the two line description
 	local out = { w = r.w, h = r.h }
 	if mode == "tab" then
 		out.name = { x = pad, y = 0, w = r.w - pad * 2, h = r.h }
@@ -132,12 +132,12 @@ function M.rects(zone, mode)
 		out.button = { x = r.w - bw - pad, y = py, w = bw, h = r.h - py * 2 }
 		return out
 	end
-	local compact = r.h < 170
+	local compact = r.h < 176
 	local art = math.min(r.h - py * 2, math.floor(r.w * 0.34))
 	out.art = { x = pad, y = py, w = art, h = art }
 	local tx = pad * 2 + art
 	local tw = r.w - tx - pad
-	local nameH, typeH, lineH, targetH, buttonH = 24, 20, compact and 32 or 36, 20, compact and 28 or 36
+	local nameH, typeH, lineH, targetH, buttonH = 24, 20, compact and 34 or 36, 20, 44 -- the Continue plate is a 44 px target; two lines of 15 px need 34
 	local y = py
 	if compact then
 		-- short panel: the type and the Target share one row, so the description keeps two full lines

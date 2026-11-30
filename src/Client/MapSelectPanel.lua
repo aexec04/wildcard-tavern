@@ -144,12 +144,12 @@ function MapSelectPanel.new(deps)
 
 	local name = label(panel, "Name", 18, Enum.Font.GothamBlack)
 	local typeRow = label(panel, "Type", 15)
-	local line = label(panel, "Line", 14, Enum.Font.Gotham)
+	local line = label(panel, "Line", 15, Enum.Font.Gotham)
 	line.TextColor3 = Color3.fromRGB(236, 224, 200)
 	line.TextWrapped = true -- the description shows two full lines, never a cut word
 	line.TextYAlignment = Enum.TextYAlignment.Top
 	local target = label(panel, "Target", 16)
-	local rule = label(panel, "BossRule", 14, Enum.Font.Gotham) -- the boss rule line, only when the full panel has room (Rules.rects.rule)
+	local rule = label(panel, "BossRule", 15, Enum.Font.Gotham) -- the boss rule line, only when the full panel has room (Rules.rects.rule)
 	rule.TextColor3 = Color3.fromRGB(255, 205, 90)
 	rule.TextWrapped = true
 	rule.TextYAlignment = Enum.TextYAlignment.Top
@@ -268,7 +268,7 @@ function MapSelectPanel.new(deps)
 			name.Text = d.name .. "  (tap)"
 		end
 		put(name, r.name)
-		name.TextSize = mode == "tab" and 14 or 18
+		name.TextSize = mode == "tab" and 15 or 18
 		if mode == "full" then
 			put(art, r.art)
 			put(typeRow, r.type)
