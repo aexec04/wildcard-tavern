@@ -162,6 +162,7 @@ end
 -- "Boss: Name" and the rule goes in the Night and Round scroll as its second line. The chip is a small box above the left rim: its height is
 -- COMPACT_H, its width follows the label, and it is pulled up until no corner touches the felt ellipse.
 M.COMPACT_H, M.COMPACT_SIZE, M.CHIP_CHAR_W = 22, 12, 0.6
+M.COMPACT_MAX = 15 -- the chip takes the largest size from 15 down to 12 whose label fits the plate slot (it was always 12)
 function M.ruleFits(pr, name, rule)
 	local need = #M.plateLine(name, rule) * 14 * 0.55 + M.rulePlateParts(pr).textX + 8
 	return pr.w >= need
@@ -172,10 +173,14 @@ function M.ruleChip(r, w, h, name, rule)
 	local pr = M.rulePlate(r)
 	if not pr then return nil end
 	if M.ruleFits(pr, name, rule) then return { rect = pr, compact = false, text = M.plateLine(name, rule), size = math.max(14, math.min(18, pr.h - 6)) } end
-	local size = M.COMPACT_SIZE
 	local label = M.chipLabel(name)
-	local ch = M.COMPACT_H
-	local textX = 4 + (ch - 8) + M.ICON_GAP
+	local size, ch, textX = M.COMPACT_SIZE, M.COMPACT_H, 0
+	for sz = M.COMPACT_MAX, M.COMPACT_SIZE, -1 do
+		local h = math.max(M.COMPACT_H, sz + 8)
+		local tx = 4 + (h - 8) + M.ICON_GAP
+		size, ch, textX = sz, h, tx
+		if math.ceil(#label * sz * M.CHIP_CHAR_W) + tx + 8 <= pr.w then break end
+	end
 	local cw = math.min(pr.w, math.ceil(#label * size * M.CHIP_CHAR_W) + textX + 8)
 	local rect = { x = pr.x, y = pr.y, w = cw, h = ch }
 	local f = require(script.Parent.ConceptTLayout).feltFor(w, h).rim

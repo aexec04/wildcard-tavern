@@ -378,7 +378,7 @@ function M.boss(layer, rects, state, w, h)
 		rulePlate.Visible = true
 		rulePlate.Position = UDim2.fromOffset(pr.x, pr.y)
 		rulePlate.Size = UDim2.fromOffset(pr.w, pr.h)
-		rulePlate.TextSize = chip.size -- 18 px words on a 30 px plate; 12 px on the short compact chip
+		rulePlate.TextSize = chip.size -- 18 px words on a 30 px plate; 15 px on the short compact chip
 		rulePlate.Text = chip.text
 		do -- a banned rule: the plate says "Rule banned" and fades in over BossRoom.banFade seconds (no tween in Calm mode)
 			local banKey = state.bossModifier == nil and (tostring(state.night) .. "-" .. tostring(state.round)) or nil

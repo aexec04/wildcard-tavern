@@ -94,4 +94,21 @@ table.insert(tests, { name = "Boss rule icons: the Round Select Boss name plate 
 	end
 end })
 
+table.insert(tests, { name = "Boss rule chip: the compact chip takes 15 px words whenever the plate slot holds them (1920x1080, 1506x711, 1280x720 are never 12 px)", fn = function()
+	local L = require(ENGINE.Gameplay2Layout)
+	local M = require(ENGINE.Gameplay2Moments)
+	local BR = require(ENGINE.BossRounds)
+	local seen15 = false
+	for _, sz in ipairs({ { 1920, 1080 }, { 1506, 711 }, { 1280, 720 }, { 1024, 768 }, { 800, 450 } }) do
+		local r = L.rects(sz[1], sz[2])
+		for _, def in ipairs(BR.Definitions) do
+			local chip = M.ruleChip(r, sz[1], sz[2], def.name, def.description)
+			expectTrue(chip and chip.size >= 12, def.id .. " chip words at " .. sz[1] .. "x" .. sz[2])
+			if chip.compact and chip.size >= 15 then seen15 = true end
+			if chip.compact and sz[1] >= 1280 then expectTrue(chip.size >= 15 or chip.rect.w < #chip.text * 15 * M.CHIP_CHAR_W, def.id .. " 15 px when it fits at " .. sz[1]) end
+		end
+	end
+	expectTrue(seen15, "some compact chip reaches 15 px")
+end })
+
 return tests
