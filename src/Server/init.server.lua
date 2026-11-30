@@ -3150,6 +3150,7 @@ Rem.DebugFreshSave.OnServerEvent:Connect(function(player)
 	if not profiles[player] then return end
 	profiles[player] = PlayerProfile.new()
 	profileDirty[player] = true
+	pcall(startNewSession, player) -- the join session was made from the old profile: deal a fresh one so a new profile gets the guided first run, not a draft
 	pushState(player)
 end)
 

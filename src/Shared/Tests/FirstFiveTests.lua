@@ -120,4 +120,22 @@ table.insert(tests, { name = "First five minutes: on a phone portrait screen (39
 	end
 end })
 
+table.insert(tests, { name = "First five minutes: the freshsave debug reset deals a new session, so a new profile gets the guided starter and never the draft", fn = function()
+	local PlayerProfile = require(ENGINE.PlayerProfile)
+	local G = require(ENGINE.GuidedHand)
+	-- a session start records one run, so a new profile is at 1 when the guided check runs
+	assert(G.isGuided(PlayerProfile.new().stats.runsStarted + 1, false, false, false) == true, "run one of a new profile is guided")
+	assert(G.isGuided(PlayerProfile.new().stats.runsStarted + 2, false, false, false) == false, "run two is not")
+	if io and io.open then
+		local f = io.open("src/Server/init.server.lua", "r")
+		if f then
+			local s = f:read("*a")
+			f:close()
+			local a = s:find("Rem.DebugFreshSave.OnServerEvent", 1, true)
+			local b = a and s:find("Rem.PreviewMode", a, true)
+			assert(a and b and s:sub(a, b):find("startNewSession", 1, true), "DebugFreshSave starts a fresh session")
+		end
+	end
+end })
+
 return tests
