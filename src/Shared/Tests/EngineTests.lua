@@ -57846,6 +57846,7 @@ for _, t in ipairs(require(script.Parent.UiLeftoverTests)) do table.insert(tests
 for _, t in ipairs(require(script.Parent.ShopkeeperActsTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.BannedWordTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.BossRuleIconTests)) do table.insert(tests, t) end
+for _, t in ipairs(require(script.Parent.BalanceRulesTests)) do table.insert(tests, t) end -- boss rules, Tags and extreme stack checks (Tests/BalanceRulesTests)
 for _, t in ipairs(require(script.Parent.RecipeShelfTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ShopPropsTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ShopBellCardsTests)) do table.insert(tests, t) end
