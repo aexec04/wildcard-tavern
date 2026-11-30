@@ -89,6 +89,9 @@ RunOverSkins.ICONS = {
 	invite = { art = "MenuIconArt", key = "invite" },
 }
 
+-- icon kind -> name of the painted icon piece when it differs from the kind
+RunOverSkins.PAINTED_ICON = { challenge = "swords", badge = "medal", wincard = "card" }
+
 -- fact row -> icon kind (GameOver tags each line with one of these names)
 RunOverSkins.FACT_ICON = { best = "star", score = "trophy", tips = "coins", record = "book", road = "road", unlock = "dice", deck = "cards", tip = "bulb" }
 -- Run Over button name -> icon kind
@@ -114,9 +117,11 @@ function RunOverSkins.get(setId)
 	if not (frameId and bannerId) then return nil end -- required art missing: the classic look
 	local skin = { id = setId, palette = def.palette, frame = { image = frameId, w = def.frame.w, h = def.frame.h, l = def.frame.l, r = def.frame.r, t = def.frame.t, b = def.frame.b },
 		banner = { image = bannerId, w = def.banner.w, h = def.banner.h, cap = def.banner.cap, tint = def.banner.tint },
-		crest = (def.tint and def.tint[3] > def.tint[1]) and id("AmbientArt", "ambient_snowflake") or nil, icons = {} } -- the snowflake crest only on the cold sets
+		crest = id("RunOverSkinArt", setId .. "__crest") or ((def.tint and def.tint[3] > def.tint[1]) and id("AmbientArt", "ambient_snowflake") or nil), icons = {} } -- the set's own painted crest first, else the snowflake on the cold sets
 	for kind, src in pairs(RunOverSkins.ICONS) do
-		local pick = (src.set and def.hud and id("HudKitArt", setId .. "__" .. src.set)) or id(src.art, src.key)
+		-- painted gold icon of this set (RunOverSkinArt <set>__icon_<name>) first, then the set's HUD icon, then the shared art
+		local pick = id("RunOverSkinArt", setId .. "__icon_" .. (RunOverSkins.PAINTED_ICON[kind] or kind))
+			or (src.set and def.hud and id("HudKitArt", setId .. "__" .. src.set)) or id(src.art, src.key)
 		if pick then skin.icons[kind] = pick end
 	end
 	return skin
