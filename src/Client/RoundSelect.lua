@@ -331,7 +331,7 @@ return function(deps)
 		return bossName and (room .. "\n" .. bossName) or room
 	end
 	local SkipPlate = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("SkipPlate"))
-	local NO_BUTTON_DROP = 100 -- Select (44) + gap (6) + Skip (44) + margins, see the button positions below
+	local NO_BUTTON_DROP = 106 -- Select (44) + gap (6) + Skip (50) + margins, see the button positions below
 	for round = 1, ROUNDS_PER_NIGHT do
 		local cfg = ROOM_CONFIGS[round]
 		local isBossPanel = (round == ROUNDS_PER_NIGHT)

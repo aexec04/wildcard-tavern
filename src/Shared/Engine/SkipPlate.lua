@@ -14,7 +14,7 @@ local ConfirmCopy = require(script.Parent.ConfirmCopy)
 
 local M = {}
 
-M.HEIGHT = 44
+M.HEIGHT = 50 -- two lines (15 and 12) with the painted frame: 44 touched the edge
 M.FILL = { 90, 60, 30 }
 M.INK = { 250, 240, 220 }
 M.MIN_CONTRAST = 7

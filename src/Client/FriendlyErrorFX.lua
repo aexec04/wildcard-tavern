@@ -90,10 +90,12 @@ local function ensure()
 	return true
 end
 
-local function place()
+local function place(kind)
 	local screen = gui.AbsoluteSize
 	if screen.X <= 0 then screen = Vector2.new(1920, 1080) end
 	local r = FE.rect(screen.X, screen.Y)
+	-- the Loading line also shows on the menu, where the wordmark ends near 15 percent of the height: sit below it
+	if kind == "loading" then r.y = math.max(r.y, math.floor(screen.Y * 0.18)) end
 	plate.Position = UDim2.fromOffset(r.x, r.y)
 	plate.Size = UDim2.fromOffset(r.w, r.h)
 	return r
@@ -106,7 +108,7 @@ function M.show(kind, retryFn)
 	lastShown[kind] = now
 	shownToken += 1
 	local my = shownToken
-	local r = place()
+	local r = place(kind)
 	local withRetry = retryFn ~= nil and FE.retryable(kind)
 	label.Text = FE.message(kind)
 	label.Position = UDim2.fromOffset(12, 0)
