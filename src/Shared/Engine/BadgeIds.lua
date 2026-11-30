@@ -16,4 +16,11 @@
 
 local BadgeIds = {}
 
+-- Created in Creator Hub on Nov 30, 2026 (free slots, 0 Robux). Ids are public.
+BadgeIds.wins_1 = 1376186413122160
+BadgeIds.night_3 = 1406101725401929
+BadgeIds.night_8 = 3127215266669937
+BadgeIds.collection_25 = 2777053981446859
+BadgeIds.streak_3 = 3564826596580591
+
 return BadgeIds
