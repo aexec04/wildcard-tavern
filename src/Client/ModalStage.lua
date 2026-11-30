@@ -118,8 +118,11 @@ local function startEase(entry)
 	entry.conn = RunService.RenderStepped:Connect(function(dt)
 		local size = entry.stage.AbsoluteSize
 		if size.X < 1 or size.Y < 1 then return end
-		local m = UserInputService:GetMouseLocation() - entry.stage.AbsolutePosition
-		local target = Vector2.new((m.X / size.X - 0.5) * -2 * ease, (m.Y / size.Y - 0.5) * -2 * ease)
+		local target = Vector2.zero -- a touch device has no mouse: nothing to ease toward, and GetMouseLocation is skipped
+		if UserInputService.MouseEnabled then
+			local m = UserInputService:GetMouseLocation() - entry.stage.AbsolutePosition
+			target = Vector2.new((m.X / size.X - 0.5) * -2 * ease, (m.Y / size.Y - 0.5) * -2 * ease)
+		end
 		offset = offset:Lerp(target, math.min(1, dt * 3))
 		entry.decor.Position = UDim2.fromOffset(offset.X, offset.Y)
 	end)

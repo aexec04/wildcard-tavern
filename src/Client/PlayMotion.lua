@@ -82,12 +82,34 @@ function M.install(deps)
 			if d:IsA("UIStroke") and d.Enabled then d.Enabled = look.strokes end
 		end
 	end
-	local function applyDepth()
-		local slots = {}
-		for _, c in ipairs(handFrame:GetChildren()) do
-			if c:IsA("Frame") and c:GetAttribute("HandIndex") then slots[#slots + 1] = c end
+	-- the slot list (hand children that carry a HandIndex, in LayoutOrder) is rebuilt only when the hand's children or a slot's
+	-- LayoutOrder or HandIndex change, not every frame (GetChildren plus a sort per frame was the phone cost)
+	local slotCache, slotsDirty = {}, true
+	local function markSlotsDirty() slotsDirty = true end
+	local function watchSlot(c)
+		if c:IsA("Frame") then
+			c:GetPropertyChangedSignal("LayoutOrder"):Connect(markSlotsDirty)
+			c:GetAttributeChangedSignal("HandIndex"):Connect(markSlotsDirty)
 		end
-		table.sort(slots, function(a, b) return a.LayoutOrder < b.LayoutOrder end)
+		slotsDirty = true
+	end
+	handFrame.ChildAdded:Connect(watchSlot)
+	handFrame.ChildRemoved:Connect(markSlotsDirty)
+	for _, c in ipairs(handFrame:GetChildren()) do watchSlot(c) end
+	local function currentSlots()
+		if slotsDirty then
+			slotsDirty = false
+			local slots = {}
+			for _, c in ipairs(handFrame:GetChildren()) do
+				if c:IsA("Frame") and c:GetAttribute("HandIndex") then slots[#slots + 1] = c end
+			end
+			table.sort(slots, function(a, b) return a.LayoutOrder < b.LayoutOrder end)
+			slotCache = slots
+		end
+		return slotCache
+	end
+	local function applyDepth()
+		local slots = currentSlots()
 		local selected = 0
 		local HL = HandLift
 		local liftCards, liftBtns = {}, {}
@@ -126,7 +148,8 @@ function M.install(deps)
 			end
 			local us = slot:FindFirstChild("DepthScale")
 			if not us then us = Instance.new("UIScale") us.Name = "DepthScale" us.Parent = slot end
-			us.Scale = PM.cardScale(i, #slots)
+			local wantScale = PM.cardScale(i, #slots)
+			if us.Scale ~= wantScale then us.Scale = wantScale end
 			if slot:GetAttribute("Lifted") then selected += 1 end
 			-- every picked card keeps its lift whatever wrote Position since (one pass over the hand, Engine/HandLift.plan)
 			local lb, liftAt, dealAt = slot:FindFirstChildOfClass("TextButton"), slot:GetAttribute("LiftAt"), slot:GetAttribute("DealAt")
@@ -158,6 +181,7 @@ function M.install(deps)
 			end
 		end
 	end
+	local lastHandSize, nextIdleDepth, lastSelectedCount = Vector2.zero, 0, 0
 	RunService.RenderStepped:Connect(function(dt)
 		if not handFrame.Visible then return end
 		pcall(placeGlow)
@@ -172,7 +196,20 @@ function M.install(deps)
 		local a = PM.follow(dt, 0.1)
 		sx += (nx - sx) * a
 		sy += (ny - sy) * a
-		local okD, selectedCount = pcall(applyDepth)
+		-- the depth pass runs every frame while a card is picked, lifted or dealing (the lift enforcement must see any overwrite), and
+		-- on an idle hand only when the slots, the hand size changed, or every 0.1 s
+		local busy = slotsDirty or handFrame.AbsoluteSize ~= lastHandSize or os.clock() >= nextIdleDepth
+		if not busy then
+			for _, sl in ipairs(slotCache) do
+				if sl:GetAttribute("Picked") or sl:GetAttribute("Lifted") or sl:GetAttribute("Dealing") then busy = true break end
+			end
+		end
+		local okD, selectedCount = true, lastSelectedCount
+		if busy then
+			lastHandSize, nextIdleDepth = handFrame.AbsoluteSize, os.clock() + 0.1
+			okD, selectedCount = pcall(applyDepth)
+			if okD then lastSelectedCount = selectedCount end
+		end
 		if os.clock() - lastGhostSweep > 0.2 then lastGhostSweep = os.clock(); pcall(sweepGhosts, modal) end
 		if not fanChecked and okD then
 			fanChecked = true

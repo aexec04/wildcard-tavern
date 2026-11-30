@@ -1114,8 +1114,8 @@ function M.install(deps)
 	-- other modules rewrite their own Position now and then; this keeps the v2 layout the last word (no per frame work)
 	task.spawn(function()
 		while layer.Parent do
-			task.wait(0.25)
-			if active then
+			task.wait(layer.Visible and 0.25 or 1) -- a hidden table is polled once a second, and does nothing
+			if active and layer.Visible then
 				replaceHint()
 				pcall(shell, true)
 				local ok, err = pcall(apply)
