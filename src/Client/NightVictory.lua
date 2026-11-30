@@ -171,11 +171,11 @@ return function(deps)
 		value.ZIndex = Z + 5
 		value.Parent = tile
 		local cap = Instance.new("TextLabel")
-		cap.Size = UDim2.new(1, -8, 0, 16)
+		cap.Size = UDim2.new(1, -8, 0, 18)
 		cap.Position = UDim2.fromOffset(4, 42)
 		cap.BackgroundTransparency = 1
 		cap.Font = Enum.Font.Gotham
-		cap.TextSize = 14
+		cap.TextSize = 15
 		cap.TextColor3 = INK
 		cap.TextTransparency = 0
 		cap.TextStrokeTransparency = 1
