@@ -737,7 +737,7 @@ return function(deps)
 		-- hide bookkeeping: a later popOut's safety timer must not hide a backdrop that was shown again, and Active comes back with it
 		backdrop:SetAttribute("PopSeq", (backdrop:GetAttribute("PopSeq") or 0) + 1)
 		backdrop:SetAttribute("PopState", "in")
-		if backdrop:GetAttribute("PopActive") == nil then backdrop:SetAttribute("PopActive", backdrop.Active) end
+		if backdrop:GetAttribute("PopActive") == nil then backdrop:SetAttribute("PopActive", require(game:GetService("ReplicatedStorage").Shared.Engine.PopupRules).restoreActive(backdrop.Name, backdrop.ClassName, backdrop.Active)) end
 		backdrop.Active = backdrop:GetAttribute("PopActive") == true
 		backdrop.Visible = true
 		if not plan.animate then -- Calm mode: static, the popup is simply there
@@ -792,7 +792,7 @@ return function(deps)
 		backdrop:SetAttribute("PopSeq", seq)
 		backdrop:SetAttribute("PopState", "out") -- Client/InputGuard.watchStuck hides a backdrop that is still up a second after this
 		backdrop:SetAttribute("PopOutAt", os.clock())
-		if backdrop:GetAttribute("PopActive") == nil then backdrop:SetAttribute("PopActive", backdrop.Active) end
+		if backdrop:GetAttribute("PopActive") == nil then backdrop:SetAttribute("PopActive", require(game:GetService("ReplicatedStorage").Shared.Engine.PopupRules).restoreActive(backdrop.Name, backdrop.ClassName, backdrop.Active)) end
 		local hidden = false
 		local function hide()
 			if hidden then return end

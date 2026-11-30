@@ -51,6 +51,14 @@ function PopupRules.shouldShield(name)
 	return PopupRules.isPopupName(name) and not PopupRules.SKIP[name]
 end
 
+-- The Active value popIn restores on a backdrop. A shielded popup root is always meant to sink clicks, even when a watchdog switched
+-- Active off before its first popIn (that first popIn used to remember "false" and the backdrop never sank clicks again).
+function PopupRules.restoreActive(name, className, currentActive)
+	if currentActive == true then return true end
+	local sinksClass = className == "Frame" or className == "ImageLabel" or className == "ScrollingFrame"
+	return sinksClass and PopupRules.shouldShield(name) or false
+end
+
 -- Popups that make a sound: every shielded popup root plus the Menu scroll layers (not the Fan catcher, which only catches clicks).
 function PopupRules.makesSound(name)
 	if type(name) ~= "string" then return false end
