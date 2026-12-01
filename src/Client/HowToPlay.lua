@@ -1,42 +1,23 @@
 --[[
 	Client/HowToPlay.lua
-	The "How to Play" overlay: a full-screen backdrop + a two-page panel. Page 1
-	is a 3x2 grid of painted-icon rule tiles, page 2 lists every hand type with
-	an example and its base chips x mult. Reachable from the main menu's "How to
-	Play" button and from the Settings panel's "How to Play" button.
+	The "How to Play" guide: a full-screen backdrop and one panel with a TOPIC INDEX (Basics, Hand Rankings, Garnishes,
+	Specials, Stamps, Patrons, Recipes, The Counter, Boss Rounds, Tags and Skipping, Controls) and the pages of the chosen
+	topic. Pictures first, one short line of words per picture. Reachable from the main menu's "How to Play" button, the
+	Settings panel's "How to Play" button and the gear menu.
 
-	Extracted out of init.client.lua as part of splitting the client script
-	into smaller, per-feature files. Fully self-contained: nothing outside
-	this module needs anything it builds (both buttons that open it are
-	wired from inside), so unlike Shop.lua this module returns an empty
-	table -- it's here purely so init.client.lua doesn't have to carry this
-	~280-line block inline anymore.
+	  * Index: a vertical list on the left when the panel is 700 px or wider, a horizontally scrolling strip on top on
+	    narrow phones. Tapping a topic jumps to its first page; the current topic stays highlighted.
+	  * Next and Back page through everything in order; the last page shows "Replay tutorial" and "Got it".
+	  * Garnish, Special and Stamp pages show a BEFORE card, an arrow and the AFTER card, drawn by the game's own
+	    CardFace.build (Client/GuideCard), so the pictures always match the table.
+
+	ALL content lives in Shared/Engine/GuideTopics (one table; add a topic there) and ALL geometry in Shared/Engine/GuideLayout
+	(tested at 1920x1080, 1280x720, 844x390 and 390x844). This file only draws those numbers.
 
 	deps fields:
-		screenGui           -- ScreenGui, the panel's ultimate parent (via backdrop)
-		polishPanel          -- function(instance, radius)
-		polishButton         -- function(instance, radius)
-		roundCorner          -- function(instance, radius)
-		addSoftShadow        -- function(instance, radius)
-		playClickSfx         -- function(volume?)
-		RED_SUITS            -- table, suit name -> true for red suits
-		RANK_NAMES           -- table, rank number -> display name
-		SUIT_SYMBOLS         -- table, suit name -> unicode symbol
-		HandEvaluator         -- the Shared/Engine/HandEvaluator module
-		Scoring              -- the Shared/Engine/Scoring module
-		menuHowToPlayButton  -- TextButton, "How to Play" on the main menu
-		helpButton           -- TextButton, Settings.lua's "How to Play" button (was the "?" corner icon)
-		popIn                -- function(backdrop, content, opts?)
-		popOut               -- function(backdrop, content, opts?, onHidden?)
-		addButtonHoverScale  -- function(button, opts?)
-
-	Returns: {} (nothing else in the client needs to reach into this overlay)
-
-	POLISH PASS (Batch 3): this overlay used to show/hide with a bare
-	Visible = true/false, one of several remaining screens flagged at the
-	end of Batch 2 as still doing a hard cut. Now uses the shared
-	popIn/popOut helpers (same family ConfirmDialog/GameOver already use)
-	plus addButtonHoverScale on the "Got it" button.
+		screenGui, polishPanel, polishButton, roundCorner, addSoftShadow, playClickSfx, popIn, popOut, addButtonHoverScale,
+		menuHowToPlayButton (main menu), helpButton (Settings), replayTutorial (optional function)
+	Returns: {}
 ]]
 
 return function(deps)
@@ -46,31 +27,30 @@ return function(deps)
 	local roundCorner = deps.roundCorner
 	local addSoftShadow = deps.addSoftShadow
 	local playClickSfx = deps.playClickSfx
-	local RED_SUITS = deps.RED_SUITS
-	local RANK_NAMES = deps.RANK_NAMES
-	local SUIT_SYMBOLS = deps.SUIT_SYMBOLS
-	local HandEvaluator = deps.HandEvaluator
-	local Scoring = deps.Scoring
 	local menuHowToPlayButton = deps.menuHowToPlayButton
 	local helpButton = deps.helpButton
 	local popIn = deps.popIn
 	local popOut = deps.popOut
 	local addButtonHoverScale = deps.addButtonHoverScale
 	local replayTutorial = deps.replayTutorial -- optional function()
-	-- BUGFIX (overlapping overlays): see Client/OverlayManager.lua's own
-	-- header comment for the full story.
+	-- BUGFIX (overlapping overlays): see Client/OverlayManager.lua's own header comment for the full story.
 	local OverlayManager = require(script.Parent.OverlayManager)
 
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
-	local ContentProvider = game:GetService("ContentProvider")
-	local ContentArt = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ContentArt"))
+	local Engine = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine")
+	local ContentArt = require(Engine:WaitForChild("ContentArt"))
+	local GuideTopics = require(Engine:WaitForChild("GuideTopics"))
+	local GuideLayout = require(Engine:WaitForChild("GuideLayout"))
 
 	local GOLD = Color3.fromRGB(255, 214, 130)
 	local CREAM = Color3.fromRGB(250, 240, 220)
+	local SOFT = Color3.fromRGB(235, 225, 210)
 	local TILE_BG = Color3.fromRGB(60, 45, 32)
+	local WOOD = Color3.fromRGB(90, 60, 30)
+	local BRASS = Color3.fromRGB(214, 172, 88)
 	local Z = 21
-	local PANEL_W, TITLE_H, BODY_H, NAV_H = 760, 56, 440, 64
-	local PAD = 16
+	local PAD = GuideLayout.PAD
+	local GAP = GuideLayout.GAP
 
 	-- Full-screen dim backdrop. Active = true so clicks never reach the game.
 	local howToPlayBackdrop = Instance.new("Frame")
@@ -85,7 +65,7 @@ return function(deps)
 
 	local howToPlayPanel = Instance.new("Frame")
 	howToPlayPanel.Name = "HowToPlayPanel"
-	howToPlayPanel.Size = UDim2.new(0, PANEL_W, 0, TITLE_H + BODY_H + NAV_H)
+	howToPlayPanel.Size = UDim2.new(0, 760, 0, 560)
 	howToPlayPanel.AnchorPoint = Vector2.new(0.5, 0.5)
 	howToPlayPanel.Position = UDim2.fromScale(0.5, 0.5)
 	howToPlayPanel.BackgroundColor3 = Color3.fromRGB(40, 30, 22)
@@ -94,381 +74,504 @@ return function(deps)
 	require(script.Parent.TitleBand).attach(howToPlayPanel, { height = 40 })
 	polishPanel(howToPlayPanel, 16, "parchment")
 	addSoftShadow(howToPlayPanel, 18)
-	-- Notice-board art; the dark scrim sits behind the text area so cream text stays readable.
-	require(script.Parent.PanelArt).add(howToPlayPanel, {
-		key = "how_to_play_bg",
-		scrim = { position = UDim2.fromOffset(PAD, TITLE_H), size = UDim2.new(1, -2 * PAD, 0, BODY_H) },
-		scrimTransparency = 0.3,
-	})
-	-- Lazy build (GUI weight): pages, nav and title are created on first open;
-	-- the backdrop and empty panel stay so PopupDismiss and OverlayManager list them.
-	local showPage, howToPlayTitle
+	-- Notice-board art; our own dark scrim (resized with the layout) keeps cream text readable.
+	require(script.Parent.PanelArt).add(howToPlayPanel, { key = "how_to_play_bg" })
+
+	-- ===== small builders =====
+	local function newFrame(parent, rect, color, z, name)
+		local f = Instance.new("Frame")
+		if name then f.Name = name end
+		f.Position = UDim2.fromOffset(rect.x, rect.y)
+		f.Size = UDim2.fromOffset(rect.w, rect.h)
+		if color then f.BackgroundColor3 = color else f.BackgroundTransparency = 1 end
+		f.BorderSizePixel = 0
+		f.ZIndex = z
+		f.Parent = parent
+		return f
+	end
+
+	local function newLabel(parent, rect, text, size, color, bold, xAlign, yAlign, z)
+		local l = Instance.new("TextLabel")
+		l.Position = UDim2.fromOffset(rect.x, rect.y)
+		l.Size = UDim2.fromOffset(rect.w, rect.h)
+		l.BackgroundTransparency = 1
+		l.Font = bold and Enum.Font.GothamBold or Enum.Font.Gotham
+		l.TextSize = size
+		l.TextColor3 = color
+		l.TextWrapped = true
+		l.TextXAlignment = xAlign or Enum.TextXAlignment.Left
+		l.TextYAlignment = yAlign or Enum.TextYAlignment.Top
+		l.Text = text
+		l.ZIndex = z
+		l.Parent = parent
+		return l
+	end
+
+	-- A painted picture with its emoji underneath: the emoji only shows until (or unless) the art loads.
+	local function addPicture(parent, rect, tab, key, emoji, z)
+		local holder = newFrame(parent, rect, nil, z, "Picture")
+		local emojiLabel = newLabel(holder, { x = 0, y = 0, w = rect.w, h = rect.h }, emoji or "?",
+			math.max(24, math.floor(rect.h * 0.6)), CREAM, true, Enum.TextXAlignment.Center, Enum.TextYAlignment.Center, z)
+		emojiLabel.TextWrapped = false
+		local artId = key and ContentArt.getImageId(tab, key)
+		if type(artId) == "string" and artId ~= "" then
+			local img = Instance.new("ImageLabel")
+			img.Size = UDim2.fromScale(1, 1)
+			img.BackgroundTransparency = 1
+			img.Image = artId
+			img.ScaleType = Enum.ScaleType.Fit
+			img.ZIndex = z + 1
+			img.Parent = holder
+			roundCorner(img, 8)
+			local function sync()
+				if img.IsLoaded then emojiLabel.Visible = false end
+			end
+			img:GetPropertyChangedSignal("IsLoaded"):Connect(sync)
+			sync()
+		end
+		return holder
+	end
+
+	-- ===== state =====
 	local built = false
+	local view, cur = nil, 1
+	local page, indexHost, titleLabel, indicator, scrim
+	local backBtn, nextBtn, replayBtn
+	local topicButtons = {}
+	local showPage
+
+	-- ===== page drawers (each draws one page into `host`, sized by L.body) =====
+	local drawers = {}
+
+	function drawers.tiles(host, p, L)
+		local m = p.plan.m
+		for i, step in ipairs(p.items) do
+			local r = GuideLayout.cellRect(p.plan, i)
+			local tile = newFrame(host, r, TILE_BG, Z + 1, "Tile")
+			polishPanel(tile, 10)
+			addPicture(tile, { x = math.floor((r.w - m.icon) / 2), y = 8, w = m.icon, h = m.icon }, "tutorial_icons", step.key, step.icon, Z + 2)
+			local y = 8 + m.icon + 4
+			local th = GuideLayout.textH(step.title, GuideLayout.NAME_SIZE, m.textW)
+			newLabel(tile, { x = PAD, y = y, w = m.textW, h = th }, step.title, GuideLayout.NAME_SIZE, GOLD, true, Enum.TextXAlignment.Center, Enum.TextYAlignment.Top, Z + 2)
+			newLabel(tile, { x = PAD, y = y + th, w = m.textW, h = r.h - y - th - 4 }, step.text, GuideLayout.MIN_TEXT, SOFT, false, Enum.TextXAlignment.Center, Enum.TextYAlignment.Top, Z + 2)
+		end
+	end
+
+	function drawers.hands(host, p, L, GuideCard)
+		local m = p.plan.m
+		for i, it in ipairs(p.items) do
+			local r = GuideLayout.cellRect(p.plan, i)
+			local row = newFrame(host, r, TILE_BG, Z + 1, "HandRow")
+			polishPanel(row, 10)
+			local top = math.floor((r.h - m.cardH) / 2)
+			for ci, c in ipairs(it.cards) do
+				GuideCard.make(row, c, m.cardW, m.cardH, Z + 2).Position = UDim2.fromOffset(PAD + (ci - 1) * (m.cardW + m.gap), top)
+			end
+			local nh = GuideLayout.textH(it.name, GuideLayout.NAME_SIZE, m.textW)
+			local sh = GuideLayout.textH(it.score, GuideLayout.MIN_TEXT, m.textW)
+			local y = math.floor((r.h - nh - sh) / 2)
+			newLabel(row, { x = m.textX, y = y, w = m.textW, h = nh }, it.name, GuideLayout.NAME_SIZE, GOLD, true, nil, nil, Z + 2)
+			newLabel(row, { x = m.textX, y = y + nh, w = m.textW, h = sh }, it.score, GuideLayout.MIN_TEXT, SOFT, false, nil, nil, Z + 2)
+		end
+	end
+
+	function drawers.pairs(host, p, L, GuideCard)
+		local m = p.plan.m
+		for i, it in ipairs(p.items) do
+			local r = GuideLayout.cellRect(p.plan, i)
+			local cell = newFrame(host, r, TILE_BG, Z + 1, "PairRow")
+			polishPanel(cell, 10)
+			local top = math.floor((r.h - m.cardH) / 2)
+			GuideCard.make(cell, it.before, m.cardW, m.cardH, Z + 2, { name = "BeforeCard" }).Position = UDim2.fromOffset(PAD, top)
+			local arrow = newLabel(cell, { x = PAD + m.cardW, y = top, w = GuideLayout.ARROW_W, h = m.cardH }, "→", 26, GOLD, true,
+				Enum.TextXAlignment.Center, Enum.TextYAlignment.Center, Z + 2)
+			arrow.Name = "Arrow"
+			arrow.TextWrapped = false
+			GuideCard.make(cell, it.after, m.cardW, m.cardH, Z + 2, { name = "AfterCard" }).Position = UDim2.fromOffset(PAD + m.cardW + GuideLayout.ARROW_W, top)
+			local nh = GuideLayout.textH(it.name, GuideLayout.NAME_SIZE, m.textW)
+			local lh = GuideLayout.textH(it.line, GuideLayout.MIN_TEXT, m.textW)
+			local bh = GuideLayout.textH(it.best, GuideLayout.MIN_TEXT, m.textW)
+			local y = math.max(2, math.floor((r.h - nh - lh - bh - 8) / 2))
+			newLabel(cell, { x = m.textX, y = y, w = m.textW, h = nh }, it.name, GuideLayout.NAME_SIZE, GOLD, true, nil, nil, Z + 2)
+			newLabel(cell, { x = m.textX, y = y + nh + 4, w = m.textW, h = lh }, it.line, GuideLayout.MIN_TEXT, CREAM, false, nil, nil, Z + 2)
+			newLabel(cell, { x = m.textX, y = y + nh + lh + 8, w = m.textW, h = bh }, it.best, GuideLayout.MIN_TEXT, Color3.fromRGB(190, 230, 170), false, nil, nil, Z + 2)
+		end
+	end
+
+	function drawers.list(host, p)
+		local m = p.plan.m
+		for i, it in ipairs(p.items) do
+			local r = GuideLayout.cellRect(p.plan, i)
+			local cell = newFrame(host, r, TILE_BG, Z + 1, "ListRow")
+			polishPanel(cell, 10)
+			addPicture(cell, { x = PAD, y = math.floor((r.h - m.pic) / 2), w = m.pic, h = m.pic }, it.art and it.art[1], it.art and it.art[2], it.icon, Z + 2)
+			local nh = GuideLayout.textH(it.name, GuideLayout.NAME_SIZE, m.textW)
+			local lh = GuideLayout.textH(it.line, GuideLayout.MIN_TEXT, m.textW)
+			local y = math.max(2, math.floor((r.h - nh - lh - 4) / 2))
+			newLabel(cell, { x = m.textX, y = y, w = m.textW, h = nh }, it.name, GuideLayout.NAME_SIZE, GOLD, true, nil, nil, Z + 2)
+			newLabel(cell, { x = m.textX, y = y + nh + 4, w = m.textW, h = lh }, it.line, GuideLayout.MIN_TEXT, CREAM, false, nil, nil, Z + 2)
+		end
+	end
+
+	function drawers.patrons(host, p, L)
+		local data = p.items[1]
+		local sc = GuideLayout.scene("patrons", L, data)
+		for i, seat in ipairs(sc.seats) do
+			local f = newFrame(host, seat, Color3.fromRGB(46, 34, 24), Z + 1, "Seat" .. i)
+			roundCorner(f, 8)
+			local stroke = Instance.new("UIStroke")
+			stroke.Color = BRASS
+			stroke.Thickness = 2
+			stroke.Transparency = i == 1 and 0 or 0.5
+			stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+			stroke.Parent = f
+			if i == 1 and data.patron then
+				local nameH = 36
+				addPicture(f, { x = 3, y = 3, w = seat.w - 6, h = seat.h - nameH - 3 }, "patrons", data.patron.id, data.patron.icon, Z + 2)
+				newLabel(f, { x = 2, y = seat.h - nameH, w = seat.w - 4, h = nameH }, data.patron.name, GuideLayout.MIN_TEXT, GOLD, true,
+					Enum.TextXAlignment.Center, Enum.TextYAlignment.Center, Z + 2)
+			else
+				newLabel(f, { x = 0, y = 0, w = seat.w, h = seat.h }, "+", 28, Color3.fromRGB(150, 130, 100), true,
+					Enum.TextXAlignment.Center, Enum.TextYAlignment.Center, Z + 2)
+			end
+		end
+		for i, row in ipairs(sc.rows) do
+			local e = data.explain[i]
+			local pill = newFrame(host, row.pill, Color3.fromRGB(e.color[1], e.color[2], e.color[3]), Z + 1, "Pill" .. e.key)
+			roundCorner(pill, 8)
+			newLabel(pill, { x = 0, y = 0, w = row.pill.w, h = row.pill.h }, e.key, 17, Color3.fromRGB(255, 255, 255), true,
+				Enum.TextXAlignment.Center, Enum.TextYAlignment.Center, Z + 2)
+			newLabel(host, row.text, e.text, GuideLayout.MIN_TEXT, CREAM, false, nil, Enum.TextYAlignment.Center, Z + 1)
+		end
+	end
+
+	function drawers.boss(host, p, L)
+		local data = p.items[1]
+		local sc = GuideLayout.scene("boss", L, data)
+		local frame = newFrame(host, sc.portrait, Color3.fromRGB(46, 34, 24), Z + 1, "BossPortrait")
+		roundCorner(frame, 10)
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = BRASS
+		stroke.Thickness = 3
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Parent = frame
+		addPicture(frame, { x = 4, y = 4, w = sc.portrait.w - 8, h = sc.portrait.h - 8 }, "boss_rounds", data.boss and data.boss.id, "👑", Z + 2)
+		local t = sc.text
+		local y = t.y
+		local nh = GuideLayout.textH(data.boss.name, 20, t.w)
+		newLabel(host, { x = t.x, y = y, w = t.w, h = nh }, data.boss.name, 20, GOLD, true, nil, nil, Z + 1)
+		y = y + nh + 6
+		local rh = GuideLayout.textH(data.boss.rule, GuideLayout.MIN_TEXT, t.w)
+		newLabel(host, { x = t.x, y = y, w = t.w, h = rh }, data.boss.rule, GuideLayout.MIN_TEXT, SOFT, false, nil, nil, Z + 1)
+		y = y + rh + 12
+		local lh = GuideLayout.textH(data.line, GuideLayout.MIN_TEXT, t.w)
+		newLabel(host, { x = t.x, y = y, w = t.w, h = lh }, data.line, GuideLayout.MIN_TEXT, Color3.fromRGB(190, 230, 170), true, nil, nil, Z + 1)
+	end
+
+	function drawers.tags(host, p, L)
+		local data = p.items[1]
+		local sc = GuideLayout.scene("tags", L, data)
+		-- a picture of the Skip plate (not a button): the same wood and brass the Round Select plate wears
+		local skip = newFrame(host, sc.skip, WOOD, Z + 1, "SkipPicture")
+		roundCorner(skip, 10)
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = BRASS
+		stroke.Thickness = 2
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Parent = skip
+		newLabel(skip, { x = 0, y = 0, w = sc.skip.w, h = sc.skip.h }, data.skipLabel, 20, CREAM, true, Enum.TextXAlignment.Center, Enum.TextYAlignment.Center, Z + 2)
+		local arrow = newLabel(host, sc.arrow, "→", 34, GOLD, true, Enum.TextXAlignment.Center, Enum.TextYAlignment.Center, Z + 1)
+		arrow.TextWrapped = false
+		local plate = newFrame(host, sc.plate, TILE_BG, Z + 1, "TagPicture")
+		roundCorner(plate, 12)
+		local ps = Instance.new("UIStroke")
+		ps.Color = GOLD
+		ps.Thickness = 2
+		ps.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		ps.Parent = plate
+		local icon = newLabel(plate, { x = 0, y = 0, w = sc.plate.w, h = sc.plate.h }, data.tagIcon, math.floor(sc.plate.h * 0.55), CREAM, true,
+			Enum.TextXAlignment.Center, Enum.TextYAlignment.Center, Z + 2)
+		icon.TextWrapped = false
+		newLabel(host, sc.caption, data.caption, GuideLayout.MIN_TEXT, CREAM, true, Enum.TextXAlignment.Center, nil, Z + 1)
+		for i, row in ipairs(sc.rows) do
+			local t = data.tags[i]
+			local f = newFrame(host, row, TILE_BG, Z + 1, "TagRow")
+			polishPanel(f, 8)
+			local ic = newLabel(f, row.icon, t.icon, 26, CREAM, true, Enum.TextXAlignment.Center, Enum.TextYAlignment.Center, Z + 2)
+			ic.TextWrapped = false
+			local nh = GuideLayout.textH(t.name, GuideLayout.NAME_SIZE, row.text.w)
+			newLabel(f, { x = row.text.x, y = row.text.y, w = row.text.w, h = nh }, t.name, GuideLayout.NAME_SIZE, GOLD, true, nil, nil, Z + 2)
+			newLabel(f, { x = row.text.x, y = row.text.y + nh, w = row.text.w, h = row.text.h - nh }, t.short, GuideLayout.MIN_TEXT, SOFT, false, nil, nil, Z + 2)
+		end
+	end
+
+	function drawers.keys(host, p, L)
+		local m = p.plan.m
+		local colX = { keyboard = 0, gamepad = m.colW + GAP }
+		for _, dev in ipairs({ "keyboard", "gamepad" }) do
+			local x0 = colX[dev]
+			local col = newFrame(host, { x = x0, y = 0, w = m.colW, h = L.body.h }, TILE_BG, Z + 1, dev == "keyboard" and "KeyboardColumn" or "GamepadColumn")
+			polishPanel(col, 10)
+			newLabel(col, { x = PAD, y = 0, w = m.colW - 2 * PAD, h = m.head }, dev == "keyboard" and "Keyboard" or "Gamepad", 18, GOLD, true,
+				Enum.TextXAlignment.Left, Enum.TextYAlignment.Center, Z + 2)
+			for i, it in ipairs(p.items) do
+				local row = it[dev]
+				if row then
+					local y = m.head + GAP + (i - 1) * m.rowH
+					local kr = GuideLayout.keyRow(row, m.colW - 2 * PAD, m.capH)
+					for _, c in ipairs(kr.caps) do
+						local cap = newFrame(col, { x = PAD + c.x, y = y + 4, w = c.w, h = m.capH }, Color3.fromRGB(240, 232, 215), Z + 2, "KeyCap")
+						roundCorner(cap, 7)
+						local cs = Instance.new("UIStroke")
+						cs.Color = Color3.fromRGB(120, 90, 55)
+						cs.Thickness = 2
+						cs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+						cs.Parent = cap
+						local capLabel = newLabel(cap, { x = 0, y = 0, w = c.w, h = m.capH }, c.text, GuideLayout.MIN_TEXT, Color3.fromRGB(50, 34, 20), true,
+							Enum.TextXAlignment.Center, Enum.TextYAlignment.Center, Z + 3)
+						capLabel.TextWrapped = false
+					end
+					newLabel(col, { x = PAD + kr.labelX, y = y, w = kr.labelW, h = m.rowH }, row.label, GuideLayout.MIN_TEXT, CREAM, false,
+						Enum.TextXAlignment.Left, Enum.TextYAlignment.Center, Z + 2)
+				end
+			end
+		end
+	end
+
+	-- ===== topic index =====
+	local function styleTopicButton(b, active)
+		b.BackgroundColor3 = active and BRASS or WOOD
+		b.TextColor3 = active and Color3.fromRGB(40, 28, 16) or CREAM
+	end
+
+	local function scrollIndexTo(topicId)
+		local b = topicButtons[topicId]
+		if not b or not indexHost then return end
+		task.defer(function()
+			if not b.Parent then return end
+			local vertical = view.layout.index.vertical
+			local pos = vertical and (b.AbsolutePosition.Y - indexHost.AbsolutePosition.Y + indexHost.CanvasPosition.Y)
+				or (b.AbsolutePosition.X - indexHost.AbsolutePosition.X + indexHost.CanvasPosition.X)
+			if vertical then
+				indexHost.CanvasPosition = Vector2.new(0, math.max(0, pos - 40))
+			else
+				indexHost.CanvasPosition = Vector2.new(math.max(0, pos - 40), 0)
+			end
+		end)
+	end
+
+	local function buildIndex()
+		if indexHost then indexHost:Destroy() end
+		topicButtons = {}
+		local r = view.layout.index
+		local host = Instance.new("ScrollingFrame")
+		host.Name = "TopicIndex"
+		host.Position = UDim2.fromOffset(r.x, r.y)
+		host.Size = UDim2.fromOffset(r.w, r.h)
+		host.BackgroundTransparency = 1
+		host.BorderSizePixel = 0
+		host.ScrollBarThickness = 5
+		host.ScrollBarImageColor3 = BRASS
+		host.ZIndex = Z + 1
+		host.Parent = howToPlayPanel
+		local list = Instance.new("UIListLayout")
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Padding = UDim.new(0, 6)
+		list.Parent = host
+		if r.vertical then
+			host.ScrollingDirection = Enum.ScrollingDirection.Y
+			host.CanvasSize = UDim2.new()
+			host.AutomaticCanvasSize = Enum.AutomaticSize.Y
+			list.FillDirection = Enum.FillDirection.Vertical
+		else
+			host.ScrollingDirection = Enum.ScrollingDirection.X
+			host.CanvasSize = UDim2.new()
+			host.AutomaticCanvasSize = Enum.AutomaticSize.X
+			list.FillDirection = Enum.FillDirection.Horizontal
+			list.VerticalAlignment = Enum.VerticalAlignment.Center
+		end
+		for i, topic in ipairs(GuideTopics.Topics) do
+			local b = Instance.new("TextButton")
+			b.Name = "Topic_" .. topic.id
+			b.LayoutOrder = i
+			b.Size = r.vertical and UDim2.new(1, -10, 0, GuideLayout.BTN) or UDim2.fromOffset(GuideLayout.stripButtonW(topic.label), GuideLayout.BTN)
+			b.AutoButtonColor = false
+			b.Font = Enum.Font.GothamBold
+			b.TextSize = 16
+			b.TextWrapped = true
+			b.Text = topic.label
+			b.ZIndex = Z + 2
+			b.Parent = host
+			roundCorner(b, 10)
+			styleTopicButton(b, false)
+			addButtonHoverScale(b)
+			b.MouseButton1Click:Connect(function()
+				playClickSfx()
+				showPage(view.firstPage[topic.id])
+			end)
+			topicButtons[topic.id] = b
+		end
+		indexHost = host
+	end
+
+	-- ===== layout and paging =====
+	local function makeNavButton(text, kind)
+		local b = Instance.new("TextButton")
+		b.Size = UDim2.fromOffset(120, GuideLayout.BTN)
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 18
+		b.Text = text
+		b.BackgroundColor3 = WOOD
+		b.TextColor3 = CREAM
+		b.ZIndex = Z + 2
+		b.Parent = howToPlayPanel
+		polishButton(b, 10)
+		addButtonHoverScale(b)
+		-- the equipped Card Set's plate (Next green, Back and Replay dark); classic keeps the flat buttons
+		if pcall(function() return require(script.Parent.TavernKit).setPlateButton(b, kind) end) and b:GetAttribute("BasePiece") then b.TextColor3 = CREAM end
+		task.defer(function() -- no plate was drawn (classic): the flat wood face stays solid, never a bare word on the busy room
+			if b.Parent and not b:GetAttribute("BasePiece") and b.BackgroundTransparency >= 0.99 and not b:FindFirstChildWhichIsA("ImageLabel") then
+				b.BackgroundTransparency = 0
+			end
+		end)
+		return b
+	end
+
+	local function placeChrome()
+		local L = view.layout
+		howToPlayPanel.Size = UDim2.fromOffset(L.panel.w, L.panel.h)
+		scrim.Position = UDim2.fromOffset(PAD, L.title.h)
+		scrim.Size = UDim2.fromOffset(L.panel.w - 2 * PAD, L.nav.y - L.title.h)
+		local pw = L.panel.w
+		titleLabel.Position = UDim2.fromOffset(PAD + 4, 0)
+		titleLabel.Size = UDim2.fromOffset(pw - 2 * PAD - 120, L.title.h)
+		titleLabel.TextSize = L.narrow and 20 or 24
+		indicator.Position = UDim2.fromOffset(pw - PAD - 116, 0)
+		indicator.Size = UDim2.fromOffset(100, L.title.h)
+		local btnW, replayW = L.narrow and 84 or 120, L.narrow and 150 or 190
+		local navY = L.nav.y + math.floor((L.nav.h - GuideLayout.BTN) / 2)
+		backBtn.Size = UDim2.fromOffset(btnW, GuideLayout.BTN)
+		backBtn.Position = UDim2.fromOffset(PAD, navY)
+		nextBtn.Size = UDim2.fromOffset(btnW, GuideLayout.BTN)
+		nextBtn.Position = UDim2.fromOffset(pw - PAD - btnW, navY)
+		replayBtn.Size = UDim2.fromOffset(replayW, GuideLayout.BTN)
+		replayBtn.Position = UDim2.fromOffset(pw - PAD - btnW - GAP - replayW, navY)
+		page.Position = UDim2.fromOffset(L.body.x, L.body.y)
+		page.Size = UDim2.fromOffset(L.body.w, L.body.h)
+	end
+
+	local function compute()
+		local vp = screenGui.AbsoluteSize
+		view = GuideTopics.pages(math.max(320, vp.X), math.max(320, vp.Y))
+	end
+
+	showPage = function(n)
+		local pages = view.pages
+		cur = math.clamp(n, 1, #pages)
+		local p = pages[cur]
+		page:ClearAllChildren()
+		local ok, err = pcall(function()
+			local GuideCard = require(script.Parent.GuideCard)
+			local draw = drawers[p.kind]
+			if draw then draw(page, p, view.layout, GuideCard) end
+		end)
+		if not ok then warn("[HowToPlay] page failed: " .. tostring(err)) end
+		titleLabel.Text = p.title .. (p.of > 1 and string.format("  %d/%d", p.n, p.of) or "")
+		indicator.Text = string.format("Page %d of %d", cur, #pages)
+		backBtn.Visible = cur > 1
+		replayBtn.Visible = (cur == #pages) and replayTutorial ~= nil
+		nextBtn.Text = (cur == #pages) and "Got it" or "Next"
+		for id, b in pairs(topicButtons) do styleTopicButton(b, id == p.topic) end
+		scrollIndexTo(p.topic)
+	end
+
+	-- Rebuild everything for the current screen size, staying on the same topic and page.
+	local function relayout()
+		local topic, n = nil, 1
+		if view and view.pages[cur] then topic, n = view.pages[cur].topic, view.pages[cur].n end
+		compute()
+		placeChrome()
+		buildIndex()
+		local first = topic and view.firstPage[topic] or 1
+		showPage(first + math.min(n, view.pages[first].of) - 1)
+	end
+
 	local function build()
 		if built then return end
 		built = true
-		-- Shrink on small screens instead of clipping.
-		local fitScale = Instance.new("UIScale")
-		fitScale.Parent = howToPlayPanel
-		local function refit()
-			local vp = screenGui.AbsoluteSize
-			local s = math.min(1, (vp.X - 24) / PANEL_W, (vp.Y - 24) / (TITLE_H + BODY_H + NAV_H))
-			fitScale.Scale = math.max(0.4, s)
-		end
-		screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
-		refit()
+		compute()
 
-		howToPlayTitle = Instance.new("TextLabel")
-		howToPlayTitle.Size = UDim2.new(1, 0, 0, TITLE_H)
-		howToPlayTitle.BackgroundTransparency = 1
-		howToPlayTitle.Font = Enum.Font.GothamBold
-		howToPlayTitle.TextSize = 26
-		howToPlayTitle.TextColor3 = CREAM
-		howToPlayTitle.ZIndex = Z
-		howToPlayTitle.Parent = howToPlayPanel
+		scrim = Instance.new("Frame")
+		scrim.Name = "BodyScrim"
+		scrim.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+		scrim.BackgroundTransparency = 0.3
+		scrim.BorderSizePixel = 0
+		scrim.Active = false
+		scrim.ZIndex = Z
+		scrim.Parent = howToPlayPanel
+		roundCorner(scrim, 8)
 
-		local function makePage(name)
-			local f = Instance.new("Frame")
-			f.Name = name
-			f.Size = UDim2.new(1, -2 * PAD, 0, BODY_H)
-			f.Position = UDim2.new(0, PAD, 0, TITLE_H)
-			f.BackgroundTransparency = 1
-			f.ZIndex = Z
-			f.Visible = false
-			f.Parent = howToPlayPanel
-			return f
-		end
+		titleLabel = Instance.new("TextLabel")
+		titleLabel.Name = "GuideTitle"
+		titleLabel.BackgroundTransparency = 1
+		titleLabel.Font = Enum.Font.GothamBold
+		titleLabel.TextSize = 24
+		titleLabel.TextColor3 = CREAM
+		titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+		titleLabel.ZIndex = Z + 1
+		titleLabel.Parent = howToPlayPanel
 
-		-- ===== Page 1: The Basics (3x2 tiles) =====
-		local basicsPage = makePage("BasicsPage")
-		local STEPS = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("HowToPlayText")).Tiles
-		local GAP = 12
-		local TILE_W = (PANEL_W - 2 * PAD - 2 * GAP) / 3
-		local TILE_H = (BODY_H - GAP) / 2
+		indicator = Instance.new("TextLabel")
+		indicator.Name = "PageIndicator"
+		indicator.BackgroundTransparency = 1
+		indicator.Font = Enum.Font.Gotham
+		indicator.TextSize = 15
+		indicator.TextColor3 = SOFT
+		indicator.TextXAlignment = Enum.TextXAlignment.Right
+		indicator.ZIndex = Z + 1
+		indicator.Parent = howToPlayPanel
 
-		for i, step in ipairs(STEPS) do
-			local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
-			local tile = Instance.new("Frame")
-			tile.Size = UDim2.new(0, math.floor(TILE_W), 0, math.floor(TILE_H))
-			tile.Position = UDim2.new(0, math.floor(col * (TILE_W + GAP)), 0, math.floor(row * (TILE_H + GAP)))
-			tile.BackgroundColor3 = TILE_BG
-			tile.ZIndex = Z
-			tile.Parent = basicsPage
-			polishPanel(tile, 10)
-			-- Icon (72) + title (28) + body (72) block, centered vertically in the tile.
-			local blockTop = math.max(8, math.floor((math.floor(TILE_H) - (72 + 8 + 28 + 4 + 72)) / 2))
+		page = Instance.new("Frame")
+		page.Name = "GuidePage"
+		page.BackgroundTransparency = 1
+		page.ZIndex = Z + 1
+		page.Parent = howToPlayPanel
 
-			-- Emoji sits under the painted icon and only shows if the art is missing or fails to load.
-			local emoji = Instance.new("TextLabel")
-			emoji.Size = UDim2.new(0, 72, 0, 72)
-			emoji.Position = UDim2.new(0.5, -36, 0, blockTop)
-			emoji.BackgroundTransparency = 1
-			emoji.Font = Enum.Font.GothamBold
-			emoji.TextSize = 48
-			emoji.Text = step.icon
-			emoji.TextTransparency = 0
-			emoji.TextStrokeTransparency = 1
-			emoji.ZIndex = Z
-			emoji.Visible = false
-			emoji.Parent = tile
+		backBtn = makeNavButton("Back", "secondary")
+		nextBtn = makeNavButton("Next", "primary") -- becomes "Got it" on the last page
+		replayBtn = makeNavButton("Replay tutorial", "secondary")
+		replayBtn.Visible = false
 
-			local artId = ContentArt.getImageId("tutorial_icons", step.key)
-			if artId then
-				local img = Instance.new("ImageLabel")
-				img.Size = UDim2.new(0, 72, 0, 72)
-				img.Position = UDim2.new(0.5, -36, 0, blockTop)
-				img.BackgroundTransparency = 1
-				img.Image = artId
-				img.ScaleType = Enum.ScaleType.Fit
-				img.ZIndex = Z
-				img.Parent = tile
-				roundCorner(img, 10)
-				task.spawn(function()
-					-- Never gate on img.IsLoaded after PreloadAsync (reads false before first render).
-					-- Only Failure/TimedOut (or 8s with no load) brings the emoji back; the art
-					-- stays Visible so a late load still shows.
-					local artOk = false
-					local function showEmoji()
-						emoji.Visible = true
-						img.ImageTransparency = 1
-					end
-					img:GetPropertyChangedSignal("IsLoaded"):Connect(function()
-						if img.IsLoaded then
-							artOk = true
-							emoji.Visible = false
-							img.ImageTransparency = 0
-						end
-					end)
-					task.delay(8, function()
-						if img.Parent and not artOk and not img.IsLoaded then showEmoji() end
-					end)
-					local ok = pcall(function()
-						ContentProvider:PreloadAsync({ img }, function(_, status)
-							if status == Enum.AssetFetchStatus.Success then
-								artOk = true
-								emoji.Visible = false
-							elseif status == Enum.AssetFetchStatus.Failure or status == Enum.AssetFetchStatus.TimedOut then
-								showEmoji()
-							end
-						end)
-					end)
-					if not ok then showEmoji() end
-				end)
-			else
-				emoji.Visible = true
-			end
+		-- panel fill, title and page line wear the equipped Card Set (7:1 ink); classic keeps its colours
+		require(script.Parent.HintSkin).bind(howToPlayPanel, nil, { titleLabel, indicator }, { plate = Color3.fromRGB(40, 30, 22), edge = GOLD, ink = CREAM })
 
-			local titleLabel = Instance.new("TextLabel")
-			titleLabel.Size = UDim2.new(1, -16, 0, 28)
-			titleLabel.Position = UDim2.new(0, 8, 0, blockTop + 80)
-			titleLabel.BackgroundTransparency = 1
-			titleLabel.Font = Enum.Font.GothamBold
-			titleLabel.TextSize = 20
-			titleLabel.TextColor3 = GOLD
-			titleLabel.Text = step.title
-			titleLabel.ZIndex = Z
-			titleLabel.Parent = tile
-
-			local captionLabel = Instance.new("TextLabel")
-			captionLabel.Size = UDim2.new(1, -20, 0, 72)
-			captionLabel.Position = UDim2.new(0, 10, 0, blockTop + 112)
-			captionLabel.BackgroundTransparency = 1
-			captionLabel.Font = Enum.Font.Gotham
-			captionLabel.TextSize = 17
-			captionLabel.TextColor3 = Color3.fromRGB(235, 225, 210)
-			captionLabel.TextWrapped = true
-			captionLabel.TextXAlignment = Enum.TextXAlignment.Center
-			captionLabel.TextYAlignment = Enum.TextYAlignment.Top
-			captionLabel.Text = step.text
-			captionLabel.ZIndex = Z
-			captionLabel.Parent = tile
-		end
-
-		-- ===== Page 2: Hand Rankings (two columns, strongest first) =====
-		-- Examples come from HandEvaluator.Examples; chips x mult from Scoring.HandBase
-		-- (level 0), so nothing here is hardcoded.
-		local rankingsPage = makePage("RankingsPage")
-		local order = HandEvaluator.HandOrder
-		local COLS, ROWS = 2, math.ceil(#order / 2)
-		local COL_W = (PANEL_W - 2 * PAD - GAP) / COLS
-		local ROW_H = (BODY_H - (ROWS - 1) * 8) / ROWS
-		local CARD_W, CARD_H, CARD_GAP = 40, 56, 3
-
-		local function makeMiniCard(card, parent, layoutOrder)
-			local label = Instance.new("TextLabel")
-			label.Size = UDim2.new(0, CARD_W, 0, CARD_H)
-			label.BackgroundColor3 = Color3.fromRGB(250, 245, 235)
-			label.Font = Enum.Font.GothamBold
-			label.TextSize = 16
-			label.TextColor3 = RED_SUITS[card.suit] and Color3.fromRGB(180, 30, 30) or Color3.fromRGB(20, 20, 20)
-			label.Text = string.format("%s\n%s", RANK_NAMES[card.rank] or tostring(card.rank), SUIT_SYMBOLS[card.suit] or "?")
-			label.LayoutOrder = layoutOrder or 0
-			label.ZIndex = Z
-			label.Parent = parent
-			roundCorner(label, 6)
-			return label
-		end
-
-		for i = 1, #order do
-			local name = order[#order + 1 - i] -- strongest first
-			-- fill column by column: left column strongest, right column weakest
-			local col, row = math.floor((i - 1) / ROWS), (i - 1) % ROWS
-			local base = Scoring.HandBase[name]
-			local spec = HandEvaluator.Examples and HandEvaluator.Examples[name]
-			if base and spec then
-				local rowFrame = Instance.new("Frame")
-				rowFrame.Size = UDim2.new(0, math.floor(COL_W), 0, math.floor(ROW_H))
-				rowFrame.Position = UDim2.new(0, math.floor(col * (COL_W + GAP)), 0, math.floor(row * (ROW_H + 8)))
-				rowFrame.BackgroundColor3 = TILE_BG
-				rowFrame.ZIndex = Z
-				rowFrame.Parent = rankingsPage
-				polishPanel(rowFrame, 10)
-
-				local holder = Instance.new("Frame")
-				local cardsW = CARD_W * #spec + CARD_GAP * (#spec - 1)
-				holder.Size = UDim2.new(0, cardsW, 1, 0)
-				holder.Position = UDim2.new(0, 8, 0, 0)
-				holder.BackgroundTransparency = 1
-				holder.ZIndex = Z
-				holder.Parent = rowFrame
-				local lay = Instance.new("UIListLayout")
-				lay.FillDirection = Enum.FillDirection.Horizontal
-				lay.VerticalAlignment = Enum.VerticalAlignment.Center
-				lay.SortOrder = Enum.SortOrder.LayoutOrder
-				lay.Padding = UDim.new(0, CARD_GAP)
-				lay.Parent = holder
-				for ci, c in ipairs(spec) do
-					makeMiniCard({ rank = c[1], suit = c[2] }, holder, ci)
-				end
-
-				local info = Instance.new("TextLabel")
-				info.Size = UDim2.new(1, -(cardsW + 24), 1, -4)
-				info.Position = UDim2.new(0, cardsW + 16, 0, 2)
-				info.BackgroundTransparency = 1
-				info.Font = Enum.Font.GothamBold
-				info.TextSize = 16
-				info.TextWrapped = true
-				info.TextXAlignment = Enum.TextXAlignment.Left
-				info.TextColor3 = GOLD
-				info.ZIndex = Z
-				info.Text = string.format("%s\n%d x %d", name, math.floor(base.chips), math.floor(base.mult))
-				info.Parent = rowFrame
-			end
-		end
-
-		-- ===== Page 3: Card Words (every Garnish, Special, Stamp and Mark in one line, from Engine/CardWords) =====
-		local wordsPage = makePage("CardWordsPage")
-		do
-			local tile = Instance.new("Frame")
-			tile.Size = UDim2.fromScale(1, 1)
-			tile.BackgroundColor3 = TILE_BG
-			tile.ZIndex = Z
-			tile.Parent = wordsPage
-			polishPanel(tile, 10)
-			local scroll = Instance.new("ScrollingFrame")
-			scroll.Name = "CardWordsScroll"
-			scroll.Size = UDim2.new(1, -24, 1, -24)
-			scroll.Position = UDim2.fromOffset(12, 12)
-			scroll.BackgroundTransparency = 1
-			scroll.BorderSizePixel = 0
-			scroll.ScrollBarThickness = 8
-			scroll.CanvasSize = UDim2.new()
-			scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-			scroll.ZIndex = Z
-			scroll.Parent = tile
-			local words = Instance.new("TextLabel")
-			words.Name = "CardWordsText"
-			words.Size = UDim2.new(1, -16, 0, 0)
-			words.AutomaticSize = Enum.AutomaticSize.Y
-			words.BackgroundTransparency = 1
-			words.Font = Enum.Font.Gotham
-			words.TextSize = 16
-			words.TextColor3 = Color3.fromRGB(235, 225, 210)
-			words.TextTransparency = 0
-			words.TextStrokeTransparency = 1
-			words.TextWrapped = true
-			words.TextXAlignment = Enum.TextXAlignment.Left
-			words.TextYAlignment = Enum.TextYAlignment.Top
-			words.Text = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("CardWords")).rulebook()
-			words.ZIndex = Z
-			words.Parent = scroll
-		end
-
-		-- ===== Page 4: Keys (lines come from Engine/TableKeyMap so the hint and the key map never drift) =====
-		local keysPage = makePage("KeysPage")
-		do
-			local tile = Instance.new("Frame")
-			tile.Size = UDim2.fromScale(1, 1)
-			tile.BackgroundColor3 = TILE_BG
-			tile.ZIndex = Z
-			tile.Parent = keysPage
-			polishPanel(tile, 10)
-			local hint = Instance.new("TextLabel")
-			hint.Name = "KeysHint"
-			hint.Size = UDim2.new(1, -40, 1, -40)
-			hint.Position = UDim2.fromOffset(20, 20)
-			hint.BackgroundTransparency = 1
-			hint.Font = Enum.Font.Gotham
-			hint.TextSize = 20
-			hint.TextColor3 = Color3.fromRGB(235, 225, 210)
-			hint.TextTransparency = 0
-			hint.TextStrokeTransparency = 1
-			hint.TextWrapped = true
-			hint.TextXAlignment = Enum.TextXAlignment.Left
-			hint.TextYAlignment = Enum.TextYAlignment.Top
-			hint.Text = table.concat(require(ReplicatedStorage.Shared.Engine.TableKeyMap).hintLines(), "\n\n")
-			hint.ZIndex = Z
-			hint.Parent = tile
-		end
-
-		-- ===== Navigation =====
-		local pages = {
-			{ frame = basicsPage, title = "The Basics" },
-			{ frame = rankingsPage, title = "Hand Rankings" },
-			{ frame = wordsPage, title = "Card Words" },
-			{ frame = keysPage, title = "Keyboard and Gamepad" },
-		}
-		local currentPage = 1
-
-		local function makeNavButton(text, w, kind)
-			local b = Instance.new("TextButton")
-			b.Size = UDim2.new(0, w, 0, 42)
-			b.AnchorPoint = Vector2.new(0, 0)
-			b.Font = Enum.Font.GothamBold
-			b.TextSize = 18
-			b.Text = text
-			b.BackgroundColor3 = Color3.fromRGB(90, 60, 30)
-			b.TextColor3 = CREAM
-			b.ZIndex = Z
-			b.Parent = howToPlayPanel
-			polishButton(b, 10)
-			addButtonHoverScale(b)
-			-- the equipped Card Set's plate (Next green, Back and Replay dark); classic keeps the flat buttons
-			if pcall(function() return require(script.Parent.TavernKit).setPlateButton(b, kind) end) and b:GetAttribute("BasePiece") then b.TextColor3 = CREAM end
-			task.defer(function() -- no plate was drawn (classic): the flat wood face stays solid, never a bare word on the busy room
-				if b.Parent and not b:GetAttribute("BasePiece") and b.BackgroundTransparency >= 0.99 and not b:FindFirstChildWhichIsA("ImageLabel") then
-					b.BackgroundTransparency = 0
-				end
-			end)
-			return b
-		end
-		local navY = TITLE_H + BODY_H + 11
-		local howToPlayBackButton = makeNavButton("Back", 130, "secondary")
-		howToPlayBackButton.Position = UDim2.new(0, PAD, 0, navY)
-		local howToPlayCloseButton = makeNavButton("Next", 130, "primary") -- becomes "Got it" on the last page
-		howToPlayCloseButton.Position = UDim2.new(1, -PAD - 130, 0, navY)
-
-		-- "Replay tutorial" sits in the middle of the nav row on the last page.
-		local replayButton = makeNavButton("Replay tutorial", 190, "secondary")
-		replayButton.Position = UDim2.new(1, -PAD - 130 - 12 - 190, 0, navY)
-		replayButton.Visible = false
-		replayButton.MouseButton1Click:Connect(function()
+		replayBtn.MouseButton1Click:Connect(function()
 			playClickSfx()
 			popOut(howToPlayBackdrop, howToPlayPanel)
 			if replayTutorial then
 				replayTutorial()
 			end
 		end)
-
-		local pageIndicator = Instance.new("TextLabel")
-		pageIndicator.Size = UDim2.new(0, 200, 0, 42)
-		pageIndicator.Position = UDim2.new(0, 160, 0, navY) -- left of the Replay button (last page)
-		pageIndicator.BackgroundTransparency = 1
-		pageIndicator.Font = Enum.Font.Gotham
-		pageIndicator.TextSize = 16
-		pageIndicator.TextColor3 = Color3.fromRGB(235, 225, 210)
-		pageIndicator.ZIndex = Z
-		pageIndicator.Parent = howToPlayPanel
-		-- panel fill, title and page line wear the equipped Card Set (7:1 ink); classic keeps its colours
-		require(script.Parent.HintSkin).bind(howToPlayPanel, nil, { howToPlayTitle, pageIndicator }, { plate = Color3.fromRGB(40, 30, 22), edge = GOLD, ink = CREAM })
-
-		showPage = function(n)
-			currentPage = math.clamp(n, 1, #pages)
-			for i, p in ipairs(pages) do
-				p.frame.Visible = (i == currentPage)
-			end
-			howToPlayTitle.Text = pages[currentPage].title
-			pageIndicator.Text = string.format("Page %d of %d", currentPage, #pages)
-			howToPlayBackButton.Visible = currentPage > 1
-			replayButton.Visible = (currentPage == #pages) and replayTutorial ~= nil
-			howToPlayCloseButton.Text = (currentPage == #pages) and "Got it" or "Next"
-		end
-		showPage(1)
-
-		howToPlayBackButton.MouseButton1Click:Connect(function()
+		backBtn.MouseButton1Click:Connect(function()
 			playClickSfx()
-			showPage(currentPage - 1)
+			showPage(cur - 1)
 		end)
-		howToPlayCloseButton.MouseButton1Click:Connect(function()
+		nextBtn.MouseButton1Click:Connect(function()
 			playClickSfx()
-			if currentPage < #pages then
-				showPage(currentPage + 1)
+			if cur < #view.pages then
+				showPage(cur + 1)
 			else
 				popOut(howToPlayBackdrop, howToPlayPanel)
 			end
 		end)
-	end
 
+		placeChrome()
+		buildIndex()
+		showPage(1)
+		screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			if howToPlayBackdrop.Visible then relayout() end
+		end)
+	end
 
 	OverlayManager.register("howToPlay", function()
 		popOut(howToPlayBackdrop, howToPlayPanel)
@@ -490,6 +593,8 @@ return function(deps)
 		playClickSfx()
 		OverlayManager.closeAllExcept("howToPlay")
 		build()
+		cur = 1
+		relayout() -- sized for the screen as it is now (the window may have changed since the last open)
 		showPage(1)
 		popIn(howToPlayBackdrop, howToPlayPanel)
 	end

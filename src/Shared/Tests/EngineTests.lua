@@ -45063,9 +45063,9 @@ table.insert(tests, { name = "How to play, Quit confirm and Codes buttons wear t
 	local function read(path) local f = io.open(path, "r"); if not f then return nil end local t = f:read("*a"); f:close(); return t end
 	local how, quit, settings = read("src/Client/HowToPlay.lua"), read("src/Client/QuitConfirm.lua"), read("src/Client/Settings.lua")
 	if not (how and quit and settings) then return end
-	expectTrue(how:find('makeNavButton("Next", 130, "primary")', 1, true) ~= nil and how:find('makeNavButton("Back", 130, "secondary")', 1, true) ~= nil, "How to play Next and Back ask for set plates")
-	expectTrue(how:find('makeNavButton("Replay tutorial", 190, "secondary")', 1, true) ~= nil, "Replay tutorial asks for a set plate")
-	expectTrue(how:find("UDim2.new(0, w, 0, 42)", 1, true) ~= nil, "How to play nav buttons keep their 42 px height")
+	expectTrue(how:find('makeNavButton("Next", "primary")', 1, true) ~= nil and how:find('makeNavButton("Back", "secondary")', 1, true) ~= nil, "How to play Next and Back ask for set plates")
+	expectTrue(how:find('makeNavButton("Replay tutorial", "secondary")', 1, true) ~= nil, "Replay tutorial asks for a set plate")
+	expectTrue(how:find("GuideLayout.BTN", 1, true) ~= nil and require(script.Parent.Parent.Engine.GuideLayout).BTN >= 44, "How to play nav buttons are 44 px or more (GuideLayout.BTN)")
 	expectTrue(quit:find('"primary")', 1, true) ~= nil and quit:find('"secondary")', 1, true) ~= nil and quit:find("setPlateButton(b, kind)", 1, true) ~= nil, "Quit confirm Stay and Quit ask for set plates")
 	expectTrue(quit:find("UDim2.new(0, 180, 0, 48)", 1, true) ~= nil, "Quit confirm buttons keep 48 px")
 	expectTrue(settings:find('setPlateButton(redeem, "primary")', 1, true) ~= nil, "Codes Redeem asks for the set plate")
