@@ -9,7 +9,7 @@
 	ShopBackdrop.new({ shopFrame }) -> { active, root, relayout(counts), marlo, marloId, marloWaveId, roomId, room }
 
 One painted room: with the shop_room_a Image id and counts.room set (not on phones), the whole Counter is ONE cover-cropped picture
-(`Room`), Marlo stands behind it in a frame clipped at the counter top, and the older wall, counter strip, props, table and light
+(`Room`), no shopkeeper stands behind the counter any more (ThemeScenes.KEEPER_ENABLED = false), and the older wall, counter strip, props, table and light
 pool are hidden. Without the id, or on a phone, those older pieces show as before.
 ]]
 
@@ -143,25 +143,29 @@ function ShopBackdrop.new(deps)
 		c.Parent = light
 	end
 
-	-- Marlo stands behind the counter (painted shop_marlo_behind; ShopScene animates him and swaps in the wave piece).
-	local okK, marloId, marloWaveDefault = pcall(function() return require(Engine:WaitForChild("ThemeScenes")).defaultKeeperIds() end) -- the flat painted innkeeper, old Marlo as fallback
-	if not okK then marloId, marloWaveDefault = ContentArt.getImageId("shop_scene", "shop_marlo_behind"), ContentArt.getImageId("shop_scene", "shop_marlo_wave") end
-	-- his frame is clipped at the counter top line in the painted room, so his feet stay behind the counter
-	local marloClip = Instance.new("Frame")
-	marloClip.Name = "MarloClip"
-	marloClip.Size = UDim2.fromScale(1, 1)
-	marloClip.BackgroundTransparency = 1
-	marloClip.BorderSizePixel = 0
-	marloClip.Active = false
-	marloClip.ClipsDescendants = true
-	marloClip.ZIndex = 6
-	marloClip.Parent = root
-	local marlo = marloId and image(marloClip, "Marlo", marloId, 6) or nil
-	if marlo then
+	-- No shopkeeper: ThemeScenes.KEEPER_ENABLED is false, so no keeper layer (frame or picture) is built. Everything below that used to
+	-- guard on the keeper (`marlo`, `marloClip`) stays nil-safe, and the switch alone brings him back.
+	local okT, TSwitch = pcall(function() return require(Engine:WaitForChild("ThemeScenes")) end)
+	local marloId, marloWaveDefault
+	if okT and TSwitch.KEEPER_ENABLED == true then marloId, marloWaveDefault = TSwitch.defaultKeeperIds() end -- nil while the keeper is off
+	local marloClip, marlo
+	if marloId then
+		-- his frame is clipped at the counter top line in the painted room, so his feet stay behind the counter
+		marloClip = Instance.new("Frame")
+		marloClip.Name = "MarloClip"
+		marloClip.Size = UDim2.fromScale(1, 1)
+		marloClip.BackgroundTransparency = 1
+		marloClip.BorderSizePixel = 0
+		marloClip.Active = false
+		marloClip.ClipsDescendants = true
+		marloClip.ZIndex = 6
+		marloClip.Parent = root
+		marlo = image(marloClip, "Marlo", marloId, 6)
 		marlo.ScaleType = Enum.ScaleType.Fit
 	end
 	self.marlo = marlo
-	self.defaultKeeperId = marloId -- the plain keeper: extra painted poses (shop_keeper_<pose>) belong to him only
+	self.keeperEnabled = marlo ~= nil
+	self.defaultKeeperId = marloId
 	-- The counter in front of Marlo: a second label of the SAME room picture, cropped to the counter band (back edge to the foot of the
 	-- front, rows measured from shop_room_a), drawn at the room's own scale and place, above Marlo and below the controls, so the wood
 	-- hides his lower body with the counter's real back edge. Made after the Marlo frame so it draws over him (equal ZIndex, later sibling).
@@ -198,7 +202,7 @@ function ShopBackdrop.new(deps)
 		for _, pimg in pairs(self.propImages or {}) do
 			if self.propsId then pimg.Image = self.propsId end
 		end
-		if okS and kb then -- the keeper follows the set too: courtier for golden_gala, Marlo for the rest (ShopScene reads self.marloId on each wave)
+		if okS and kb and marlo then -- the keeper follows the set too: courtier for golden_gala, Marlo for the rest (ShopScene reads self.marloId on each wave)
 			self.marloId, self.marloWaveId = kb, kw
 			if marlo then marlo.Image = kb end
 		end
@@ -397,8 +401,10 @@ function ShopBackdrop.new(deps)
 		if self.pool then place(self.pool, r.light) end
 		if marlo then place(marlo, r.marlo) end
 		-- painted room: no clipping, Marlo is whole and the counter band covers him; the older scenes still clip him at the counter top
-		marloClip.ClipsDescendants = not room
-		marloClip.Size = room and UDim2.fromScale(1, 1) or UDim2.fromOffset(size.X, r.clipY or size.Y)
+		if marloClip then
+			marloClip.ClipsDescendants = not room
+			marloClip.Size = room and UDim2.fromScale(1, 1) or UDim2.fromOffset(size.X, r.clipY or size.Y)
+		end
 		if counterFront then
 			counterFront.Visible = room and r.counterBand ~= nil
 			if r.counterBand then place(counterFront, r.counterBand) end

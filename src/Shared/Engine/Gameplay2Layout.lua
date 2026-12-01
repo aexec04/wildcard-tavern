@@ -497,4 +497,11 @@ function M.sortToggleShown(phase)
 	return phase == "playing"
 end
 
+-- The Play Hand / Discard row (GameRoot.Actions) belongs to the round only. Its words are drawn at a high ZIndex, so on the Counter
+-- (phase "shop"), Run Over ("gameover") or any other screen they floated over the Shop's own picture. Only a real, known phase other than
+-- "playing" hides it; no phase yet (nil) leaves the row as the old screen had it.
+function M.actionRowShown(phase)
+	return phase == nil or phase == "playing"
+end
+
 return M

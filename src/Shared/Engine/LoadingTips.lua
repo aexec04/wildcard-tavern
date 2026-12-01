@@ -20,7 +20,7 @@ LoadingTips.TIPS = {
 	"Daily runs share one seed, so everyone gets the same deal.",
 	"Scout a Boss first and ban its rule once per run.",
 	"Tips earn interest at the Counter. Save a few coins.",
-	"Haggle once per visit. Marlo might knock a coin off.",
+	"Haggle once per visit. The shop might knock a coin off.",
 	"Out of hands? One More Round gives you a second wind.",
 	"A free One More Round waits for you every day.",
 	"Skip a Round for a Tag and take what the house offers.",

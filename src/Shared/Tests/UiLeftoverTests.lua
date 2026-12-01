@@ -119,4 +119,75 @@ table.insert(tests, { name = "Counter top: the Tips plate, the tab row, the corn
 	end
 end })
 
+-- Play Hand and Discard floated over the Counter (DebugGoto shop:6:classic_tavern, near x 1090 y 797 and x 1325 y 810 at 1920x1080): their
+-- words are drawn at a high ZIndex by the buttons' own labels, above the Shop picture. The row now belongs to the round only.
+table.insert(tests, { name = "Play Hand and Discard words are hidden on the Counter and Run Over, shown in the round, at 1920x1080, 1280x720, 844x390 and 390x844", fn = function()
+	if not (io and io.open and load) then return end
+	local probe = io.open("src/Client/ActionRowGate.lua", "r")
+	if not probe then return end
+	probe:close()
+	local FakeGui = require(script.Parent.FakeGui)
+	local L = require(Engine.Gameplay2Layout)
+	ok(L.actionRowShown("playing") and L.actionRowShown(nil), "the round (and no phase yet) shows the row")
+	ok(not L.actionRowShown("shop") and not L.actionRowShown("gameover"), "the Counter and Run Over do not")
+	local env, st = FakeGui.env({})
+	st.services.ReplicatedStorage = { WaitForChild = function()
+		return { WaitForChild = function() return FakeGui.folder({ Gameplay2Layout = L }) end }
+	end }
+	local Gate = FakeGui.load("src/Client/ActionRowGate.lua", env)
+	local function shown(inst) -- visible on screen: itself and every ancestor
+		while inst do
+			if inst.Visible == false then return false end
+			inst = inst.Parent
+		end
+		return true
+	end
+	for _, sz in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 844, 390 }, { 390, 844 } }) do
+		local tag = sz[1] .. "x" .. sz[2]
+		local r = L.rects(sz[1], sz[2])
+		local root = FakeGui.new("Frame")
+		local actions = FakeGui.new("Frame")
+		actions.Name = "Actions"
+		actions.Parent = root
+		local words = {}
+		for i, def in ipairs({ { "Play Hand", r.play }, { "Discard", r.discard } }) do
+			local b = FakeGui.new("TextButton")
+			b.Name = def[1]
+			b.Parent = actions
+			b.ZIndex = 40
+			b.Position = env.UDim2.fromOffset(def[2].x, def[2].y)
+			b.Size = env.UDim2.fromOffset(def[2].w, def[2].h)
+			for _, n in ipairs({ "KitLabel", "PlateLabel", "FXLabel" }) do
+				local l = FakeGui.new("TextLabel")
+				l.Name = n
+				l.Text = def[1]
+				l.TextSize = 24
+				l.ZIndex = 44
+				l.Parent = b
+				words[#words + 1] = l
+			end
+		end
+		Gate.sync(actions, "playing")
+		for _, w in ipairs(words) do ok(shown(w), tag .. ": " .. w.Parent.Name .. " " .. w.Name .. " shows in the round") end
+		Gate.sync(actions, "shop")
+		for _, w in ipairs(words) do ok(not shown(w), tag .. ": " .. w.Parent.Name .. " " .. w.Name .. " is hidden on the Counter") end
+		actions.Visible = true -- another module turns it back on while the Counter is up
+		for _, w in ipairs(words) do ok(not shown(w), tag .. ": " .. w.Name .. " stays hidden when something shows the row off the table") end
+		Gate.sync(actions, "playing")
+		for _, w in ipairs(words) do ok(shown(w), tag .. ": " .. w.Name .. " is back for the next round") end
+		-- Run Over has the row parked: the gate never un-parks it
+		actions.Visible = false
+		actions:SetAttribute("RunOverParked", true)
+		Gate.sync(actions, "playing")
+		ok(actions.Visible == false, tag .. ": a parked row stays hidden")
+		actions:SetAttribute("RunOverParked", nil)
+		actions.Visible = true
+		Gate.sync(actions, "gameover")
+		ok(not shown(words[1]), tag .. ": Run Over hides the words")
+	end
+	local f = io.open("src/Client/Gameplay2.lua", "r")
+	local src = f:read("a"); f:close()
+	ok(src:find("ActionRowGate", 1, true) ~= nil and src:find("lastState and lastState.phase) end)", 1, true) ~= nil, "Gameplay2.update runs the gate on every state push")
+end })
+
 return tests

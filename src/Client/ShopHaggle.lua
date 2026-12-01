@@ -11,7 +11,7 @@
 	Remotes: Haggle (action, kind, id) and Stranger (action). Text is 15px or larger.
 
 	ShopHaggle.new({ shopFrame, playClickSfx, say }) -> { update = function(state) }
-	`say(text)` shows a line in Marlo's speech bubble.
+	`say(text)` shows a line on the Counter message plate (no character).
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

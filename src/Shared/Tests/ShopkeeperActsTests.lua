@@ -82,18 +82,93 @@ table.insert(tests, { name = "Shopkeeper acts: look poses, stepped motion ends a
 	expectTrue(A.hoverSlot({ { x = 0, y = 0, w = 10, h = 10 } }, 50, 50) == nil, "no slot under the pointer")
 end })
 
-table.insert(tests, { name = "Shopkeeper acts: ShopScene wires poses with no TweenService motion for them, never over the buttons", fn = function()
+table.insert(tests, { name = "No shopkeeper: ThemeScenes.KEEPER_ENABLED is false and no screen is handed a keeper picture for any Card Set", fn = function()
+	local TS = require(ENGINE.ThemeScenes)
+	expectTrue(TS.KEEPER_ENABLED == false, "the single switch is off")
+	local b, w = TS.defaultKeeperIds()
+	expectTrue(b == nil and w == nil, "no default keeper")
+	for _, id in ipairs(TS.ORDER) do
+		local kb, kw = TS.shopKeeperIds(id)
+		expectTrue(kb == nil and kw == nil, id .. " has no keeper")
+	end
+	expectTrue(TS.shopKeeperIds(nil) == nil, "no set means no keeper")
+	local L = require(ENGINE.CardSetsSceneLayout)
+	for _, id in ipairs(TS.ORDER) do
+		local p = L.tilePreview(id)
+		expectTrue(p.keeperBehind == nil and p.keeperWave == nil, id .. " Card Sets tile has no keeper")
+	end
+end })
+
+table.insert(tests, { name = "No shopkeeper: the live Shop backdrop builds no keeper layer at 1920x1080, 1280x720, 844x390 and 390x844, counter props and cards stay", fn = function()
+	if not (io and io.open and load) then return end
+	local probe = io.open("src/Client/ShopBackdrop.lua", "r")
+	if not probe then return end
+	probe:close()
+	local FakeGui = require(script.Parent.FakeGui)
+	local SL = require(ENGINE.ShopSceneLayout)
+	local stubs = { SmoothVignette = { build = function() end } }
+	local env, st = FakeGui.env({ stubs = stubs })
+	st.services.ReplicatedStorage = { WaitForChild = function()
+		return { WaitForChild = function()
+			return FakeGui.folder({ ShopSceneLayout = SL, ContentArt = require(ENGINE.ContentArt), GlowCurve = require(ENGINE.GlowCurve),
+				ImageSpace = require(ENGINE.ImageSpace), ThemeScenes = require(ENGINE.ThemeScenes) })
+		end }
+	end }
+	stubs.SoftGlow = FakeGui.load("src/Client/SoftGlow.lua", env)
+	local ShopBackdrop = FakeGui.load("src/Client/ShopBackdrop.lua", env)
+	local gui = FakeGui.new("ScreenGui")
+	local shopFrame = FakeGui.new("Frame")
+	shopFrame.Parent = gui
+	for _, sz in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 844, 390 }, { 390, 844 } }) do
+		shopFrame.AbsoluteSize = { X = sz[1], Y = sz[2] }
+		local backdrop = ShopBackdrop.new({ shopFrame = shopFrame })
+		backdrop.relayout({ offers = 2, packs = 2, room = true, noMarlo = backdrop.marlo == nil })
+		local tag = sz[1] .. "x" .. sz[2]
+		expectTrue(backdrop.marlo == nil and backdrop.marloId == nil and backdrop.keeperEnabled == false, tag .. ": no keeper object")
+		for _, d in ipairs(backdrop.root:GetDescendants()) do
+			local n = tostring(d.Name):lower()
+			expectTrue(not n:find("marlo", 1, true) and not n:find("keeper", 1, true) and not n:find("peddler", 1, true), tag .. ": no keeper layer named " .. d.Name)
+			if d.Image then expectTrue(not tostring(d.Image):find("keeper", 1, true), tag .. ": no keeper picture") end
+		end
+		expectTrue(backdrop.room ~= nil or backdrop.root:FindFirstChild("Wall") ~= nil, tag .. ": the room or wall still draws")
+		backdrop.root:Destroy()
+	end
+end })
+
+table.insert(tests, { name = "No shopkeeper: ShopScene has no portrait, pose, blink, hover pitch or speech tail; the message plate (ShopNote) carries the first-shop hint and haggle result", fn = function()
 	if not (io and io.open) then return end
 	local f = io.open("src/Client/ShopScene.lua", "r")
 	if not f then return end
 	local src = f:read("a"); f:close()
-	local a = src:find("Marlo as a character", 1, true)
-	local b = src:find("	function self.say(event)", 1, true)
-	expectTrue(a and b and b > a, "the pose block exists")
-	local block = src:sub(a, b)
-	expectTrue(not block:find("tween(", 1, true) and not block:find("TweenService", 1, true), "poses are stepped, never tweened")
-	expectTrue(block:find("RunService", 1, true) ~= nil and block:find("calm()", 1, true) ~= nil, "Heartbeat stepped and Calm aware")
-	expectTrue(src:find('require(Engine:WaitForChild("ShopkeeperActs"))', 1, true) ~= nil, "ShopScene reads the pure rules")
+	for _, bad in ipairs({ "Peddler\"", "PeddlerBubble", "PeddlerName", "PeddlerEmoji", "BubbleTail", "stepKeeper", "setPose = function", "startMarlo", "Heartbeat", "Acts.pick", "Acts.poseFor", "Lines.pick", "nameTag" }) do
+		expectTrue(not src:find(bad, 1, true), "ShopScene no longer has " .. bad)
+	end
+	expectTrue(src:find('bubble.Name = "ShopNote"', 1, true) ~= nil and src:find("function self.sayText", 1, true) ~= nil, "the plain message plate and sayText exist")
+	expectTrue(src:find("TextSize = 16", 1, true) ~= nil, "the plate text is 16 px")
+	local calmGuard = src:find("if calm() then\n\t\t\t\tbubble.Visible = false", 1, true)
+	expectTrue(calmGuard ~= nil, "Calm mode: the plate disappears with no tween")
+	local g = io.open("src/Client/Shop.lua", "r")
+	local shop = g:read("a"); g:close()
+	expectTrue(shop:find("shopScene.sayText(FB.BUBBLE, FB.BUBBLE_SECONDS)", 1, true) ~= nil, "the first-shop hint still reaches the plate")
+	expectTrue(shop:find("say = function(text) if shopScene then shopScene.sayText(text) end end", 1, true) ~= nil, "the haggle line still reaches the plate")
+	expectTrue(shop:find("warn = showWarning", 1, true) ~= nil, "refusals still show on the Counter warning")
+	local h = io.open("src/Client/ShopBackdrop.lua", "r")
+	local bd = h:read("a"); h:close()
+	expectTrue(bd:find("KEEPER_ENABLED", 1, true) ~= nil, "the backdrop honours the keeper switch")
+end })
+
+table.insert(tests, { name = "No shopkeeper: the plate message texts are short, plain, with no dashes, and no player-facing text names Marlo", fn = function()
+	local FB = require(ENGINE.FirstBuy)
+	expectTrue(#FB.BUBBLE > 0 and #FB.BUBBLE <= 40, "first-shop hint fits two 16 px lines")
+	local R = require(ENGINE.ShopRefusal)
+	for k, text in pairs(R.REASONS) do
+		expectTrue(not text:find("Marlo", 1, true), "refusal " .. k .. " does not name the keeper")
+	end
+	expectTrue(not R.haggle("nope"):find("Marlo", 1, true), "the haggle fallback does not name the keeper")
+	local tips = require(ENGINE.LoadingTips)
+	for _, t in ipairs(tips.TIPS or tips) do
+		if type(t) == "string" then expectTrue(not t:find("Marlo", 1, true), "tip does not name the keeper: " .. t) end
+	end
 end })
 
 return tests

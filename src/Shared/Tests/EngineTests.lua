@@ -8738,7 +8738,7 @@ table.insert(tests, { name = "CardSetsSceneLayout.tilePreview: all 15 sets share
 		local p = L.tilePreview(id)
 		expectEqual(p.setId, id, "set id " .. id)
 		expectTrue(p.ratio >= 4.5, "ink contrast " .. id .. " " .. p.ratio)
-		expectTrue(p.keeperBehind ~= nil, "keeper " .. id)
+		expectTrue(p.keeperBehind == nil and p.keeperWave == nil, "no keeper on the tile " .. id)
 		local names = {}
 		for k in pairs(p) do names[#names + 1] = k end
 		table.sort(names)
@@ -18257,7 +18257,8 @@ table.insert(tests, { name = "Counter v2 stage: card scales fit the rects, rows 
 	local scene = read("src/Client/ShopScene.lua")
 	if scene then
 		expectTrue(scene:find("painted", 1, true) ~= nil and scene:find("placeBubble", 1, true) ~= nil, "ShopScene hides its flat dressing under the painted scene")
-		expectTrue(scene:find("if not marlo or calm() then return end", 1, true) ~= nil, "Marlo reactions are skipped in calm mode")
+		expectTrue(scene:lower():find("marlo", 1, true) == nil or scene:find("NO shopkeeper", 1, true) ~= nil, "ShopScene has no shopkeeper code")
+		expectTrue(scene:find("local marlo", 1, true) == nil and scene:find("setPose", 1, true) == nil and scene:find("Peddler\"", 1, true) == nil, "no keeper picture, pose or portrait in ShopScene")
 	end
 	local haggle = read("src/Client/ShopHaggle.lua")
 	if haggle then
@@ -18265,7 +18266,7 @@ table.insert(tests, { name = "Counter v2 stage: card scales fit the rects, rows 
 	end
 	local bd = read("src/Client/ShopBackdrop.lua")
 	if bd then
-		expectTrue(bd:find("defaultKeeperIds", 1, true) ~= nil and bd:find("shop_light_pool", 1, true) ~= nil, "backdrop draws Marlo and the light pool from the scene art")
+		expectTrue(bd:find("defaultKeeperIds", 1, true) ~= nil and bd:find("shop_light_pool", 1, true) ~= nil, "backdrop still reads the keeper switch and draws the light pool from the scene art")
 	end
 end })
 
@@ -20685,7 +20686,7 @@ table.insert(tests, { name = "Counter room: Marlo stands behind the counter with
 	end
 end })
 
-table.insert(tests, { name = "Counter room: the backdrop is ONE cropped picture, Marlo sits in a frame clipped at the counter top, the older pieces hide (and return without the room)", fn = function()
+table.insert(tests, { name = "Counter room: the backdrop is ONE cropped picture, no keeper is built, the older pieces hide (and return without the room)", fn = function()
 	if not (io and io.open) then return end
 	local FakeGui = require(script.Parent.FakeGui)
 	local Engine = script.Parent.Parent.Engine
@@ -20715,21 +20716,13 @@ table.insert(tests, { name = "Counter room: the backdrop is ONE cropped picture,
 	local rim = root:FindFirstChild("TableTop")
 	expectTrue(rim == nil or not rim.Visible, "the drawn table is hidden: the table is in the picture")
 	local clip = root:FindFirstChild("MarloClip")
-	expectTrue(clip ~= nil and not clip.ClipsDescendants, "in the painted room Marlo's frame does not clip him (he is whole, the counter band covers him)")
-	expectTrue(backdrop.marlo == nil or backdrop.marlo.Parent == clip, "Marlo lives in his frame")
+	expectTrue(clip == nil and backdrop.marlo == nil and root:FindFirstChild("Marlo", true) == nil, "no keeper frame or picture is built (the keeper is off)")
 	local band = root:FindFirstChild("CounterFront")
 	expectTrue(band ~= nil and band.Visible and band.Image == backdrop.room.Image, "the counter band is a second label of the same room picture")
 	expectTrue(band.Position.X.Offset == want.counterBand.x and band.Position.Y.Offset == want.counterBand.y and band.Size.X.Offset == want.counterBand.w and band.Size.Y.Offset == want.counterBand.h,
 		"the band sits exactly where that part of the room is drawn")
-	local order, marloAt, bandAt = root:GetChildren(), 0, 0
-	for i, c in ipairs(order) do
-		if c == clip then marloAt = i end
-		if c == band then bandAt = i end
-	end
-	expectTrue(bandAt > marloAt and band.ZIndex >= clip.ZIndex, "the band draws above Marlo (later sibling, same or higher ZIndex)")
 	backdrop.relayout({ offers = 2, packs = 2 })
 	expectFalse(band.Visible, "no band without the room")
-	expectTrue(clip.ClipsDescendants, "the older scenes still clip Marlo at the counter top")
 	expectFalse(backdrop.room.Visible, "no room picture without the flag")
 	expectTrue(wall == nil or wall.Visible, "the older wall returns")
 end })
@@ -22182,17 +22175,17 @@ table.insert(tests, { name = "Screen budget: Collection, Badges and Map stay und
 	expectTrue(filesSeen > 100 and loopsSeen >= 25, "the loop scan really read the client: " .. filesSeen .. " files, " .. loopsSeen .. " loops")
 end })
 
-table.insert(tests, { name = "Peddler speech bubble: hidden when its text is empty or faded, and the pack panel never restores it", fn = function()
+table.insert(tests, { name = "Shop message plate: hidden when its text is empty or faded, and the pack panel never restores it", fn = function()
 	local f = io and io.open and io.open("src/Client/ShopScene.lua", "r")
 	if not f then return end -- Studio has no io
 	local src = f:read("*a")
 	f:close()
-	expectTrue(src:find('bubble.Text == "" or bubble.TextTransparency >= 1', 1, true) ~= nil, "a spent bubble is hidden")
+	expectTrue(src:find('bubble.Text == "" or bubble.TextTransparency >= 1', 1, true) ~= nil, "a spent note is hidden")
 	expectTrue(src:find('bubble:GetPropertyChangedSignal("Visible"):Connect(hideIfSpent)', 1, true) ~= nil, "the guard runs on every Visible change")
 	local g = io.open("src/Client/Shop.lua", "r")
 	local shop = g:read("*a")
 	g:close()
-	expectTrue(shop:find('child.Name ~= "PeddlerBubble"', 1, true) ~= nil, "setCounterHiddenForPack leaves the bubble alone")
+	expectTrue(shop:find('child.Name ~= "ShopNote"', 1, true) ~= nil, "setCounterHiddenForPack leaves the message plate alone")
 end })
 
 table.insert(tests, { name = "Pack panel hides the Counter props (Haggle ledger book) so no book shows under Confirm, and they return on close", fn = function()
@@ -22210,7 +22203,7 @@ table.insert(tests, { name = "Pack panel hides the Counter props (Haggle ledger 
 	expectTrue(bd:find("self.propsHidden ~= true", 1, true) ~= nil, "relayout keeps props hidden while a pack is open")
 end })
 
-table.insert(tests, { name = "Painted plate pictures never outlive their hidden plate: the pack panel skips PaintPiece siblings and Marlo's plate picture follows the bubble", fn = function()
+table.insert(tests, { name = "Painted plate pictures never outlive their hidden plate: the pack panel skips PaintPiece siblings and the message plate's picture follows the plate", fn = function()
 	local f = io and io.open and io.open("src/Client/Shop.lua", "r")
 	if not f then return end -- Studio has no io
 	local shop = f:read("*a")
@@ -22222,7 +22215,7 @@ table.insert(tests, { name = "Painted plate pictures never outlive their hidden 
 	local g = io.open("src/Client/ShopScene.lua", "r")
 	local scene = g:read("*a")
 	g:close()
-	expectTrue(scene:find('FindFirstChild("PeddlerBubblePaint")', 1, true) ~= nil and scene:find("paint.Visible = false", 1, true) ~= nil, "the bubble guard also hides its painted plate")
+	expectTrue(scene:find('FindFirstChild("ShopNotePaint")', 1, true) ~= nil and scene:find("paint.Visible = false", 1, true) ~= nil, "the bubble guard also hides its painted plate")
 	-- the picture follows its host's Visible in TavernKit.painted
 	local h = io.open("src/Client/TavernKit.lua", "r")
 	local kit = h:read("*a")
@@ -40810,16 +40803,17 @@ table.insert(tests, { name = "ThemeScenes: golden_gala palace has a well formed 
 		expectEqual(select(1, TS.shopRoomId("classic_tavern")), SSA.shop_room_a, "classic keeps the classic room")
 		expectEqual(select(1, TS.shopRoomId(nil)), SSA.shop_room_a, "no set means classic")
 		do -- the keeper: courtier for golden_gala, classic Marlo everywhere else (ShopBackdrop applies this on build, skin change and preview)
-			local gb, gw, gown = TS.shopKeeperIds("golden_gala")
-			local cb, cw, cown = TS.shopKeeperIds("classic_tavern")
+			local gb, gw, gown = TS.keeperArtIds("golden_gala")
+			local cb, cw, cown = TS.keeperArtIds("classic_tavern")
 			expectEqual(gb, SSA.shop_keeper_behind, "golden_gala keeper is the shared Patron style keeper")
 			expectEqual(gw, SSA.shop_keeper_wave, "golden_gala keeper wave piece is the shared keeper")
 			expectTrue(good(gb) and good(gw) and gown == false and cown == false, "no set owns a different keeper and ids are valid")
 			expectEqual(cb, SSA.shop_keeper_behind, "classic keeper is the Patron style keeper")
 			expectEqual(cw, SSA.shop_keeper_wave, "classic keeper wave is the same keeper")
 			expectTrue(gb == cb and gw == cw, "gala and classic show the same keeper")
-			expectEqual(select(1, TS.shopKeeperIds("classic_tavern")), SSA.shop_keeper_behind, "classic gets the innkeeper")
-			expectEqual(select(1, TS.shopKeeperIds(nil)), SSA.shop_keeper_behind, "no set means the innkeeper")
+			expectEqual(select(1, TS.keeperArtIds("classic_tavern")), SSA.shop_keeper_behind, "classic art table still has the innkeeper")
+			expectTrue(TS.shopKeeperIds("classic_tavern") == nil and TS.shopKeeperIds("golden_gala") == nil, "but the switch is off: no screen is given a keeper")
+			expectEqual(select(1, TS.keeperArtIds(nil)), SSA.shop_keeper_behind, "no set means the innkeeper art")
 		end
 		local full = { 240, 235, 215 }
 		local lit = TS.shopRoomTint(true, full)
@@ -44184,7 +44178,7 @@ table.insert(tests, { name = "Card set identity: Frosted Garden, Mountain Festiv
 		expectEqual(rid, SSA[c.room], setId .. " room is its own picture")
 		expectTrue(good(rid) and own == true, setId .. " own room flag")
 		expectEqual(TS.shopTableShown(own, true, false), false, setId .. " hides the drawn green table")
-		local b, w, kown = TS.shopKeeperIds(setId)
+		local b, w, kown = TS.keeperArtIds(setId)
 		expectEqual(b, SSA.shop_keeper_behind, setId .. " keeper is the flat painted innkeeper")
 		expectEqual(w, SSA.shop_keeper_wave, setId .. " keeper wave piece")
 		expectTrue(good(b) and good(w) and kown == false and b ~= SSA.shop_marlo_behind and w ~= SSA.shop_marlo_wave, setId .. " keeper is not the old Marlo")
@@ -44272,7 +44266,7 @@ table.insert(tests, { name = "Card set identity: the ten biome and seasonal sets
 		expectTrue(own == true, setId .. " own room flag")
 		expectEqual(TS.shopTableShown(own, true, false), false, setId .. " hides the drawn green table")
 		unique(rid, setId .. " room")
-		local b, w, kown = TS.shopKeeperIds(setId)
+		local b, w, kown = TS.keeperArtIds(setId)
 		expectEqual(b, SSA.shop_keeper_behind, setId .. " keeper is the flat painted innkeeper")
 		expectEqual(w, SSA.shop_keeper_wave, setId .. " keeper wave piece")
 		expectTrue(kown == false and b ~= SSA.shop_marlo_behind and w ~= SSA.shop_marlo_wave, setId .. " keeper is not the old Marlo")
@@ -44906,7 +44900,7 @@ table.insert(tests, { name = "Counter, My Patrons, Patron popup and Collection p
 	local E = script.Parent.Parent.Engine
 	local CS, TS, Style = require(E.CosmeticSets), require(E.ThemeScenes), require(E.TavernStyle)
 	expectTrue(CS.tabPlateStyleOf("classic_tavern") == nil, "classic keeps its brown plate")
-	expectTrue(TS.shopKeeperIds("classic_tavern") ~= nil, "classic keeper")
+	expectTrue(TS.keeperArtIds("classic_tavern") ~= nil and TS.shopKeeperIds("classic_tavern") == nil, "classic keeper art exists but the switch is off")
 	local n = 0
 	for _, def in ipairs(CS.Definitions) do
 		if def.id ~= "classic_tavern" then
@@ -44914,7 +44908,7 @@ table.insert(tests, { name = "Counter, My Patrons, Patron popup and Collection p
 			local id = def.id
 			expectTrue(Style.SET_PLATES[id] ~= nil, id .. " has plates")
 			expectTrue(Style.tabPlate(true, id) ~= nil and Style.tabPlate(false, id) ~= nil, id .. " tabs wear its plates")
-			local _, _, ownKeeper = TS.shopKeeperIds(id)
+			local _, _, ownKeeper = TS.keeperArtIds(id)
 			expectTrue(ownKeeper == false, id .. " keeper: the one shared Patron style keeper, no set owns another character")
 			expectTrue(CS.popupStyleOf(id) ~= nil, id .. " popup style")
 			expectTrue(CS.ledgerStyleOf(id) ~= nil, id .. " ledger style")
@@ -45425,7 +45419,7 @@ tests[#tests + 1] = ({ name = "Set switching over all 14 sets: each set resolves
 		local liveN, liveB = TS.liveTableId(setId, false, Art), TS.liveTableId(setId, true, Art)
 		local src, key = TS.bossBackdrop(setId)
 		local shopId, shopOwn = TS.shopRoomId(setId)
-		local behind = TS.shopKeeperIds(setId)
+		local behind = TS.keeperArtIds(setId)
 		if setId == "classic_tavern" then
 			expectEqual(room.room, nil, "classic draws the classic room")
 			expectEqual(room.bg, PRA.CLASSIC.bg, "classic room bg")
@@ -45654,7 +45648,7 @@ table.insert(tests, { name = "Card Sets room tiles: each set's own Counter room,
 		local room = TS.shopRoomId(set.id)
 		expectTrue(type(room) == "string" and room ~= "", set.id .. " has a Counter room picture")
 		local behind = TS.shopKeeperIds(set.id)
-		expectTrue(type(behind) == "string" and behind ~= "", set.id .. " has a keeper")
+		expectTrue(behind == nil, set.id .. " tile has no keeper (ThemeScenes.KEEPER_ENABLED is false)")
 		local band = CS.titleBandOf(set.id)
 		if set.id ~= CS.DefaultId then expectTrue(band ~= nil and CS.contrastRatio(band.fill, band.ink) >= 7, set.id .. " name plate keeps 7:1") end
 	end
@@ -58090,27 +58084,57 @@ table.insert(tests, { name = "Tome rooms: name plates never overlap each other a
 	end
 end })
 
-table.insert(tests, { name = "Flair detail card on the painted parchment: name, line and buttons stay inside the safe area and never overlap, 15 px text room", fn = function()
+table.insert(tests, { name = "Flair detail card on the painted parchment: name, line and buttons stay inside the safe area and never overlap, buttons 44 px tall and 140 px wide when the card allows", fn = function()
 	local L = require(script.Parent.Parent.Engine.FlairRoomLayout)
-	local SL = require(script.Parent.Parent.Engine.FlairSceneLayout)
 	for _, d in ipairs({ { 650, 190 }, { 480, 140 }, { 330, 112 }, { 272, 110 } }) do
-		local card = { w = d[1], h = d[2] }
-		local p = L.detailParts(card, true)
-		local tag = d[1] .. "x" .. d[2]
-		local all = { p.name, p.how, p.buttons[1], p.buttons[2], p.buttons[3] }
-		for _, r in ipairs(all) do
-			expectTrue(r.x >= card.w * 0.1 - 1 and r.x + r.w <= card.w * 0.9 + 1 and r.y >= card.h * 0.19 - 1 or r == p.buttons[1] or r == p.buttons[2] or r == p.buttons[3] or r.y >= card.h * 0.19 - 1, "inside the parchment safe area " .. tag)
+		for _, count in ipairs({ 1, 2, 3 }) do
+			local card = { w = d[1], h = d[2] }
+			local p = L.detailParts(card, true, count)
+			local tag = d[1] .. "x" .. d[2] .. " n=" .. count
+			local rs = { p.name }
+			if p.how.h > 0 then rs[#rs + 1] = p.how end
+			for i = 1, count do rs[#rs + 1] = p.buttons[i] end
+			for _, r in ipairs(rs) do
+				expectTrue(r.x >= card.w * 0.1 - 1 and r.x + r.w <= card.w * 0.9 + 1 and r.y >= card.h * 0.19 - 1 and r.y + r.h <= card.h, "inside the parchment safe area " .. tag)
+			end
+			if p.how.h > 0 then expectFalse(L.intersects(p.name, p.how), "name and line apart " .. tag) end
+			for i = 1, count do
+				expectFalse(L.intersects(p.buttons[i], p.name), "button " .. i .. " clear of the name " .. tag)
+				if p.how.h > 0 then expectFalse(L.intersects(p.buttons[i], p.how), "button " .. i .. " clear of the line " .. tag) end
+				if i > 1 then expectFalse(L.intersects(p.buttons[i], p.buttons[i - 1]), "buttons apart " .. tag) end
+				if d[2] >= 140 and d[1] >= 480 and count <= 2 then
+					expectTrue(p.buttons[i].w >= 140 and p.buttons[i].h >= 44, "button " .. i .. " at least 140x44 " .. tag)
+				end
+			end
 		end
-		expectFalse(L.intersects(p.name, p.how), "name and line apart " .. tag)
-		for i = 1, 3 do
-			expectFalse(L.intersects(p.buttons[i], p.name), "button " .. i .. " clear of the name " .. tag)
-			expectFalse(L.intersects(p.buttons[i], p.how), "button " .. i .. " clear of the line " .. tag)
-			expectTrue(p.buttons[i].y + p.buttons[i].h <= card.h and p.buttons[i].y >= 0, "button inside the card " .. tag)
-			if i > 1 then expectFalse(L.intersects(p.buttons[i], p.buttons[i - 1]), "buttons apart " .. tag) end
+	end
+end })
+
+table.insert(tests, { name = "Badges room runs edge to edge under the header: the picture covers the page from its top (no flat strip), every plate sits at least 8 px inside the band at 1920x1080, 1280x720, 844x390 and 390x844", fn = function()
+	local Engine = script.Parent.Parent.Engine
+	local PL, L = require(Engine.PanelLayout), require(Engine.BadgeRoomLayout)
+	for _, size in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 844, 390 }, { 390, 844 } }) do
+		local P = PL.fullScreenRect(size[1], size[2])
+		local w, h = P.w, P.h
+		local top = L.panel(w, h, "room").area.y
+		local R = L.paintedRects(w, h, top, L.FOOTER)
+		local tag = " at " .. size[1] .. "x" .. size[2]
+		local cov = R.image
+		local img = R.backdrop or cov
+		expectTrue(img.x <= 1 and img.y <= 1 and img.x + img.w >= w - 1 and img.y + img.h >= h - 1, "the picture (or its cover backdrop) fills the whole page from its top" .. tag)
+		for _, id in ipairs(R.order) do
+			local pl = R.spots[id].plate
+			expectTrue(pl.x >= 8 and pl.x + pl.w <= w - 8 and pl.y >= top + 8 - 1 and pl.y + pl.h <= h - L.FOOTER - 8 + 1, id .. " plate fully inside the band with 8 px margin" .. tag)
+		end
+		for i = 1, #R.order do
+			for j = i + 1, #R.order do
+				expectFalse(L.intersects(R.spots[R.order[i]].plate, R.spots[R.order[j]].plate), "plates apart" .. tag)
+			end
 		end
 	end
 end })
 
 return tests
+
 
 

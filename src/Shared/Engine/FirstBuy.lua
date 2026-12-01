@@ -10,7 +10,7 @@
 local M = {}
 
 M.HEADER = "Patrons: hire the gold one" -- the one line over the first Counter's Patron row (plain ASCII, 5 words)
-M.BUBBLE = "Hire the gold one, friend!" -- Marlo says it on the first Counter (the painted Counter has no room for the old header line)
+M.BUBBLE = "Hire the gold one, friend!" -- shown on the Counter message plate on the first visit (the painted Counter has no room for the old header line)
 M.BUBBLE_SECONDS = 6
 M.MAX_NIGHT = 1
 M.MAX_OWNED = 1 -- the guided starter counts as one; after a second Patron the first buy is behind the player

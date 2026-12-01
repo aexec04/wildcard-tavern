@@ -181,19 +181,33 @@ local KEEPER_OF = {
 -- One keeper in every Card Set: the Patron style Roblox avatar innkeeper (shop_keeper_*). No set owns a different character and
 -- there is no fallback to the old Marlo or flat innkeeper pieces (their ids stay in ShopSceneArt but are never drawn).
 ThemeScenes.OWN_KEEPER_SETS = {}
-function ThemeScenes.defaultKeeperIds()
+-- THE SWITCH: the shopkeeper (Marlo, the painted innkeeper behind the Counter) was taken out of the game because he looked out of
+-- place. While this is false, shopKeeperIds and defaultKeeperIds answer nil, so the Shop backdrop, the Shop scene and the Card Sets
+-- tiles build no keeper layer at any size or in any Card Set. The art tables stay (keeperArtIds still answers) so he can come back.
+ThemeScenes.KEEPER_ENABLED = false
+-- The raw art lookup, ignoring the switch (tests of the art tables only; no screen reads this).
+function ThemeScenes.defaultKeeperArtIds()
 	local ContentArt = require(script.Parent.ContentArt)
 	return ContentArt.getImageId("shop_scene", "shop_keeper_behind"), ContentArt.getImageId("shop_scene", "shop_keeper_wave")
 end
-function ThemeScenes.shopKeeperIds(setId)
+function ThemeScenes.keeperArtIds(setId)
 	local ContentArt = require(script.Parent.ContentArt)
 	local k = ThemeScenes.OWN_KEEPER_SETS[setId] and KEEPER_OF[setId]
 	if k then
 		local b, w = ContentArt.getImageId("shop_scene", k.behind), ContentArt.getImageId("shop_scene", k.wave)
 		if b then return b, w, true end
 	end
-	local b, w = ThemeScenes.defaultKeeperIds()
+	local b, w = ThemeScenes.defaultKeeperArtIds()
 	return b, w, false
+end
+-- What the screens read: nil, nil, false while the keeper is switched off.
+function ThemeScenes.defaultKeeperIds()
+	if not ThemeScenes.KEEPER_ENABLED then return nil, nil end
+	return ThemeScenes.defaultKeeperArtIds()
+end
+function ThemeScenes.shopKeeperIds(setId)
+	if not ThemeScenes.KEEPER_ENABLED then return nil, nil, false end
+	return ThemeScenes.keeperArtIds(setId)
 end
 
 -- Share of the Card Set room tint kept on a set's own painted Counter room: 0.3 means the gold wash is 70 percent lighter.

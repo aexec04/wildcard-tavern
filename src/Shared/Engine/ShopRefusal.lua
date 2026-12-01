@@ -38,7 +38,7 @@ function ShopRefusal.reroll(phaseOk, pendingPack, tips, cost)
 end
 
 function ShopRefusal.haggle(code)
-	return ShopRefusal.REASONS[code] or "Marlo shakes his head."
+	return ShopRefusal.REASONS[code] or "The shop cannot do that right now."
 end
 
 function ShopRefusal.rerollLabel(cost)

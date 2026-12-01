@@ -325,7 +325,7 @@ return function(deps)
 			shopBackdrop = require(script.Parent.ShopBackdrop).new({ shopFrame = shopFrame })
 		end)
 
-		-- Peddler's Wagon dressing (Client/ShopScene.lua): counter strip, rail, Marlo and ambient motes. Look only.
+		-- Peddler's Wagon dressing (Client/ShopScene.lua): counter strip, rail, the message plate and ambient motes. No shopkeeper. Look only.
 		do
 			local ok, built = pcall(function()
 				return require(script.Parent.ShopScene).new({ shopFrame = shopFrame, getState = getLatestState, backdrop = shopBackdrop })
@@ -335,8 +335,7 @@ return function(deps)
 				return require(script.Parent.ShopHaggle).new({
 					shopFrame = shopFrame, playClickSfx = playClickSfx, polishButton = polishButton,
 					say = function(text) if shopScene then shopScene.sayText(text) end end,
-					react = function(moment, speak) if shopScene and shopScene.react then shopScene.react(moment, speak) end end, -- his pose and line
-					warn = showWarning, -- a refused click says why on the Counter as well as in Marlo's bubble
+										warn = showWarning, -- a refused click says why on the Counter as well as on the message plate
 				})
 			end)
 			shopHaggle = okH and haggle or nil
@@ -979,14 +978,14 @@ return function(deps)
 	-- the marker attribute lets the close restore exactly what was hidden here.
 	local function setCounterHiddenForPack(on)
 		if shopBackdrop and shopBackdrop.setPropsHidden then shopBackdrop.setPropsHidden(on) end -- the Haggle ledger book prop showed under the Confirm button
-		if on then -- Marlo's speech plate would sit on the pack screen's own hint line
-			local plate = shopFrame:FindFirstChild("PeddlerBubble")
+		if on then -- the message plate would sit on the pack screen's own hint line
+			local plate = shopFrame:FindFirstChild("ShopNote")
 			if plate then plate.Visible = false end
 		end
 		for _, child in ipairs(shopFrame:GetChildren()) do
 			-- a TavernKit.painted picture (attribute PaintPiece) follows its plate's Visible by itself: restoring it here
-			-- would show the bare picture of a plate that stayed hidden (the empty orange Marlo plate)
-			if child:IsA("GuiObject") and child ~= shopPackPanel and child.Name ~= "ShopBackdrop" and child.Name ~= "PeddlerBubble" and child:GetAttribute("PaintPiece") == nil then
+			-- would show the bare picture of a plate that stayed hidden (the empty orange message plate)
+			if child:IsA("GuiObject") and child ~= shopPackPanel and child.Name ~= "ShopBackdrop" and child.Name ~= "ShopNote" and child:GetAttribute("PaintPiece") == nil then
 				if on then
 					if child.Visible and not child:GetAttribute("PackHidden") then
 						child:SetAttribute("PackHidden", true)
@@ -1662,7 +1661,7 @@ return function(deps)
 			end
 		end
 		addSectionHeader(shopBuyListFrame, order(), firstBuyOffer and "Patrons: hire the gold one" or "Patrons") -- Engine/FirstBuy.HEADER
-		if firstBuyOffer and shopScene and not firstBuyHintSaid then -- the painted Counter hides the list header: Marlo says the same thing once per visit
+		if firstBuyOffer and shopScene and not firstBuyHintSaid then -- the painted Counter hides the list header: the message plate says the same thing once per visit
 			firstBuyHintSaid = true
 			task.delay(0.6, function()
 				if shopScene and shopFrame.Visible then
@@ -1796,7 +1795,7 @@ return function(deps)
 		end
 	end
 
-	-- keeps the My Patrons / My Recipes content clear of Marlo (the stage knows where he stands)
+	-- keeps the My Patrons / My Recipes content inside the free zone (the stage knows the layout)
 	local function padForStage(listFrame)
 		local pad = listFrame:FindFirstChild("StagePad")
 		if not pad then

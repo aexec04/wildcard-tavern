@@ -928,6 +928,7 @@ function M.install(deps)
 
 	function self.update(state)
 		lastState = state or lastState
+		pcall(function() require(script.Parent.ActionRowGate).sync(deps.actionFrame, lastState and lastState.phase) end) -- Play Hand and Discard never show off the round (Counter, Run Over)
 		local size = root.AbsoluteSize
 		local on = Flags.gameplay() == 2 and lastState ~= nil and lastState.phase == "playing" and deps.handFrame.Visible and Layout.fits(size.X, size.Y)
 		active = on
