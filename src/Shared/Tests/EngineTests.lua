@@ -35328,8 +35328,8 @@ table.insert(tests, { name = "Gameplay v2 Night 2 and 3 tables: boss rule plate 
 		end
 		assert(not hit(p, r.stage), "clear of the preview pill and score block at " .. w)
 		assert(not hit(p, r.hand) and not hit(p, r.sortRank) and not hit(p, r.sortSuit) and not hit(p, r.gear), "clear of hand and controls at " .. w)
-		local d = L.deckHit(r)
-		assert(d.y == r.deck.y and d.y + d.h == r.deckCount.y + r.deckCount.h and d.h >= 44, "deck click covers book and count plate at " .. w)
+		local d = L.deckHit(r, w, h)
+		assert(d.y <= r.deck.y and d.y + d.h >= r.deckCount.y + r.deckCount.h and d.h >= 44, "deck click covers book and count plate at " .. w)
 		assert(d.x <= r.deck.x and d.x + d.w >= r.deckCount.x + r.deckCount.w and d.x + d.w <= w, "deck click inside the screen at " .. w)
 		-- every thread at this size is visible: thick and bright when there is no room for the tag label
 		for a = 1, 4 do
@@ -35345,6 +35345,35 @@ table.insert(tests, { name = "Gameplay v2 Night 2 and 3 tables: boss rule plate 
 	assert(read("src/Client/Gameplay2.lua"):find("Layout.deckHit", 1, true), "deck hit wired")
 	local dt = read("src/Client/DeckTracker.lua")
 	assert(not dt:find("fromOffset(150, 34)", 1, true) and not dt:find("fromOffset(140, 34)", 1, true) and not dt:find("or 96, 34)", 1, true), "deck viewer controls are 44 px")
+end })
+
+table.insert(tests, { name = "Deck pile tap rect (live Gameplay2Layout.deckHitFor): covers the whole pile picture and the Deck plate, 44 px minimum (96 on phones), on screen and clear of the hand buttons at 1920x1080, 1280x720, 844x390, 390x844", fn = function()
+	local L = require(script.Parent.Parent.Engine.Gameplay2Layout)
+	local CT = require(script.Parent.Parent.Engine.ConceptTLayout)
+	local function hit(a, b) return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h end
+	for _, sz in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 844, 390 }, { 390, 844 } }) do
+		local w, h = sz[1], sz[2]
+		local d = L.deckHitFor(w, h)
+		local tag = w .. "x" .. h
+		assert(d.w >= 44 and d.h >= 44, "deck tap rect is 44 px or more at " .. tag)
+		assert(d.x >= 0 and d.y >= 0 and d.x + d.w <= w and d.y + d.h <= h, "deck tap rect on screen at " .. tag)
+		if math.min(w, h) <= 480 then assert(d.w >= 96 and d.h >= 96, "deck tap rect is 96 px or more on a phone at " .. tag) end
+		if L.fits(w, h) then
+			local r = L.rects(w, h)
+			local pic = CT.deckPicture(r.deck)
+			local px0, py0 = math.max(0, pic.x), math.max(0, pic.y) -- the part of the picture that is on screen
+			pic = { x = px0, y = py0, w = math.min(w, pic.x + pic.w) - px0, h = math.min(h, pic.y + pic.h) - py0 }
+			for _, part in ipairs({ { "pile picture", pic }, { "pile", r.deck }, { "Deck plate", r.deckCount } }) do
+				local b = part[2]
+				assert(d.x <= b.x and d.y <= b.y and d.x + d.w >= b.x + b.w and d.y + d.h >= b.y + b.h, "deck tap rect covers the " .. part[1] .. " at " .. tag)
+			end
+			assert(d.w >= pic.w and d.h >= pic.h, "never smaller than the pile image at " .. tag)
+			for _, k in ipairs({ "play", "discard", "sortRank", "sortSuit", "gear" }) do
+				assert(not hit(d, r[k]), "deck tap rect clear of " .. k .. " at " .. tag)
+			end
+			for i, s in ipairs(r.slots) do assert(not hit(d, s.card), "deck tap rect clear of Patron seat " .. i .. " at " .. tag) end
+		end
+	end
 end })
 
 table.insert(tests, { name = "Gameplay v2 end moments: Run complete lists unlocks above a 48 px Continue, plates fit at four sizes, Night cleared keeps tips, old champion button is 44 px", fn = function()
@@ -55546,6 +55575,7 @@ table.insert(tests, { name = "Round Select live readability: the three cards at 
 	st.services.ReplicatedStorage.Shared = { Engine = setmetatable({}, { __index = function(_, n) return { __module = map[n], __name = n } end }) }
 	stubs.RoundSelectRuleIcon = FakeGui.load("src/Client/RoundSelectRuleIcon.lua", env) -- the real badge and label lift, so the readability audit still sees the lifted labels
 	stubs.RoundSelectScroll = FakeGui.load("src/Client/RoundSelectScroll.lua", env) -- the real swiping row frame
+	stubs.RoundSelectSkipReason = FakeGui.load("src/Client/RoundSelectSkipReason.lua", env) -- the line that stands in for a missing Skip
 	local RoundSelect = FakeGui.load("src/Client/RoundSelect.lua", env)
 	local found = {}
 	for _, size in ipairs({ { 1920, 957 }, { 1280, 720 }, { 800, 450 }, { 750, 369 }, { 390, 763 }, { 360, 616 }, { 592, 360 } }) do
@@ -55569,7 +55599,6 @@ table.insert(tests, { name = "Round Select live readability: the three cards at 
 		FakeGui.layout(gui, size[1], size[2])
 		local res = Audit.audit(rs.roundSelectFrame, size[1], size[2], { paintedOk = function(l) return l.TextStrokeTransparency ~= nil and l.TextStrokeTransparency <= 0.5 end })
 		expectTrue(res.seen >= 6 and res.buttons >= 2, "Round Select " .. size[1] .. ": the audit read " .. tostring(res.seen) .. " labels and " .. tostring(res.buttons) .. " buttons")
-	stubs.RoundSelectSkipReason = FakeGui.load("src/Client/RoundSelectSkipReason.lua", env) -- the line that stands in for a missing Skip
 		for _, f in ipairs(res) do found[#found + 1] = size[1] .. "x" .. size[2] .. " " .. f end
 	end
 	if #found > 0 then print(table.concat(found, "\n")) end
@@ -57861,6 +57890,7 @@ for _, t in ipairs(require(script.Parent.RunOverSkinTests)) do table.insert(test
 for _, t in ipairs(require(script.Parent.StorePolishTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.FullScreenSkinTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.RoundStripTests)) do table.insert(tests, t) end -- the one Round Select strip (Tests/RoundStripTests)
+for _, t in ipairs(require(script.Parent.SkipVisibleTests)) do table.insert(tests, t) end -- the current Round Select card always shows Skip or a reason (Tests/SkipVisibleTests)
 for _, t in ipairs(require(script.Parent.LayoutTavernSizes)) do table.insert(tests, t) end -- Collection, Store, Season, Tavern Map and Legend at the six sizes with safe area insets (Tests/LayoutTavernSizes)
 for _, t in ipairs(require(script.Parent.UiLeftoverTests)) do table.insert(tests, t) end -- Nov 28 sweep leftovers: map plates, tab ribbons, menu props (Tests/UiLeftoverTests)
 for _, t in ipairs(require(script.Parent.ShopkeeperActsTests)) do table.insert(tests, t) end
@@ -57878,6 +57908,7 @@ for _, t in ipairs(require(script.Parent.FirstFiveTests)) do table.insert(tests,
 
 for _, t in ipairs(require(script.Parent.ShopPhoneCounterTests)) do table.insert(tests, t) end -- Counter on phones: no overlap at four phone windows
 for _, t in ipairs(require(script.Parent.ConfettiCleanupTests)) do table.insert(tests, t) end -- confetti never survives a screen change
+for _, t in ipairs(require(script.Parent.HandCloseTests)) do table.insert(tests, t) end -- Play Hand closes the hand row, no empty slot, bounded copies
 for _, t in ipairs(require(script.Parent.GuideTests)) do table.insert(tests, t) end -- How to Play guide: topics, pictures, layout at four sizes
 return tests
 
@@ -57885,7 +57916,6 @@ return tests
 
 
 
-for _, t in ipairs(require(script.Parent.SkipVisibleTests)) do table.insert(tests, t) end -- the current Round Select card always shows Skip or a reason (Tests/SkipVisibleTests)
 
 
 
@@ -57895,7 +57925,6 @@ for _, t in ipairs(require(script.Parent.SkipVisibleTests)) do table.insert(test
 
 
 
-for _, t in ipairs(require(script.Parent.HandCloseTests)) do table.insert(tests, t) end -- Play Hand closes the hand row, no empty slot, bounded copies
 
 
 
