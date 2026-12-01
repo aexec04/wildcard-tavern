@@ -962,31 +962,83 @@ return function(deps)
 			end
 		end)
 	end
+	-- ===== Tavern Road (the kid-first default) and the detailed map behind its "More" button =====
+	-- The Road is one gentle S of the 8 Nights (Client/TavernRoadView, rects from Engine/TavernRoadLayout). The old detailed map (branches,
+	-- discoveries, Keys, the Journey count) is untouched and built only when a player presses More; "Back to the Road" returns.
+	local roadView = nil
+	local roadHooks = {}
+	local function ensureRoadView()
+		if not roadView then
+			roadView = require(script.Parent.TavernRoadView)({
+				parent = journeyPanel,
+				getLatestState = getLatestState,
+				playClickSfx = playClickSfx,
+				closeMap = function() journeyBackdrop.Visible = false end,
+				onMore = function() roadHooks.more() end,
+			})
+		end
+	end
+	local backToRoad = Instance.new("TextButton")
+	backToRoad.Name = "BackToRoad"
+	backToRoad.Text = "Back to the Road"
+	backToRoad.Font = Enum.Font.GothamBold
+	backToRoad.TextSize = 16
+	backToRoad.TextColor3 = Color3.fromRGB(250, 240, 220)
+	backToRoad.BackgroundColor3 = Color3.fromRGB(80, 56, 34)
+	backToRoad.AnchorPoint = Vector2.new(1, 1)
+	backToRoad.Position = UDim2.new(1, -16, 1, -16)
+	backToRoad.Size = UDim2.fromOffset(176, 44)
+	backToRoad.ZIndex = 70
+	backToRoad.Visible = false
+	backToRoad.Parent = journeyPanel
+	polishButton(backToRoad, 10)
+	-- Errors are reported, not swallowed; the full screen layout always goes on first, so an error while the map lays itself out can
+	-- never leave the old framed panel (title, text lines, dark band) on screen.
+	local function guarded(label, fn)
+		local ok, err = xpcall(fn, debug.traceback)
+		if not ok then require(script.Parent.MapErrors).report(label, err) end
+	end
+	local function setDetailMode(on)
+		ensureRoadView()
+		local shown = on and mapView or nil
+		if on then ensureMapView() end
+		guarded("full screen", function()
+			require(script.Parent.MapFullScreen).apply({ -- the map is a full-screen scene with the corner dock hidden
+				screenGui = screenGui, backdrop = journeyBackdrop, panel = journeyPanel, title = journeyTitle, subtitle = journeySubtitle,
+				mapFrame = on and mapView.frame or roadView.frame, closeButton = journeyCloseButton, sizeConstraint = journeyPanelMinSize,
+			})
+		end)
+		local kit = journeyPanel:FindFirstChild("MapFrameKit") -- the dark wood header of the detailed map: not part of the Road
+		if kit then kit.Visible = on end
+		backToRoad.Visible = on
+		if on then
+			guarded("road hide", function() roadView.setShown(false) end)
+			guarded("setShown", function() shown.setShown(true) end)
+			guarded("header", function() shown.applyHeader(true) end)
+		else
+			guarded("detail hide", function() mapView.setShown(false) end) -- a stub that does nothing until the detailed map was ever built
+			guarded("road", function() roadView.setShown(true) end)
+		end
+	end
+	roadHooks.more = function() setDetailMode(true) end
+	backToRoad.MouseButton1Click:Connect(function()
+		playClickSfx()
+		setDetailMode(false)
+	end)
 	local function showMap()
-		ensureMapView()
+		ensureRoadView()
 		journeyPanel.Size = UDim2.fromScale(0.92, 0.92)
 		journeyMapScroll.Visible = false
 		journeyInfoBar.Visible = false
-		-- The full screen layout is the only layout: it goes on FIRST, so an error while the map lays itself out can never leave
-		-- the old framed panel (title, text lines, dark band) on screen. Errors are reported, not swallowed.
-		local function guarded(label, fn)
-			local ok, err = xpcall(fn, debug.traceback)
-			if not ok then require(script.Parent.MapErrors).report(label, err) end
-		end
-		guarded("full screen", function()
-			require(script.Parent.MapFullScreen).apply({ -- the Tavern Map is a full-screen scene with the corner dock hidden
-				screenGui = screenGui, backdrop = journeyBackdrop, panel = journeyPanel, title = journeyTitle, subtitle = journeySubtitle,
-				mapFrame = mapView.frame, closeButton = journeyCloseButton, sizeConstraint = journeyPanelMinSize,
-			})
-		end)
-		guarded("setShown", function() mapView.setShown(true) end)
-		guarded("header", function() mapView.applyHeader(true) end)
+		setDetailMode(false) -- every open starts on the simple Road
 	end
 
 	-- Closing the overlay by any route (Close, another overlay) stops the map's drifting fog and ambience.
 	journeyBackdrop:GetPropertyChangedSignal("Visible"):Connect(function()
 		if not journeyBackdrop.Visible then
 			mapView.setShown(false)
+			if roadView then roadView.setShown(false) end
+			backToRoad.Visible = false
 		end
 	end)
 
@@ -1169,6 +1221,7 @@ return function(deps)
 
 		refreshInfoBar()
 		mapView.refresh()
+		if roadView then roadView.refresh() end
 		mapView.applyHeader(true)
 	end
 
@@ -1188,7 +1241,7 @@ return function(deps)
 		-- Map art loads on demand (it is not in the background plan).
 		task.spawn(require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ContentArt")).preload,
 			{ { "map_regions" }, { "map_nodes" }, { "map_decor" }, { "map_paint" }, { "fx" } }, "journey map")
-		ensureMapView()
+		ensureRoadView()
 		refreshJourneyImpl(false) -- snap to the right stage on open, no walk animation
 		journeyBackdrop.Visible = true
 		require(script.Parent.Cue).play("map_open")

@@ -33,6 +33,8 @@ M.BASE = {
 	bannerFadeOut = 0.4,
 	guideTurn = 0.18, -- How to Play: a page slides and fades in
 	guideGlow = 0.7, -- How to Play: the one soft glow on an After card
+	roadBounce = 0.5, -- the Tavern Road 'You are here' arrow bobs one way
+	roadGlow = 0.9, -- the Tavern Road current stop glow breathes one way
 	tipFade = 0.1, -- the Boss portrait tooltip fades in and out (Engine/BossTooltipLayout)
 }
 

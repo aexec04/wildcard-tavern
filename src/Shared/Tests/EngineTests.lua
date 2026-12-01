@@ -27846,7 +27846,7 @@ table.insert(tests, { name = "Journey.lua: the Tavern Map (thousands of instance
 	expectEqual(calls, 1, "JourneyMapView is required once")
 	expectTrue(src:find("local function buildMapView%(%)") ~= nil, "the build sits inside buildMapView")
 	local open = src:match("local function openJourney%(%).-\n\tend\n")
-	expectTrue(open ~= nil and open:find("ensureMapView()", 1, true) ~= nil, "openJourney builds the map before showing it")
+	expectTrue(open ~= nil and open:find("ensureRoadView()", 1, true) ~= nil, "openJourney builds the Tavern Road before showing it (the detailed map is built only when More is pressed)")
 	expectTrue(src:find("local mapView = require", 1, true) == nil, "no eager mapView build at startup")
 end })
 
@@ -39996,7 +39996,7 @@ table.insert(tests, { name = "Tavern Map full screen is the only layout: it goes
 	local journey, view, full, graph = read("src/Client/Journey.lua"), read("src/Client/JourneyMapView.lua"), read("src/Client/MapFullScreen.lua"), read("src/Client/JourneyMapGraph.lua")
 	if not (journey and view and full and graph) then return end
 	local function at(s, needle) return s:find(needle, 1, true) end
-	local apply, shown = at(journey, "require(script.Parent.MapFullScreen).apply({"), at(journey, "mapView.setShown(true)")
+	local apply, shown = at(journey, "require(script.Parent.MapFullScreen).apply({"), at(journey, "shown.setShown(true)")
 	expectTrue(apply and shown and apply < shown, "MapFullScreen.apply runs before the map lays itself out")
 	expectTrue(at(journey, "xpcall(fn, debug.traceback)") ~= nil, "a map error is reported (warn with traceback), not left to skip the full screen layout")
 	expectTrue(at(full, "MapHiddenForGood") ~= nil, "the old title and text lines stay hidden even if something shows them again")
@@ -57923,6 +57923,7 @@ for _, t in ipairs(require(script.Parent.ShopCardCleanTests)) do table.insert(te
 for _, t in ipairs(require(script.Parent.ButtonLiftTests)) do table.insert(tests, t) end -- painted buttons lift as one piece with a silhouette glow (Tests/ButtonLiftTests)
 for _, t in ipairs(require(script.Parent.ArtPreloadTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ServerSafetyTests)) do table.insert(tests, t) end
+for _, t in ipairs(require(script.Parent.TavernRoadTests)) do table.insert(tests, t) end -- the kid-first Tavern Road: layout, labels, card (Tests/TavernRoadTests)
 for _, t in ipairs(require(script.Parent.RecipeShelfArtTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ShopCounterOverlapTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.FirstFiveTests)) do table.insert(tests, t) end -- first five minutes (Tests/FirstFiveTests)
