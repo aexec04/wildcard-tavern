@@ -347,30 +347,22 @@ function ShopCards.new(deps)
 		local body = frame(tilt, { Name = "Body", Position = UDim2.fromOffset(0, HEAD), Size = UDim2.fromOffset(W, shape.h),
 			BackgroundColor3 = WOOD_DARK })
 		corner(body, 10)
-		if spec.highlight == true then -- first buy: a steady gold outline on the one affordable Patron (no tween, so Calm mode is the same)
-			local hs = stroke(body, Color3.fromRGB(246, 196, 70), 4, 0)
-			hs.Name = "FirstBuyOutline"
-		else
-			local edge = stroke(body, Color3.fromRGB(30, 20, 12), 2, 0)
-			pcall(function() -- a Card Set's accent outline on the card body (the rarity frame inside keeps its own colour); classic stays dark brown
-				local ink = require(script.Parent.SetInk).get()
-				if ink then edge.Name = "SetEdge"; edge.Color = ink.accent end
-			end)
-		end
+		-- One frame per card: the rarity border drawn on this body below (RarityFrame, 2 px). No dark outline, no set outline.
 		card.body = body
 
 		-- ===== Art, the hero: Crop inside a rarity frame =====
-		local artFrame = frame(body, { Name = "ArtFrame", Position = UDim2.fromOffset(6, shape.artTop),
-			Size = UDim2.fromOffset(W - 12, shape.artH), BackgroundTransparency = 1 })
-		corner(artFrame, 8)
+		-- The portrait fills the card edge to edge (no inner frame); the name ribbon covers its lower edge.
+		local artFrame = frame(body, { Name = "ArtFrame", Position = UDim2.fromOffset(0, 0),
+			Size = UDim2.fromOffset(W, shape.artTop + shape.artH), BackgroundTransparency = 1 })
+		corner(artFrame, 10)
 		local artClip = frame(artFrame, { Name = "ArtClip", Size = UDim2.fromScale(1, 1),
 			BackgroundColor3 = Color3.fromRGB(40, 30, 22), ClipsDescendants = true })
-		corner(artClip, 8)
+		corner(artClip, 10)
 		local emoji = label(artClip, { Name = "EmojiFallback", Size = UDim2.fromScale(1, 1), Text = spec.emoji or "",
 			TextSize = 54, TextColor3 = CREAM })
 		local artId = spec.artTab and spec.artId and ContentArt.getImageId(spec.artTab, spec.artId) or nil
 		if artId then
-			local art = PatronPlaque.applyById(artClip, artId, { emojiLabel = emoji, zIndex = Z, cornerRadius = 8 })
+			local art = PatronPlaque.applyById(artClip, artId, { emojiLabel = emoji, zIndex = Z, cornerRadius = 10 })
 			if art then
 				art.ScaleType = spec.kind == "pack" and Enum.ScaleType.Fit or Enum.ScaleType.Crop
 				-- a Patron cut card has its own name plate baked in: show only its portrait window, the ribbon below names it (Engine/PatronParchment)
@@ -390,23 +382,14 @@ function ShopCards.new(deps)
 		if not rarity and spec.rarityTab and spec.rarityId then
 			rarity = CollectionBook.rarityForId(spec.rarityTab, spec.rarityId)
 		end
-		RarityFrame.apply(artFrame, rarity or "common", { thickness = 2 + (spec.glow or 0), radius = 8, zIndex = Z })
+		-- THE border of the card: one 2 px rarity coloured frame on the body (ringOnly: no corner brackets, gem, inner ring or shimmer).
+		-- The hover / pick / first-buy highlight is the only other stroke (HoverGlowFX rim, hidden at rest).
+		RarityFrame.apply(body, rarity or "common", { thickness = 2, radius = 10, zIndex = Z, ringOnly = true })
 		local hoverFx -- the shared Round Select style hover glow; nothing shows at rest, show(on) below drives it
-		pcall(function() hoverFx = require(script.Parent.HoverGlowFX).attach(artFrame, { manual = true, strokeOnly = true, radius = 8, zIndex = Z }) end) -- same layer as the art: the name ribbon (made later) stays above the rim, so no line crosses the name
-		if spec.kind == "patron" and require(Engine:WaitForChild("Gameplay2Synergy")).completes(spec.synergy) then
-			-- an offer that works with a Patron you own: a soft gold outline (the chip below says which theme)
-			local glow = Instance.new("Frame")
-			glow.Name = "SynergyGlow"
-			glow.BackgroundTransparency = 1
-			glow.BorderSizePixel = 0
-			glow.Size = UDim2.new(1, 6, 1, 6)
-			glow.Position = UDim2.fromOffset(-3, -3)
-			glow.ZIndex = Z + 2
-			glow.Active = false
-			local gc = Instance.new("UICorner"); gc.CornerRadius = UDim.new(0, 10); gc.Parent = glow
-			local gs = Instance.new("UIStroke"); gs.Color = Color3.fromRGB(246, 196, 70); gs.Thickness = 2; gs.Transparency = 0.4; gs.Parent = glow
-			glow.Parent = artFrame
-		end
+		pcall(function() hoverFx = require(script.Parent.HoverGlowFX).attach(body, { manual = true, strokeOnly = true, radius = 10, zIndex = Z + 6 }) end)
+		local lit = spec.highlight == true -- first buy: the highlight stays on the one affordable Patron (no tween in Calm mode)
+		local picked = false
+		if lit and hoverFx then hoverFx.setHover(true) end
 		do -- cards turn up one by one when a shelf first shows (index counts cards built within 0.4 s of each other; none in Calm mode)
 			local now = os.clock()
 			if now - (flipLast or -1) > 0.4 then flipN = 0 end
@@ -436,8 +419,7 @@ function ShopCards.new(deps)
 				local tier = Color3.fromRGB(info.text[1], info.text[2], info.text[3])
 				local pill = frame(artClip, { Name = "RarityTag", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 6),
 					Size = UDim2.fromOffset(wordW, 22), BackgroundColor3 = Color3.fromRGB(info.plate[1], info.plate[2], info.plate[3]), BackgroundTransparency = 0.05 })
-				corner(pill, 11)
-				stroke(pill, tier, 1.5, 0)
+				corner(pill, 11) -- plate colour and the word's own tier colour say the rarity; no outline
 				label(pill, { Name = "Word", Position = UDim2.fromOffset(16, 0), Size = UDim2.new(1, -16, 1, 0), Text = info.word, TextColor3 = tier, TextSize = PatronCardSpec.RARITY_SIZE, TextStrokeTransparency = 1 })
 				pcall(function() require(script.Parent.RarityShape).set(pill, info.rarity, 12, 5) end) -- shape beside the word: never colour alone
 			end
@@ -445,81 +427,48 @@ function ShopCards.new(deps)
 
 		-- No shine strip: Roblox ignores ClipsDescendants under the rotated Tilt wrapper, so a moving strip escaped the card.
 
+		-- ===== ONE tag on the card (the rest live in the hover / tap detail): a plain text line on a soft dark scrim, no border, no gem =====
+		-- Priority: the first synergy theme ("Pairs"), else what a pack holds, else its size badge. A Boss counter is a single icon badge.
 		local synergy = spec.synergy or {}
-		local chipWidths = {}
-		for i, tag in ipairs(synergy) do chipWidths[i] = SceneLayout.pillWidth(tag.word) end
-		local holdsSlot = #synergy + 1
-		if spec.holds then chipWidths[holdsSlot] = SceneLayout.pillWidth(spec.holds) end
-		local ov = SceneLayout.cardOverlays(W, shape.artTop, shape.artH, shape.bannerTop,
-			spec.badge and SceneLayout.pillWidth(spec.badge) or 0, chipWidths)
-		-- overlay rects are in body pixels; artClip starts at (6, artTop)
-		local function inArt(r) return UDim2.fromOffset(r.x - 6, r.y - shape.artTop) end
-
-		if spec.badge and ov.badge then
-			local pill = frame(artClip, { Name = "BadgePill", Position = inArt(ov.badge), Size = UDim2.fromOffset(ov.badge.w, ov.badge.h),
-				BackgroundColor3 = Color3.fromRGB(30, 20, 14), BackgroundTransparency = 0.05 })
-			corner(pill, 11)
-			stroke(pill, GOLD, 1.5, 0)
-			local badgeText = label(pill, { Size = UDim2.fromScale(1, 1), Text = spec.badge, TextColor3 = GOLD, TextScaled = true })
-			local badgeFit = Instance.new("UITextSizeConstraint") -- fits the pill, never under 12 px
-			badgeFit.MinTextSize, badgeFit.MaxTextSize = 14, 15
-			badgeFit.Parent = badgeText
+		local tagWord = (synergy[1] and synergy[1].word) or spec.holds or spec.badge
+		local tagLabel
+		if tagWord and tagWord ~= "" then
+			local tagW = math.min(SceneLayout.pillWidth(tagWord), math.max(W - 16, 40))
+			local completes = spec.kind == "patron" and require(Engine:WaitForChild("Gameplay2Synergy")).completes(spec.synergy)
+			tagLabel = label(artClip, { Name = "CardTag", Position = UDim2.fromOffset(8, shape.artTop + 6), Size = UDim2.fromOffset(tagW, 22),
+				Text = tagWord, TextSize = PatronCardSpec.TAG_SIZE, TextTruncate = Enum.TextTruncate.AtEnd, TextStrokeTransparency = 1,
+				TextColor3 = completes and Color3.fromRGB(255, 226, 140) or CREAM, BackgroundColor3 = Color3.fromRGB(24, 16, 10), BackgroundTransparency = 0.3 })
+			corner(tagLabel, 6)
+		end
+		local ov = SceneLayout.cardOverlays(W, shape.artTop, shape.artH, shape.bannerTop, 0, {}) -- only the price chip rect is used
+		local detail = {} -- every synergy line, for the tooltip (the card itself shows one tag)
+		for _, tag in ipairs(synergy) do
+			detail[#detail + 1] = tag.word .. ": " .. tag.line .. ((tag.reason and tag.reason ~= "") and (" " .. tag.reason) or "")
+		end
+		if tagLabel and addTooltip and synergy[1] then
+			addTooltip(tagLabel, synergy[1].line .. " " .. (synergy[1].reason or ""))
 		end
 
-		-- ===== Synergy tags (Engine/Synergy.lua): up to 2 pills, a drawn gold diamond plus one word, top left under the badge =====
-		for i, tag in ipairs(synergy) do
-			local r = ov.chips[i]
-			local pill = frame(artClip, { Name = "Synergy_" .. tag.tag, Position = inArt(r), Size = UDim2.fromOffset(r.w, r.h),
-				BackgroundColor3 = Color3.fromRGB(30, 20, 14), BackgroundTransparency = 0.05 })
-			corner(pill, 12)
-			stroke(pill, Color3.fromRGB(255, 226, 140), 2, 0) -- gold glow ring
-			frame(pill, { Name = "Gem", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 14, 0.5, 0),
-				Size = UDim2.fromOffset(8, 8), Rotation = 45, BackgroundColor3 = Color3.fromRGB(255, 226, 140) })
-			local chipText = label(pill, { Size = UDim2.new(1, -26, 1, 0), Position = UDim2.fromOffset(24, 0), Text = tag.word,
-				TextColor3 = Color3.fromRGB(255, 226, 140), TextSize = 15, TextStrokeTransparency = 1, TextScaled = true })
-			local chipFit = Instance.new("UITextSizeConstraint")
-			chipFit.MinTextSize, chipFit.MaxTextSize = 14, 15
-			chipFit.Parent = chipText
-			if addTooltip then
-				addTooltip(pill, tag.line .. " " .. (tag.reason or ""))
-			end
-		end
-
-		-- ===== What a pack holds (Patrons, Recipes, Cards, Mixed): one plain pill under the badge, no gem =====
-		if spec.holds and ov.chips[holdsSlot] then
-			local r = ov.chips[holdsSlot]
-			local pill = frame(artClip, { Name = "HoldsPill", Position = inArt(r), Size = UDim2.fromOffset(r.w, r.h),
-				BackgroundColor3 = Color3.fromRGB(30, 20, 14), BackgroundTransparency = 0.05 })
-			corner(pill, 12)
-			stroke(pill, Color3.fromRGB(240, 228, 200), 1.5, 0)
-			local holdsText = label(pill, { Size = UDim2.fromScale(1, 1), Text = spec.holds, TextColor3 = Color3.fromRGB(240, 228, 200), TextSize = 15,
-				TextStrokeTransparency = 1, TextScaled = true })
-			local holdsFit = Instance.new("UITextSizeConstraint")
-			holdsFit.MinTextSize, holdsFit.MaxTextSize = 14, 15
-			holdsFit.Parent = holdsText
-		end
-
-		-- ===== Boss counter shield (Engine/BossCounters.lua): this item helps against the upcoming boss, bottom left =====
+		-- ===== Boss counter shield (Engine/BossCounters.lua): one small icon badge above the ribbon, bottom left, no outline =====
 		if spec.shield then
-			local pill = frame(artClip, { Name = "BossShield", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 6, 1, -6),
-				Size = UDim2.fromOffset(76, 24), BackgroundColor3 = Color3.fromRGB(30, 36, 58), BackgroundTransparency = 0.1 })
-			corner(pill, 12)
-			stroke(pill, Color3.fromRGB(140, 200, 255), 2, 0)
-			label(pill, { Size = UDim2.new(1, -4, 1, 0), Position = UDim2.fromOffset(2, 0), Text = "🛡️ " .. (spec.shield.ruleIcon or ""), TextColor3 = Color3.fromRGB(190, 225, 255), TextSize = 14 })
+			local pill = frame(artClip, { Name = "BossShield", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromOffset(8, shape.bannerTop - 6),
+				Size = UDim2.fromOffset(34, 28), BackgroundColor3 = Color3.fromRGB(30, 36, 58), BackgroundTransparency = 0.2 })
+			corner(pill, 8)
+			label(pill, { Size = UDim2.fromScale(1, 1), Text = "🛡️", TextColor3 = Color3.fromRGB(190, 225, 255), TextSize = 16 })
+			detail[#detail + 1] = "Boss: " .. tostring(spec.shield.line)
 			if addTooltip then
 				addTooltip(pill, spec.shield.line)
 			end
 		end
 
 		-- ===== Name ribbon overlapping the bottom of the art =====
-		local banner = frame(body, { Name = "Banner", Position = UDim2.fromOffset(2, shape.bannerTop), Size = UDim2.fromOffset(W - 4, BANNER_H),
-			BackgroundColor3 = WOOD_DARK })
-		corner(banner, 6)
-		stroke(banner, GOLD, 1.5, 0)
+		local banner = frame(body, { Name = "Banner", Position = UDim2.fromOffset(0, shape.bannerTop), Size = UDim2.fromOffset(W, BANNER_H),
+			BackgroundColor3 = Color3.fromRGB(34, 23, 15) }) -- a plain dark ribbon: no outline, no corner
+
 		-- The name takes the largest size in 16 down to 14 at which every word fits the ribbon whole and the wrapped lines fit its height, so a
 		-- long name wraps at the spaces ("Lighthouse / Keeper"), never mid word (TextScaled alone picks 16 and breaks inside the word).
 		local nameText = spec.ribbon or spec.name or ""
-		local nameAvailW = W - 4 - 12
+		local nameAvailW = W - 12
 		local nameSize = PatronCardSpec.fitNameSize(nameText, nameAvailW, BANNER_H - 2, function(t, size)
 			local okT, v = pcall(function()
 				return game:GetService("TextService"):GetTextSize(t, size, Enum.Font.GothamBold, Vector2.new(10000, 1000)).X
@@ -542,14 +491,11 @@ function ShopCards.new(deps)
 			local PZ = Z + 20 -- the plate hangs under the card, so it draws above the next row, the packs and the table rim
 			local tag = frame(body, { Name = "PriceTag", Position = UDim2.fromOffset(ov.price.x, ov.price.y),
 				Size = UDim2.fromOffset(ov.price.w, ov.price.h), BackgroundColor3 = GOLD, ZIndex = PZ })
-			corner(tag, 8)
-			stroke(tag, Color3.fromRGB(110, 76, 34), 2, 0)
+			corner(tag, 8) -- one gold coin chip, no outline
 			local coin = frame(tag, { Position = UDim2.fromOffset(7, 6), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = Color3.fromRGB(246, 208, 96), ZIndex = PZ + 1 })
 			corner(coin, 8)
-			stroke(coin, Color3.fromRGB(150, 100, 30), 2, 0)
 			label(tag, { Position = UDim2.fromOffset(26, 0), Size = UDim2.new(1, -30, 1, 0), Text = tostring(math.floor(spec.price)),
 				TextSize = 18, ZIndex = PZ + 2, TextStrokeTransparency = 1, TextColor3 = affordable and PRICE_OK or PRICE_BAD, TextXAlignment = Enum.TextXAlignment.Center })
-			pcall(function() require(script.Parent.ConceptTSkin).pricePill(tag, spec.price, affordable, PZ) end) -- painted pill like the play HUD; no art id keeps the gold tag
 		end
 
 		-- ===== Input: one transparent button over the body, then the action drawer =====
@@ -568,7 +514,6 @@ function ShopCards.new(deps)
 		local pickedBadge = frame(body, { Name = "PickedBadge", Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(34, 34),
 			BackgroundColor3 = Color3.fromRGB(86, 140, 80), Visible = false, ZIndex = Z + 2 })
 		corner(pickedBadge, 17)
-		stroke(pickedBadge, GOLD, 2, 0)
 		do -- a drawn check mark (two bars), not a font glyph
 			local function bar(name, x, y, w, rot)
 				local b = frame(pickedBadge, { Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y),
@@ -578,10 +523,10 @@ function ShopCards.new(deps)
 			bar("CheckShort", 12, 19, 10, 45)
 			bar("CheckLong", 20, 16, 18, -50)
 		end
-		local pickedStroke = stroke(body, GOLD, 4, 1)
-		function card.setSelected(on)
+		function card.setSelected(on) -- the check badge plus the one highlight rim (the same rim hover uses)
 			pickedBadge.Visible = on
-			pickedStroke.Transparency = on and 0 or 1
+			picked = on == true
+			if hoverFx then hoverFx.setHover(picked or lit or false) end
 		end
 
 		-- The rules text lives in the shared hover tooltip (name on the first line, then the effect).
@@ -590,7 +535,8 @@ function ShopCards.new(deps)
 			-- effect first, the condition on its own line, numbers in gold (Engine/AbilityText); a pack's own line stays as written
 			local body = spec.line and tipText or AbilityText.tooltip(tipText)
 			addTooltip(hit, function()
-				return (spec.name or "") .. "\n" .. body
+				local extra = #detail > 0 and ("\n" .. table.concat(detail, "\n")) or ""
+				return (spec.name or "") .. "\n" .. body .. extra
 			end, spec.tipAlign, banner)
 		end
 
@@ -622,7 +568,6 @@ function ShopCards.new(deps)
 			buttonFit.Parent = button
 			button.Parent = drawer
 			corner(button, 8)
-			stroke(button, enabled and GOLD or Color3.fromRGB(110, 96, 84), 2, 0)
 			if enabled then
 				pcall(function() require(script.Parent.ConceptTSkin).plateButton(button) end) -- the one green plate style
 				pcall(function() -- a Card Set with its own plates: the set's green plate replaces the classic green (classic and plateless sets unchanged)
@@ -647,7 +592,7 @@ function ShopCards.new(deps)
 				button.Visible = on
 			end
 			local still = ClientSettings.get("reduceShake") == true -- calm mode: the card stays where it lies
-			if hoverFx then hoverFx.setHover(on) end
+			if hoverFx then hoverFx.setHover(on or picked or lit) end
 			if on then
 				if not still then
 					for _, piece in ipairs(liftPieces) do -- shadow, contact shadow and body rise together: one solid card

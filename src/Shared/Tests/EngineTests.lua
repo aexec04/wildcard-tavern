@@ -17096,7 +17096,7 @@ table.insert(tests, { name = "Shop offers: tags sit fully inside the card, Patro
 		local f = io.open("src/Client/ShopCards.lua", "r")
 		if f then
 			local src = f:read("*a"); f:close()
-			expectTrue(select(2, src:gsub("MinTextSize, %w+%.MaxTextSize = 14, 15", "")) >= 2, "badge and chip text scale down to 14 px")
+			expectTrue(src:find("TextSize = PatronCardSpec.TAG_SIZE", 1, true) ~= nil and src:find('Name = "CardTag"', 1, true) ~= nil, "the one tag is a 15 px line (Tests/ShopCardCleanTests checks it fits the card)")
 		end
 	end
 end })
@@ -33963,7 +33963,7 @@ table.insert(tests, { name = "Gameplay v2 synergy hints: a gold thread joins nei
 	assert(not S.completes({ { reason = "Fits the hand you play most." } }) and not S.completes({}) and not S.completes(nil), "only a real match outlines the offer")
 	if not io then return end
 	local function read(path) local f = assert(io.open(path, "r")); local c = f:read("a"); f:close(); return c end
-	assert(read("src/Client/ShopCards.lua"):find("SynergyGlow", 1, true) and read("src/Client/Gameplay2.lua"):find("Gameplay2SynergyFX", 1, true), "wired")
+	assert(read("src/Client/ShopCards.lua"):find("Gameplay2Synergy", 1, true) and read("src/Client/Gameplay2.lua"):find("Gameplay2SynergyFX", 1, true), "wired")
 	assert(not read("src/Client/Gameplay2SynergyFX.lua"):find("TweenService", 1, true), "static, so Calm mode is the same")
 end })
 
@@ -43782,7 +43782,7 @@ table.insert(tests, { name = "PatronCardSpec: Draft, Counter and seats share one
 	local NameFit = require(script.Parent.Parent.Engine.PatronNameFit)
 	local ChoiceRarity = require(script.Parent.Parent.Engine.ChoiceRarity)
 	expectEqual(16, Spec.NAME.max)
-	expectEqual(14, Spec.NAME.min)
+	expectEqual(15, Spec.NAME.min)
 	expectEqual(NameFit.MAX_SIZE, Spec.NAME.max) -- My Patrons seats start at the same size
 	expectTrue(Spec.RARITY_SIZE >= 14 and Spec.PRICE_SIZE >= 14, "readable sizes")
 	local seen = {}
@@ -45010,9 +45010,9 @@ table.insert(tests, { name = "Counter Patron card frames pick up the set accent:
 	if not f then return end
 	local src = f:read("*a")
 	f:close()
-	expectTrue(src:find('SetInk', 1, true) ~= nil and src:find('edge.Name = "SetEdge"', 1, true) ~= nil, "card body outline asks SetInk")
-	expectTrue(src:find("Color3.fromRGB(30, 20, 12), 2, 0)", 1, true) ~= nil, "classic keeps the dark brown outline")
-	expectTrue(src:find("RarityFrame.apply(artFrame", 1, true) ~= nil, "the rarity frame is still drawn on the art")
+	-- 2026-12-01: a shop card has ONE border (the rarity frame), so there is no set outline or dark outline on the body any more
+	expectTrue(src:find('edge.Name = "SetEdge"', 1, true) == nil, "no second outline on the card body")
+	expectTrue(src:find("RarityFrame.apply(body", 1, true) ~= nil, "the rarity frame is the card's one border")
 	local E = script.Parent.Parent.Engine
 	local TS, CS = require(E.ThemeScenes), require(E.CosmeticSets)
 	for _, def in ipairs(CS.Definitions) do
@@ -45928,7 +45928,7 @@ table.insert(tests, { name = "My Patrons seat order, set bonus plates and Sell p
 	local cards = read("ShopCards")
 	if cards then
 		expectTrue(cards:find('setPlateButton(button, "primary")', 1, true) ~= nil, "Sell and Buy plates ask for the set plate")
-		expectTrue(cards:find("RarityFrame.apply(artFrame, rarity or \"common\"", 1, true) ~= nil, "rarity frames are untouched")
+		expectTrue(cards:find("RarityFrame.apply(body, rarity or \"common\"", 1, true) ~= nil, "the one rarity frame is drawn on the card body")
 	end
 end })
 
@@ -57919,6 +57919,7 @@ for _, t in ipairs(require(script.Parent.BalanceRulesTests)) do table.insert(tes
 for _, t in ipairs(require(script.Parent.RecipeShelfTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ShopPropsTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ShopBellCardsTests)) do table.insert(tests, t) end
+for _, t in ipairs(require(script.Parent.ShopCardCleanTests)) do table.insert(tests, t) end -- one border, one tag per shop card (Tests/ShopCardCleanTests)
 for _, t in ipairs(require(script.Parent.ArtPreloadTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ServerSafetyTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.RecipeShelfArtTests)) do table.insert(tests, t) end

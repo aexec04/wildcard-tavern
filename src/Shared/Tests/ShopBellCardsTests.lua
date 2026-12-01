@@ -43,9 +43,9 @@ table.insert(tests, { name = "Patron name size: the largest of 16 to 14 where ev
 	local size = Spec.fitNameSize("Lighthouse Keeper", 110, 38)
 	expectTrue(size >= 14 and size <= 16, "Lighthouse Keeper in range, got " .. size)
 	expectTrue(Spec.estimateWidth("Lighthouse", size) <= 110, "the longest word fits whole at the chosen size")
-	expectTrue(Spec.fitNameSize("Lighthouse Keeper", 60, 38) == 14, "nothing fits: the floor, 14")
+	expectTrue(Spec.fitNameSize("Lighthouse Keeper", 60, 38) == 15, "nothing fits: the floor, 15")
 	-- a measure function replaces the estimate (TextService on the client)
-	expectTrue(Spec.fitNameSize("Ab", 100, 38, function(t, sz) return 60 * (sz - 13) end) == 14, "measured widths pick the size that fits")
+	expectTrue(Spec.fitNameSize("Ab", 100, 38, function(t, sz) return 60 * (sz - 14) end) == 15, "measured widths pick the size that fits")
 end })
 
 return tests

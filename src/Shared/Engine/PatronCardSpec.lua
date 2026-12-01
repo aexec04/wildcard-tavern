@@ -17,8 +17,9 @@ local ChoiceRarity = require(script.Parent.ChoiceRarity)
 
 local M = {}
 
-M.NAME = { min = 14, max = 16 }
+M.NAME = { min = 15, max = 16 }
 M.RARITY_SIZE = 15
+M.TAG_SIZE = 15 -- the one small tag line on a card ("Pairs")
 M.PRICE_SIZE = 18
 
 function M.nameOf(id)
