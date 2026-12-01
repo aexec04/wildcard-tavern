@@ -24,7 +24,7 @@ local TAG = DailyBoardLayout.TAG
 local function rgb(c) return Color3.fromRGB(c[1], c[2], c[3]) end
 local INK = rgb(TAG.ink) -- dark ink on the light tag (7:1 or better, tested)
 local PAPER = Color3.fromRGB(238, 222, 186) -- neutral parchment: the room's warm paper, not the Card Set's hue
-local SERIF = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
+local SERIF = (Font and Font.new) and Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold) or nil -- nil only in the test rig
 local PLATE = Color3.fromRGB(58, 40, 26) -- the wood plates' flat stand-in (the painted wood plate covers it)
 local GOLD = Color3.fromRGB(222, 182, 104)
 local CREAM = Color3.fromRGB(250, 235, 200)

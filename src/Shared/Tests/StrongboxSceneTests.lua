@@ -362,7 +362,7 @@ table.insert(tests, { name = "Daily page source: no panel look (no polished pane
 	local n = 0
 	for _ in src:gmatch("ImageLabel") do n = n + 1 end
 	expectTrue(n == 0, "no picture is made in the panel itself (only ArtIcon.apply puts the icon picture on a tag)")
-	expectTrue(select(2, src:gsub("ArtIcon\"%)%.apply%(tag,", "")) == 1, "exactly one picture child, the icon")
+	expectTrue(select(2, src:gsub("ArtIcon%)%.apply%(tag,", "")) == 1, "exactly one picture child, the icon")
 	expectTrue(src:find("CloseX", 1, true) and src:find("attach(backdrop", 1, true), "the shared round X sits at the page corner, not on the board")
 	expectTrue(src:find("DailyStamps.pulse(", 1, true) and src:find("reduceShake", 1, true) and src:find("DailyRewardsPanel.tick", 1, true) and src:find("getLatestState", 1, true), "Calm switch, countdown and live state kept")
 	expectTrue(not src:find("\u{2014}", 1, true) and not src:lower():find("balatro", 1, true), "no em dash and no banned word")
