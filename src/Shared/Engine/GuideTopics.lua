@@ -8,7 +8,7 @@
 	kind decides how the items are drawn: tiles, hands, pairs (before and after card), list (picture and text rows),
 	patrons, boss, tags, keys. A new kind needs a planner in GuideLayout and a drawer in Client/HowToPlay.
 
-	Garnishes, Specials and Stamps are built from Card.Garnishes / Card.Specials / Card.Stamps, so a number changed in the
+	Garnishes, Specials, Stamps and Marks are built from Card.Garnishes / Card.Specials / Card.Stamps / Card.Marks, so a number changed in the
 	rules changes the page. Their copy is in GuideTopics.Copy (best-when tip per id); the tests fail when an id has none.
 
 	GuideTopics.pages(vw, vh) -> { pages, firstPage = { [topicId] = index }, layout }
@@ -62,6 +62,11 @@ M.Lines = {
 		blue = function() return "If held at round end, makes a Menu Recipe." end,
 		purple = function() return "Discard it to create a random House Recipe." end,
 	},
+	mark = {
+		gilded = function(d) return "Adds +" .. n(d.chips) .. " Chips each time this card scores." end,
+		lucky = function(d) return "Adds +" .. n(d.mult) .. " Mult each time this card scores." end,
+		lively = function(d) return "x" .. n(d.xmult) .. " Mult each time this card scores." end,
+	},
 }
 
 -- "Best when:" tips, one per id.
@@ -88,11 +93,16 @@ M.Copy = {
 		blue = "Best when: you hold it through the round",
 		purple = "Best when: you have cards you want to dump",
 	},
+	mark = {
+		gilded = "Best when: you play the card every round",
+		lucky = "Best when: you want steady extra Mult",
+		lively = "Best when: your Mult is already high",
+	},
 }
 
 local FALLBACK_BEST = "Best when: it scores in your hand"
 
-local KIND_TABLE = { garnish = "Garnishes", special = "Specials", stamp = "Stamps" }
+local KIND_TABLE = { garnish = "Garnishes", special = "Specials", stamp = "Stamps", mark = "Marks" }
 
 local function cardItems(kind)
 	local defs = Card[KIND_TABLE[kind]]
@@ -114,6 +124,7 @@ local function cardItems(kind)
 			best = M.Copy[kind][id] or FALLBACK_BEST,
 			before = { rank = M.SAMPLE.rank, suit = M.SAMPLE.suit },
 			after = { rank = M.SAMPLE.rank, suit = M.SAMPLE.suit, [kind] = id },
+			art = kind == "mark" and { "mark_badges", id } or nil,
 			patronOnly = (kind == "special" and id == "reserved") or nil,
 		}
 	end
@@ -160,8 +171,8 @@ local function counterItems()
 			line = "Buy a Patron to score every hand." },
 		{ key = "packs", art = { "tutorial_icons", "shop" }, icon = "🎁", name = "Packs",
 			line = "Open a Pack and pick a card or a Recipe." },
-		{ key = "reroll", icon = "🔄", name = "Reroll", line = "Pay Tips for a new row of offers." },
-		{ key = "next", icon = "▶️", name = "Next Round", line = "Done shopping? Go to the next round." },
+		{ key = "reroll", art = { "guide_icons", "counter_reroll" }, icon = "🔄", name = "Reroll", line = "Pay Tips for a new row of offers." },
+		{ key = "next", art = { "guide_icons", "counter_next" }, icon = "▶️", name = "Next Round", line = "Done shopping? Go to the next round." },
 	}
 end
 
@@ -188,12 +199,14 @@ end
 
 local function tagData()
 	local rows = {}
-	for _, t in ipairs(Tags.Definitions) do rows[#rows + 1] = { id = t.id, name = t.name, icon = t.icon, short = t.short or t.description } end
+	for _, t in ipairs(Tags.Definitions) do rows[#rows + 1] = { id = t.id, name = t.name, icon = t.icon, short = t.short or t.description, art = { "guide_icons", "tag_" .. t.id } } end
 	local first = Tags.Definitions[1]
 	return { {
 		caption = "Skip a round to take its Tag instead.",
 		skipLabel = "Skip",
 		tagIcon = first and first.icon or "💰",
+		tagArt = { "guide_icons", first and ("tag_" .. first.id) or "tag_tip_jar" },
+		skipArt = { "guide_icons", "skip_plate" },
 		tags = rows,
 	} }
 end
@@ -211,6 +224,7 @@ M.Topics = {
 	{ id = "garnishes", label = "Garnishes", title = "Garnishes", kind = "pairs", items = function() return cardItems("garnish") end },
 	{ id = "specials", label = "Specials", title = "Specials", kind = "pairs", items = function() return cardItems("special") end },
 	{ id = "stamps", label = "Stamps", title = "Stamps", kind = "pairs", items = function() return cardItems("stamp") end },
+	{ id = "marks", label = "Marks", title = "Marks", kind = "pairs", items = function() return cardItems("mark") end },
 	{ id = "patrons", label = "Patrons", title = "Patrons", kind = "patrons", items = patronData },
 	{ id = "recipes", label = "Recipes", title = "Recipes", kind = "list", items = recipeItems },
 	{ id = "counter", label = "The Counter", title = "The Counter", kind = "list", items = counterItems },

@@ -301,10 +301,10 @@ function M.scene(kind, L, data)
 		local y = topH + 12
 		out.caption = { x = 0, y = y, w = bw, h = M.textH(data.caption or "", M.MIN_TEXT, bw) }
 		y = y + out.caption.h + 10
-		local iconW = 36
+		local iconW = 40
 		for i, row in ipairs(data.tags or {}) do
 			local tw = bw - iconW - M.PAD
-			local h = math.max(40, M.textH(row.name, M.NAME_SIZE, tw) + M.textH(row.short, M.MIN_TEXT, tw) + 6)
+			local h = math.max(44, M.textH(row.name, M.NAME_SIZE, tw) + M.textH(row.short, M.MIN_TEXT, tw) + 6)
 			out.rows[i] = { x = 0, y = y, w = bw, h = h, icon = { x = 4, y = floor((h - iconW) / 2), w = iconW, h = iconW },
 				text = { x = iconW + M.PAD, y = 2, w = tw, h = h - 4 } }
 			y = y + h + 6

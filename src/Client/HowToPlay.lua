@@ -279,7 +279,23 @@ return function(deps)
 		stroke.Thickness = 2
 		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		stroke.Parent = skip
-		newLabel(skip, { x = 0, y = 0, w = sc.skip.w, h = sc.skip.h }, data.skipLabel, 20, CREAM, true, Enum.TextXAlignment.Center, Enum.TextYAlignment.Center, Z + 2)
+		-- the painted plate (wood with a forward arrow on its right) sits over the drawn one; the word stays real text on its plain left half
+		local skipArt = data.skipArt and ContentArt.getImageId(data.skipArt[1], data.skipArt[2])
+		if skipArt then
+			skip.BackgroundTransparency = 1
+			stroke.Enabled = false
+			local pic = Instance.new("ImageLabel")
+			pic.Name = "SkipPlateArt"
+			pic.Size = UDim2.fromScale(1, 1)
+			pic.BackgroundTransparency = 1
+			pic.Image = skipArt
+			pic.ScaleType = Enum.ScaleType.Fit
+			pic.ZIndex = Z + 2
+			pic.Parent = skip
+			newLabel(skip, { x = 0, y = 0, w = math.floor(sc.skip.w * 0.58), h = sc.skip.h }, data.skipLabel, 20, CREAM, true, Enum.TextXAlignment.Center, Enum.TextYAlignment.Center, Z + 3)
+		else
+			newLabel(skip, { x = 0, y = 0, w = sc.skip.w, h = sc.skip.h }, data.skipLabel, 20, CREAM, true, Enum.TextXAlignment.Center, Enum.TextYAlignment.Center, Z + 2)
+		end
 		local arrow = newLabel(host, sc.arrow, "→", 34, GOLD, true, Enum.TextXAlignment.Center, Enum.TextYAlignment.Center, Z + 1)
 		arrow.TextWrapped = false
 		local plate = newFrame(host, sc.plate, TILE_BG, Z + 1, "TagPicture")
@@ -289,16 +305,13 @@ return function(deps)
 		ps.Thickness = 2
 		ps.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		ps.Parent = plate
-		local icon = newLabel(plate, { x = 0, y = 0, w = sc.plate.w, h = sc.plate.h }, data.tagIcon, math.floor(sc.plate.h * 0.55), CREAM, true,
-			Enum.TextXAlignment.Center, Enum.TextYAlignment.Center, Z + 2)
-		icon.TextWrapped = false
+		addPicture(plate, { x = 6, y = 6, w = sc.plate.w - 12, h = sc.plate.h - 12 }, data.tagArt and data.tagArt[1], data.tagArt and data.tagArt[2], data.tagIcon, Z + 2)
 		newLabel(host, sc.caption, data.caption, GuideLayout.MIN_TEXT, CREAM, true, Enum.TextXAlignment.Center, nil, Z + 1)
 		for i, row in ipairs(sc.rows) do
 			local t = data.tags[i]
 			local f = newFrame(host, row, TILE_BG, Z + 1, "TagRow")
 			polishPanel(f, 8)
-			local ic = newLabel(f, row.icon, t.icon, 26, CREAM, true, Enum.TextXAlignment.Center, Enum.TextYAlignment.Center, Z + 2)
-			ic.TextWrapped = false
+			addPicture(f, row.icon, t.art and t.art[1], t.art and t.art[2], t.icon, Z + 2)
 			local nh = GuideLayout.textH(t.name, GuideLayout.NAME_SIZE, row.text.w)
 			newLabel(f, { x = row.text.x, y = row.text.y, w = row.text.w, h = nh }, t.name, GuideLayout.NAME_SIZE, GOLD, true, nil, nil, Z + 2)
 			newLabel(f, { x = row.text.x, y = row.text.y + nh, w = row.text.w, h = row.text.h - nh }, t.short, GuideLayout.MIN_TEXT, SOFT, false, nil, nil, Z + 2)
@@ -593,6 +606,8 @@ return function(deps)
 		playClickSfx()
 		OverlayManager.closeAllExcept("howToPlay")
 		build()
+		-- the guide's own pictures (6 small images) load now, when the guide opens: never at startup, not in the preload plan
+		task.spawn(function() pcall(function() ContentArt.preload({ { "guide_icons" }, { "mark_badges" } }, "guide") end) end)
 		cur = 1
 		relayout() -- sized for the screen as it is now (the window may have changed since the last open)
 		showPage(1)

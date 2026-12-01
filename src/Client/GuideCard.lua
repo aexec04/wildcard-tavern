@@ -39,6 +39,53 @@ function M.make(parent, card, w, h, zIndex, opts)
 		CardFace.build(f, RANK_TEXT[card.rank] or tostring(card.rank), SUIT_SYMBOLS[card.suit] or "?",
 			card.suit == "Hearts" or card.suit == "Diamonds", zIndex + 1, false, card)
 	end)
+	-- a Mark is not on the card face (the Deck view draws its corner badge), so the guide draws the same small badge top left
+	if card.mark then
+		pcall(function()
+			local Engine = game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine")
+			local spec = require(Engine:WaitForChild("MarkBadge")).spec(card.mark)
+			if not spec then return end
+			local side = math.max(16, math.floor(w * 0.34))
+			local badge = Instance.new("Frame")
+			badge.Name = "MarkBadge"
+			badge.Size = UDim2.fromOffset(side, side)
+			badge.Position = UDim2.fromOffset(2, 2)
+			badge.BackgroundColor3 = Color3.fromRGB(spec.fill[1], spec.fill[2], spec.fill[3])
+			badge.BorderSizePixel = 0
+			badge.ZIndex = zIndex + 6
+			badge.Parent = f
+			local bc = Instance.new("UICorner")
+			bc.CornerRadius = UDim.new(0, 4)
+			bc.Parent = badge
+			local bs = Instance.new("UIStroke")
+			bs.Color = Color3.fromRGB(spec.edge[1], spec.edge[2], spec.edge[3])
+			bs.Thickness = 1.5
+			bs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+			bs.Parent = badge
+			local paintedId = require(Engine:WaitForChild("ContentArt")).getImageId("mark_badges", card.mark)
+			if paintedId then
+				local pic = Instance.new("ImageLabel")
+				pic.Name = "MarkBadgeArt"
+				pic.Size = UDim2.new(1, -2, 1, -2)
+				pic.Position = UDim2.fromOffset(1, 1)
+				pic.BackgroundTransparency = 1
+				pic.Image = paintedId
+				pic.ScaleType = Enum.ScaleType.Fit
+				pic.ZIndex = zIndex + 7
+				pic.Parent = badge
+			else
+				local l = Instance.new("TextLabel")
+				l.Size = UDim2.fromScale(1, 1)
+				l.BackgroundTransparency = 1
+				l.Font = Enum.Font.GothamBold
+				l.TextSize = math.max(12, math.floor(side * 0.7))
+				l.TextColor3 = Color3.fromRGB(spec.ink[1], spec.ink[2], spec.ink[3])
+				l.Text = spec.letter
+				l.ZIndex = zIndex + 7
+				l.Parent = badge
+			end
+		end)
+	end
 	return f
 end
 

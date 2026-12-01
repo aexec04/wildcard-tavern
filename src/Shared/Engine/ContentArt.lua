@@ -64,6 +64,7 @@ local ContentArt = {
 	option_icons = require(Engine:WaitForChild("OptionArt")),         -- keyed by event option kind (RunEvents.OPTION_KINDS)
 	blessing_icons = require(Engine:WaitForChild("BlessingIconArt")), -- keyed by RunModifiers id (Choice cards, Blessing chip)
 	mark_badges  = require(Engine:WaitForChild("MarkBadgeArt")),      -- keyed by Card.Marks id (corner badge of a marked card; the drawn letter badge is the fallback)
+	guide_icons  = require(Engine:WaitForChild("GuideIconArt")),      -- skip_plate, tag_<Tags id>, counter_reroll, counter_next (How to Play guide; loaded when the guide opens, never in the preload plan; the emoji or drawn shape is the fallback)
 	boon_icons   = require(Engine:WaitForChild("BoonIconArt")),       -- keyed by NightBoons id (boon pick cards, boon chip); emoji until an id is recorded
 	boss_rule_icons = require(Engine:WaitForChild("BossRuleIconArt")), -- keyed by BossRounds id: painted 128 px rule icons (rule chip, Boss card); the drawn badge in Engine/BossRuleIcons is the fallback
 	menu_scene   = require(Engine:WaitForChild("MenuSceneArt")),      -- menu_wall_far, menu_counter, menu_item_*, scrolls, seals (Menu tavern)

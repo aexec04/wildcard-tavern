@@ -72,9 +72,9 @@ table.insert(tests, { name = "Guide: garnish lines read their numbers from the C
 	end
 end })
 
-table.insert(tests, { name = "Guide: topic index lists Basics, Hand Rankings, Garnishes, Specials, Stamps, Patrons, Recipes, The Counter, Boss Rounds, Tags and Skipping, Controls in order", fn = function()
+table.insert(tests, { name = "Guide: topic index lists Basics, Hand Rankings, Garnishes, Specials, Stamps, Marks, Patrons, Recipes, The Counter, Boss Rounds, Tags and Skipping, Controls in order", fn = function()
 	local GT = require(ENGINE.GuideTopics)
-	local want = { "Basics", "Hand Rankings", "Garnishes", "Specials", "Stamps", "Patrons", "Recipes", "The Counter", "Boss Rounds", "Tags and Skipping", "Controls" }
+	local want = { "Basics", "Hand Rankings", "Garnishes", "Specials", "Stamps", "Marks", "Patrons", "Recipes", "The Counter", "Boss Rounds", "Tags and Skipping", "Controls" }
 	expectTrue(#GT.Topics == #want, "topic count " .. #GT.Topics)
 	for i, label in ipairs(want) do expectTrue(GT.Topics[i].label == label, "topic " .. i .. " is " .. tostring(GT.Topics[i].label)) end
 	local seen = {}
@@ -235,6 +235,49 @@ table.insert(tests, { name = "Guide: topic pages are reached in order, firstPage
 		end
 		expectTrue(view.pages[#view.pages].topic == "controls", "Controls is the last topic, where Replay tutorial and Got it live")
 	end
+end })
+
+table.insert(tests, { name = "Guide: every Mark in Card.Marks has a Marks page entry (line, tip, before and after card with the mark), numbers read from the table", fn = function()
+	local Card, GT = require(ENGINE.Card), require(ENGINE.GuideTopics)
+	local topic = GT.Topics[GT.topicIndex("marks")]
+	expectTrue(topic and topic.kind == "pairs", "a Marks topic drawn as before and after pairs")
+	local seen = {}
+	for _, it in ipairs(topic.items()) do
+		seen[it.id] = true
+		local def = Card.Marks[it.id]
+		expectTrue(def, "marks lists " .. it.id .. " which is not in Card.Marks")
+		local w = words(it.line)
+		expectTrue(w >= 6 and w <= 12, it.id .. " line is " .. w .. " words")
+		expectTrue(it.best:find("^Best when:") ~= nil, it.id .. " tip")
+		expectTrue(it.before.mark == nil and it.after.mark == it.id, it.id .. " after card carries the mark")
+		for _, f in ipairs({ "chips", "mult", "xmult" }) do
+			if def[f] then
+				local sv = (def[f] == math.floor(def[f])) and string.format("%d", def[f]) or string.format("%g", def[f])
+				expectTrue(it.line:find(sv, 1, true), it.id .. " line leaves out " .. f .. "=" .. sv .. ": " .. it.line)
+			end
+		end
+		expectTrue(not (it.line .. it.best):find("\226\128\148"), "no em dashes")
+	end
+	for id in pairs(Card.Marks) do expectTrue(seen[id], "no page entry for mark " .. id) end
+end })
+
+table.insert(tests, { name = "Guide art: guide pictures are named in the topics, the art map is registered, and none is in the startup preload plan", fn = function()
+	local GT, CA = require(ENGINE.GuideTopics), require(ENGINE.ContentArt)
+	local Tags = require(ENGINE.Tags)
+	expectTrue(type(CA.guide_icons) == "table", "guide_icons is a ContentArt category")
+	local want = { skip_plate = true, counter_reroll = true, counter_next = true }
+	for _, t in ipairs(Tags.Definitions) do want["tag_" .. t.id] = true end
+	local named = {}
+	local function note(art) if art then expectTrue(art[1] == "guide_icons" or art[1] == "mark_badges" or art[1] == "recipes" or art[1] == "patrons" or art[1] == "tutorial_icons", "art tab " .. tostring(art[1])); if art[1] == "guide_icons" then named[art[2]] = true end end end
+	for _, topic in ipairs(GT.Topics) do
+		for _, it in ipairs(topic.items()) do
+			note(it.art); note(it.skipArt); note(it.tagArt)
+			for _, row in ipairs(it.tags or {}) do note(row.art) end
+		end
+	end
+	for key in pairs(want) do expectTrue(named[key], "guide names art " .. key) end
+	for key in pairs(CA.guide_icons) do expectTrue(want[key], "art key " .. key .. " is used by the guide") end
+	for _, k in ipairs(CA.planKeys()) do expectTrue(k[1] ~= "guide_icons", "guide art must not load at startup (found in phase " .. k[3] .. ")") end
 end })
 
 return tests
