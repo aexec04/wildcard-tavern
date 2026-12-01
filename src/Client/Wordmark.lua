@@ -22,6 +22,7 @@ Wordmark.TEXT_SIZE = 56
 Wordmark.GLYPH_TOP, Wordmark.GLYPH_H = 12, 75 -- painted lettering: glyph top at screen y12, glyphs 75 px tall at 1920 wide
 Wordmark.CROP = { x = 62, y = 425, w = 1426, h = 203 } -- the lettering's exact box in the 1536x1024 picture (alpha bounds), no padding
 Wordmark.WIDTH_FRAC = 0.275 -- glyph width as a share of the screen width: 528 px at 1920, never above 31 percent
+Wordmark.MIN_WIDTH = 240 -- smallest painted title width on phones, in pixels
 Wordmark.TOP = 4 -- the title label starts 4 px from the top (was 20, which put its lower half over the night window)
 
 local GOLD_TOP = Color3.fromRGB(236, 205, 134)
@@ -72,6 +73,8 @@ end
 function Wordmark.glyphSize(screenW)
 	local c = Wordmark.CROP
 	local w = math.max(1, math.floor(screenW * Wordmark.WIDTH_FRAC + 0.5))
+	-- phones: 27.5 percent of 390 px is a 107 px title nobody can read, so keep at least 240 px (never above 86 percent of the screen)
+	w = math.max(w, math.min(math.floor(screenW * 0.86), Wordmark.MIN_WIDTH))
 	return w, math.max(1, math.floor(w * c.h / c.w + 0.5))
 end
 
