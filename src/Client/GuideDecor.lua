@@ -28,12 +28,16 @@ M.NAME = Color3.fromRGB(128, 58, 24) -- names on parchment (about 6:1)
 M.WAX = Color3.fromRGB(158, 42, 38)
 M.PLANK = Color3.fromRGB(96, 64, 34)
 
--- Topic plaque pictures: existing painted art where there is some (tab, key), the emoji otherwise.
-M.TOPIC_ICONS = {
-	basics = { "🃏", "tutorial_icons", "select_cards" }, hands = { "♠️" }, garnishes = { "🍯" }, specials = { "✨" },
-	stamps = { "🔖" }, marks = { "🏷️" }, patrons = { "☕" }, recipes = { "📜" }, counter = { "🪙", "tutorial_icons", "shop" },
-	boss = { "👑" }, tags = { "🎟️" }, controls = { "⌨️" },
-}
+-- Painted art a topic wears when guide_picks has none: (tab, key). The emoji comes from Engine/GuideLayout.topicEmoji (every topic has one).
+M.TOPIC_ART = { basics = { "tutorial_icons", "select_cards" }, counter = { "tutorial_icons", "shop" } }
+
+-- The medallion picture for a topic: guide_picks "topic_<id>" first, then the older painted icon, else nil (the emoji shows).
+function M.topicArtId(topicId)
+	local id = ContentArt.getImageId("guide_picks", "topic_" .. topicId)
+	if id then return id end
+	local spec = M.TOPIC_ART[topicId]
+	return spec and ContentArt.getImageId(spec[1], spec[2]) or nil
+end
 
 local function corner(i, r) local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, r); c.Parent = i; return c end
 
@@ -128,21 +132,31 @@ function M.sparkle(parent, x, y, z)
 	return l
 end
 
--- "Best when" tip: a gold ribbon tag with a lightbulb. rect.h already holds the 8 px of tag padding (GuideLayout).
-function M.tipTag(parent, rect, text, z)
+-- Tip ribbon: a gold tag with a lightbulb and up to two short rows, each a dark WHEN / WITH chip and one line of text.
+-- Geometry comes from GuideLayout.tipGeom(it, rect.w, withBestWith); rect.h is that geometry's height.
+function M.tipTag(parent, rect, it, withBestWith, z)
+	local g = GuideLayout.tipGeom(it, rect.w, withBestWith)
 	local t = frame(parent, rect.x, rect.y, rect.w, rect.h, Color3.fromRGB(236, 200, 120), z, "TipTag")
 	corner(t, 8)
 	stroke(t, Color3.fromRGB(150, 100, 40), 2)
-	label(t, 4, 0, GuideLayout.TIP_ICON, rect.h, "💡", 20, M.INK, z + 1, "Bulb").TextWrapped = false
-	local l = label(t, 4 + GuideLayout.TIP_ICON, 0, rect.w - GuideLayout.TIP_ICON - 8, rect.h, text, GuideLayout.MIN_TEXT, M.INK, z + 1, "TipText")
-	l.Font = Enum.Font.Gotham
-	l.TextWrapped = true
-	l.TextXAlignment = Enum.TextXAlignment.Left
+	if not g.bulb then return t end
+	label(t, g.bulb.x, g.bulb.y, g.bulb.w, g.bulb.h, "💡", 20, M.INK, z + 1, "Bulb").TextWrapped = false
+	for _, r in ipairs(g.rows) do
+		local chip = frame(t, r.badge.x, r.badge.y, r.badge.w, r.badge.h, Color3.fromRGB(88, 56, 26), z + 1, "Tip" .. r.tag)
+		corner(chip, 6)
+		local cl = label(chip, 0, 0, r.badge.w, r.badge.h, r.tag, GuideLayout.MIN_TEXT, M.GOLD, z + 2, "TipLabel")
+		cl.TextWrapped = false
+		local l = label(t, r.textRect.x, r.textRect.y, r.textRect.w, r.textRect.h, r.text, GuideLayout.MIN_TEXT, M.INK, z + 1, "TipText")
+		l.Font = Enum.Font.Gotham
+		l.TextWrapped = true
+		l.TextTruncate = Enum.TextTruncate.AtEnd
+		l.TextXAlignment = Enum.TextXAlignment.Left
+	end
 	return t
 end
 
 -- Parchment title ribbon with two folded tails.
-function M.ribbon(parent, rect, text, z)
+function M.ribbon(parent, rect, text, z, size)
 	local holder = frame(parent, rect.x, rect.y, rect.w, rect.h, nil, z, "GuideRibbon")
 	for _, x in ipairs({ -6, rect.w - 10 }) do
 		local tail = frame(holder, x, 6, 16, rect.h - 4, M.WAX, z, "RibbonTail")
@@ -151,7 +165,7 @@ function M.ribbon(parent, rect, text, z)
 	local body = frame(holder, 0, 0, rect.w, rect.h, M.PARCH, z + 1, "RibbonBody")
 	corner(body, 6)
 	stroke(body, M.BRASS, 2)
-	local l = label(body, 0, 0, rect.w, rect.h, text, 20, M.NAME, z + 2, "RibbonText")
+	local l = label(body, 0, 0, rect.w, rect.h, text, size or 20, M.NAME, z + 2, "RibbonText")
 	l.TextTruncate = Enum.TextTruncate.AtEnd
 	return holder
 end
@@ -166,20 +180,71 @@ function M.dots(parent, rect, n, cur, z)
 	return holder
 end
 
--- The scene banner: the painted image (middle band of the 1536x1024 picture) or a warm gradient with a vignette and the
--- topic's picture when there is no art yet. Returns { frame = Frame, set = function(topicId) }.
+-- Round parchment medallion with a brass ring: the topic's painted picture when there is one, else its emoji.
+function M.medallion(parent, rect, topicId, z)
+	local m = frame(parent, rect.x, rect.y, rect.w, rect.h, M.PARCH, z, "Medallion")
+	corner(m, rect.w)
+	local g = Instance.new("UIGradient")
+	g.Rotation = 90
+	g.Color = ColorSequence.new(Color3.fromRGB(250, 240, 214), M.PARCH_DARK)
+	g.Parent = m
+	stroke(m, M.BRASS, 4)
+	local ic = label(m, 0, 0, rect.w, rect.h, GuideLayout.topicEmoji(topicId), math.floor(rect.h * 0.6), M.INK, z + 1, "Icon")
+	ic.TextWrapped = false
+	local artId = M.topicArtId(topicId)
+	if artId then
+		local img = Instance.new("ImageLabel")
+		img.Size = UDim2.new(1, -8, 1, -8)
+		img.Position = UDim2.fromOffset(4, 4)
+		img.BackgroundTransparency = 1
+		img.Image = artId
+		img.ScaleType = Enum.ScaleType.Fit
+		img.ZIndex = z + 2
+		img.Parent = m
+		corner(img, rect.w)
+		local function sync() if img.IsLoaded then ic.Visible = false end end
+		img:GetPropertyChangedSignal("IsLoaded"):Connect(sync)
+		sync()
+	end
+	return m
+end
+
+-- A soft lantern glow: stacked faint gold discs (a UIGradient is linear only, so the falloff is built from rings).
+local function glow(parent, cx, cy, r, z, name)
+	local holder = frame(parent, 0, 0, 1, 1, nil, z, name or "Glow")
+	for i = 1, 6 do
+		local rr = math.floor(r * (1 - (i - 1) / 7))
+		local d = frame(holder, cx - rr, cy - rr, rr * 2, rr * 2, Color3.fromRGB(255, 196, 96), z, "GlowRing")
+		d.BackgroundTransparency = 0.93
+		corner(d, rr * 2)
+	end
+	return holder
+end
+
+-- The hero banner: a rich warm gradient with a vignette, lantern glows and a LARGE topic medallion on the left (the title ribbon
+-- is drawn over it by HowToPlay). With a guide_scenes painting it shows the middle band of the picture, a dark gradient under the
+-- title keeping the ribbon and medallion readable. Returns { frame = Frame, set = function(topicId) }.
 function M.banner(parent, rect, z)
 	local f = frame(parent, rect.x, rect.y, rect.w, rect.h, Color3.fromRGB(110, 72, 38), z, "GuideBanner")
 	f.ClipsDescendants = true
 	corner(f, 10)
 	stroke(f, M.BRASS, 3)
 	local g = Instance.new("UIGradient")
-	g.Rotation = 0
-	g.Color = ColorSequence.new(Color3.fromRGB(150, 96, 44), Color3.fromRGB(74, 46, 26))
+	g.Rotation = 20
+	g.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(176, 112, 48)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(122, 74, 36)), ColorSequenceKeypoint.new(1, Color3.fromRGB(62, 38, 22)) })
 	g.Parent = f
-	local glyph = label(f, 0, 0, rect.w, rect.h, "", 40, M.GOLD, z + 1, "SceneGlyph")
-	glyph.TextTransparency = 0.35
-	glyph.TextWrapped = false
+	-- lantern-glow highlights (behind the medallion and toward the right), plus hanging lamps
+	local lights = frame(f, 0, 0, rect.w, rect.h, nil, z + 1, "Lanterns")
+	local medal = GuideLayout.bannerMedal(rect)
+	glow(lights, medal.x - rect.x + math.floor(medal.w / 2), math.floor(rect.h / 2), math.floor(rect.h * 0.85), z + 1, "MedalGlow")
+	for i, fx in ipairs({ 0.58, 0.8, 0.95 }) do
+		local lx = math.floor(rect.w * fx)
+		local ly = math.floor(rect.h * (0.16 + 0.07 * (i % 2)))
+		frame(lights, lx - 1, 0, 2, ly, Color3.fromRGB(40, 26, 14), z + 1, "LampCord")
+		glow(lights, lx, ly + 7, math.floor(rect.h * 0.55), z + 1, "LampGlow")
+		local lamp = frame(lights, lx - 7, ly, 14, 16, Color3.fromRGB(255, 214, 120), z + 2, "Lamp")
+		corner(lamp, 5)
+	end
 	local img = Instance.new("ImageLabel")
 	img.Name = "SceneArt"
 	img.Size = UDim2.fromScale(1, 1)
@@ -187,23 +252,30 @@ function M.banner(parent, rect, z)
 	img.ScaleType = Enum.ScaleType.Crop
 	img.ImageRectOffset = Vector2.new(0, 205) -- the scene is the middle 0.2 to 0.8 of the picture
 	img.ImageRectSize = Vector2.new(1536, 614)
-	img.ZIndex = z + 2
+	img.ZIndex = z + 3
 	img.Visible = false
 	img.Parent = f
+	-- dark gradient under the title (left to right), so cream and parchment pieces read on a bright painting too
+	local shade = frame(f, 0, 0, rect.w, rect.h, Color3.fromRGB(14, 8, 3), z + 4, "TitleShade")
+	local sg = Instance.new("UIGradient")
+	sg.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.6, 0.55), NumberSequenceKeypoint.new(1, 1) })
+	sg.Parent = shade
 	for _, rot in ipairs({ 0, 90 }) do -- vignette: dark edges, clear centre
-		local v = frame(f, 0, 0, rect.w, rect.h, Color3.fromRGB(10, 6, 2), z + 3, "Vignette")
+		local v = frame(f, 0, 0, rect.w, rect.h, Color3.fromRGB(10, 6, 2), z + 4, "Vignette")
 		local vg = Instance.new("UIGradient")
 		vg.Rotation = rot
-		vg.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.25, 1), NumberSequenceKeypoint.new(0.75, 1), NumberSequenceKeypoint.new(1, 0.35) })
+		vg.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(0.25, 1), NumberSequenceKeypoint.new(0.75, 1), NumberSequenceKeypoint.new(1, 0.3) })
 		vg.Parent = v
 	end
 	local out = { frame = f }
+	local medalFrame
 	function out.set(topicId)
 		local id = ContentArt.getImageId("guide_scenes", topicId)
 		img.Visible = id ~= nil
 		if id then img.Image = id end
-		local spec = M.TOPIC_ICONS[topicId]
-		glyph.Text = id and "" or (spec and spec[1] or "")
+		lights.Visible = id == nil
+		if medalFrame then medalFrame:Destroy() end
+		medalFrame = M.medallion(f, { x = medal.x - rect.x, y = medal.y - rect.y, w = medal.w, h = medal.h }, topicId, z + 6)
 	end
 	return out
 end
@@ -230,10 +302,9 @@ function M.plaque(parent, tile, topicId, name, z)
 	local fs = stroke(face, Color3.fromRGB(60, 38, 20), 2)
 	local medal = frame(face, tile.icon.x - 3, tile.icon.y - 3, tile.icon.w, tile.icon.h, M.PARCH, z + 2, "Medallion")
 	corner(medal, tile.icon.w)
-	local spec = M.TOPIC_ICONS[topicId]
-	local ic = label(medal, 0, 0, tile.icon.w, tile.icon.h, spec and spec[1] or "?", math.floor(tile.icon.h * 0.62), M.INK, z + 3, "Icon")
+	local ic = label(medal, 0, 0, tile.icon.w, tile.icon.h, GuideLayout.topicEmoji(topicId), math.floor(tile.icon.h * 0.62), M.INK, z + 3, "Icon")
 	ic.TextWrapped = false
-	local artId = spec and spec[2] and ContentArt.getImageId(spec[2], spec[3])
+	local artId = M.topicArtId(topicId)
 	if artId then
 		local img = Instance.new("ImageLabel")
 		img.Size = UDim2.new(1, -4, 1, -4)

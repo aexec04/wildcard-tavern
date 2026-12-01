@@ -110,12 +110,12 @@ return function(deps)
 	end
 
 	-- A painted picture with its emoji underneath: the emoji only shows until (or unless) the art loads.
-	local function addPicture(parent, rect, tab, key, emoji, z)
+	local function addPicture(parent, rect, tab, key, emoji, z, pick)
 		local holder = newFrame(parent, rect, nil, z, "Picture")
 		local emojiLabel = newLabel(holder, { x = 0, y = 0, w = rect.w, h = rect.h }, emoji or "?",
 			math.max(24, math.floor(rect.h * 0.6)), CREAM, true, Enum.TextXAlignment.Center, Enum.TextYAlignment.Center, z)
 		emojiLabel.TextWrapped = false
-		local artId = key and ContentArt.getImageId(tab, key)
+		local artId = pick and ContentArt.getImageId("guide_picks", pick) or (key and ContentArt.getImageId(tab, key))
 		if type(artId) == "string" and artId ~= "" then
 			local img = Instance.new("ImageLabel")
 			img.Size = UDim2.fromScale(1, 1)
@@ -139,7 +139,7 @@ return function(deps)
 		if not m.tipH or m.tipH <= 0 then return end
 		local th = GuideLayout.tipH(it, w, m.tips)
 		if th > 0 then
-			D.tipTag(cell, { x = PAD, y = bottom - th - 6, w = w, h = th }, table.concat(GuideLayout.tipLines(it, m.tips), "\n"), Z + 3)
+			D.tipTag(cell, { x = PAD, y = bottom - th - 6, w = w, h = th }, it, m.tips, Z + 3)
 		end
 	end
 
@@ -163,7 +163,7 @@ return function(deps)
 		for i, step in ipairs(p.items) do
 			local r = GuideLayout.cellRect(p.plan, i)
 			local tile = D.parchment(host, r, "Tile", Z)
-			addPicture(tile, { x = math.floor((r.w - m.icon) / 2), y = 8, w = m.icon, h = m.icon }, step.iconKey and "guide_icons" or "tutorial_icons", step.iconKey or step.key, step.icon, Z + 2)
+			addPicture(tile, { x = math.floor((r.w - m.icon) / 2), y = 8, w = m.icon, h = m.icon }, step.iconKey and "guide_icons" or "tutorial_icons", step.iconKey or step.key, step.icon, Z + 2, step.iconKey)
 			if step.step then D.seal(tile, { x = 4, y = 4, w = 24, h = 24 }, step.step, Z + 4) end -- Your First Night: numbered wax seals
 			bottomTip(tile, r.w - 2 * PAD, r.h, step, m)
 			local y = 8 + m.icon + 4
@@ -193,13 +193,13 @@ return function(deps)
 
 	function drawers.pairs(host, p, L, GuideCard)
 		local m = p.plan.m
-		local SEAL, TIP = GuideLayout.SEAL, GuideLayout.TIP_ICON
+		local SEAL = GuideLayout.SEAL
 		local firstView = not glowedPages[cur]
 		glowedPages[cur] = true
 		for i, it in ipairs(p.items) do
 			local r = GuideLayout.cellRect(p.plan, i)
 			local cell = D.parchment(host, r, "PairRow", Z)
-			local top = math.floor((r.h - m.cardH) / 2)
+			local top = math.floor((m.mainH - m.cardH) / 2)
 			GuideCard.make(cell, it.before, m.cardW, m.cardH, Z + 3, { name = "BeforeCard" }).Position = UDim2.fromOffset(GuideLayout.PAD, top)
 			D.arrow(cell, { x = GuideLayout.PAD + m.cardW, y = top, w = GuideLayout.ARROW_W, h = m.cardH }, Z + 3)
 			local afterX = GuideLayout.PAD + m.cardW + GuideLayout.ARROW_W
@@ -209,14 +209,17 @@ return function(deps)
 			local nameW = m.textW - SEAL - 4
 			local nh = GuideLayout.textH(it.name, GuideLayout.NAME_SIZE, nameW)
 			local lh = GuideLayout.textH(it.line, GuideLayout.MIN_TEXT, m.textW)
-			local tipLines = GuideLayout.tipLines(it, p.plan.m.tips)
-			local bh = GuideLayout.tipH(it, m.textW, p.plan.m.tips)
 			local nameRow = math.max(nh, SEAL)
-			local y = math.max(2, math.floor((r.h - nameRow - lh - bh - 8) / 2))
+			local sideH = m.sideTipH or 0 -- short windows: the tip ribbon sits in the text column under the line
+			local y = math.max(2, math.floor((m.mainH - nameRow - lh - 4 - (sideH > 0 and sideH + 4 or 0)) / 2))
 			D.seal(cell, { x = m.textX, y = y, w = SEAL, h = SEAL }, (p.n - 1) * p.plan.perPage + i, Z + 3)
 			newLabel(cell, { x = m.textX + SEAL + 4, y = y, w = nameW, h = nameRow }, it.name, GuideLayout.NAME_SIZE, NAME_INK, true, nil, Enum.TextYAlignment.Center, Z + 3)
 			newLabel(cell, { x = m.textX, y = y + nameRow + 4, w = m.textW, h = lh }, it.line, GuideLayout.MIN_TEXT, INK, false, nil, nil, Z + 3)
-			D.tipTag(cell, { x = m.textX, y = y + nameRow + lh + 8, w = m.textW, h = bh }, table.concat(tipLines, "\n"), Z + 3)
+			bottomTip(cell, r.w - 2 * PAD, r.h, it, m)
+			if sideH > 0 then
+				local th = GuideLayout.tipH(it, m.textW, m.tips)
+				if th > 0 then D.tipTag(cell, { x = m.textX, y = y + nameRow + 4 + lh + 4, w = m.textW, h = th }, it, m.tips, Z + 3) end
+			end
 		end
 	end
 
@@ -257,7 +260,7 @@ return function(deps)
 					Enum.TextXAlignment.Center, Enum.TextYAlignment.Center, Z + 2)
 			end
 		end
-		if sc.tip then D.tipTag(host, sc.tip, table.concat(GuideLayout.tipLines(data), "\n"), Z + 2) end
+		if sc.tip then D.tipTag(host, sc.tip, data, nil, Z + 2) end
 		for i, row in ipairs(sc.rows) do
 			local e = data.explain[i]
 			local pill = newFrame(host, row.pill, Color3.fromRGB(e.color[1], e.color[2], e.color[3]), Z + 1, "Pill" .. e.key)
@@ -280,7 +283,7 @@ return function(deps)
 		stroke.Parent = frame
 		addPicture(frame, { x = 4, y = 4, w = sc.portrait.w - 8, h = sc.portrait.h - 8 }, "boss_rounds", data.boss and data.boss.id, "👑", Z + 2)
 		local t = sc.text
-		if sc.tip then D.tipTag(host, sc.tip, table.concat(GuideLayout.tipLines(data), "\n"), Z + 2) end
+		if sc.tip then D.tipTag(host, sc.tip, data, nil, Z + 2) end
 		local y = t.y
 		local nh = GuideLayout.textH(data.boss.name, 20, t.w)
 		newLabel(host, { x = t.x, y = y, w = t.w, h = nh }, data.boss.name, 20, GOLD, true, nil, nil, Z + 1)
@@ -330,7 +333,7 @@ return function(deps)
 		ps.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		ps.Parent = plate
 		addPicture(plate, { x = 6, y = 6, w = sc.plate.w - 12, h = sc.plate.h - 12 }, data.tagArt and data.tagArt[1], data.tagArt and data.tagArt[2], data.tagIcon, Z + 2)
-		if sc.tip then D.tipTag(host, sc.tip, table.concat(GuideLayout.tipLines(data), "\n"), Z + 2) end
+		if sc.tip then D.tipTag(host, sc.tip, data, nil, Z + 2) end
 		newLabel(host, sc.caption, data.caption, GuideLayout.MIN_TEXT, CREAM, true, Enum.TextXAlignment.Center, nil, Z + 1)
 		for i, row in ipairs(sc.rows) do
 			local t = data.tags[i]
@@ -484,7 +487,7 @@ return function(deps)
 		playClickSfx()
 		closeFinder()
 		local L = view.layout
-		local v = newFrame(howToPlayPanel, { x = PAD, y = L.title.h, w = L.panel.w - 2 * PAD, h = L.nav.y - L.title.h }, Color3.fromRGB(40, 30, 22), Z + 10, "GuideFinderView")
+		local v = newFrame(howToPlayPanel, GuideLayout.finderArea(L), Color3.fromRGB(40, 30, 22), Z + 10, "GuideFinderView")
 		roundCorner(v, 8)
 		v.Active = true -- taps never fall through to the page
 		local okF, Finder = pcall(function() return require(script.Parent.GuideFinder) end)
@@ -576,10 +579,10 @@ return function(deps)
 		titleLabel.Size = UDim2.fromOffset(head.title.w, head.title.h)
 		indicator.Position = UDim2.fromOffset(head.indicator.x, head.indicator.y)
 		indicator.Size = UDim2.fromOffset(head.indicator.w, head.indicator.h)
-		D.dots(howToPlayPanel, head.dots, p.of, p.n, Z + 4)
+		D.dots(howToPlayPanel, head.dots, p.of, p.n, Z + 7)
 		if banner and head.ribbon then
 			banner.set(p.topic)
-			D.ribbon(howToPlayPanel, head.ribbon, p.title .. (p.of > 1 and string.format("  %d/%d", p.n, p.of) or ""), Z + 4)
+			D.ribbon(howToPlayPanel, head.ribbon, p.title .. ((p.of > 1 and head.ribbonCount) and string.format("  %d/%d", p.n, p.of) or ""), Z + 7, head.ribbonSize)
 			titleLabel.Text = "How to Play"
 		else
 			titleLabel.Text = p.title .. (p.of > 1 and string.format("  %d/%d", p.n, p.of) or "")
@@ -704,7 +707,7 @@ return function(deps)
 		OverlayManager.closeAllExcept("howToPlay")
 		build()
 		-- the guide's own pictures (small icons and the topic scene banners) load now, when the guide opens: never at startup, not in the preload plan
-		task.spawn(function() pcall(function() ContentArt.preload({ { "guide_icons" }, { "guide_scenes" }, { "mark_badges" } }, "guide") end) end)
+		task.spawn(function() pcall(function() ContentArt.preload({ { "guide_icons" }, { "guide_scenes" }, { "guide_picks" }, { "mark_badges" } }, "guide") end) end)
 		cur = 1
 		jumpedFrom = nil
 		glowedPages = {}

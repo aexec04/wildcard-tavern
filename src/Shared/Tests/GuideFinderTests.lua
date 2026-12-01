@@ -43,7 +43,7 @@ table.insert(tests, { name = "GuideFinder: layout has no overlaps, stays inside 
 	local GF, GL = require(ENGINE.GuideFinder), require(ENGINE.GuideLayout)
 	expectTrue(GF.TEXT_SIZE >= 15 and GF.TITLE_SIZE >= 15, "text is 15 px or more")
 	for _, s in ipairs(SIZES) do
-		local body = GL.layout(s[1], s[2]).body
+		local body = GL.finderArea(GL.layout(s[1], s[2])) -- the area the live finder fills
 		local L = GF.layout(body.w, body.h)
 		local tag = s[1] .. "x" .. s[2]
 		expectTrue(#L.cells == #GF.Cards, tag .. " one rect per card")
@@ -53,7 +53,8 @@ table.insert(tests, { name = "GuideFinder: layout has no overlaps, stays inside 
 			expectTrue(a.x >= 0 and a.x + a.w <= body.w, tag .. " card " .. i .. " leaves the width")
 			expectTrue(a.y + a.h <= L.contentH, tag .. " card " .. i .. " leaves the canvas")
 			expectTrue(a.icon.x >= a.x and a.icon.x + a.icon.w <= a.x + a.w and a.icon.y >= a.y and a.icon.y + a.icon.h <= a.y + a.h, tag .. " icon " .. i .. " outside card")
-			expectTrue(a.text.x >= a.icon.x + a.icon.w and a.text.x + a.text.w <= a.x + a.w, tag .. " text " .. i .. " outside card or on icon")
+			expectTrue(a.text.x >= a.x and a.text.x + a.text.w <= a.x + a.w and a.text.y + a.text.h <= a.y + a.h, tag .. " text " .. i .. " outside card")
+			expectTrue(a.icon.x + a.icon.w <= a.text.x or a.text.x + a.text.w <= a.icon.x or a.icon.y + a.icon.h <= a.text.y or a.text.y + a.text.h <= a.icon.y, tag .. " text " .. i .. " is on the icon")
 			for j = i + 1, #L.cells do
 				local b = L.cells[j]
 				local apart = a.x + a.w <= b.x or b.x + b.w <= a.x or a.y + a.h <= b.y or b.y + b.h <= a.y

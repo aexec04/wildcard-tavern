@@ -27,18 +27,33 @@ M.STRIP_H = 56
 M.PLAQUE_H = 56 -- one topic plaque in the left noticeboard (a big icon and the topic name)
 M.TILE_ICON = 36 -- the icon on a plaque; 30 on the phone strip
 M.STRIP_ICON = 30
-M.BANNER_H = 64 -- the illustrated scene banner above a topic page (none on short landscape phones)
-M.RIBBON_H = 36
+M.BANNER_H_TALL = 130 -- the hero banner above a topic page on tall wide screens
+M.BANNER_H = 104 -- on medium screens (none on short landscape phones)
+M.BANNER_H_NARROW = 96 -- on portrait phones
+M.MEDAL = 72 -- the topic medallion on the left of the banner
+M.RIBBON_H = 44
+M.RIBBON_H_TALL = 52
 M.DOT = 10
 M.DOT_GAP = 6
 M.SEAL = 24 -- the numbered wax seal on a Before and After card
-M.TIP_ICON = 22 -- the lightbulb on a "Best when" tip tag
+M.TIP_ICON = 22 -- the lightbulb on a tip ribbon
+M.TIP_BADGE_W = 48 -- the WHEN / WITH label chip
+M.TIP_BADGE_H = 20
+M.TIP_PAD = 4
+M.TIP_ROW_H = 22 -- one single-line tip row; a row never wraps to more than 2 lines
 M.FINDER_SLOT = true -- the "Lost? Tap what confuses you" button (Client/GuideFinder opens from it); reserves L.finder
 M.FINDER_H = 48
 M.FINDER_W = 130
 M.ARROW_W = 30
 M.CARD_ASPECT = 1.45
 M.WIDE_PANEL = 700
+
+-- The picture a topic wears (plaque, banner medallion) until painted art exists: never a "?".
+M.TOPIC_EMOJI = {
+	basics = "🃏", firstnight = "🌅", hands = "♠️", scoringmath = "+×", garnishes = "🍯", specials = "✨", stamps = "🔖",
+	marks = "🏷️", patrons = "☕", recipes = "📜", counter = "🪙", boss = "👑", tags = "🎟️", controls = "⌨️",
+}
+function M.topicEmoji(id) return M.TOPIC_EMOJI[id] or "📖" end
 
 local function floor(n) return math.floor(n) end
 
@@ -52,24 +67,65 @@ function M.textH(text, size, w)
 	return M.lines(text, size, w) * (size + 4)
 end
 
--- ===== tip ribbons ("Best when" and "Best with"): the lines an item shows, and how tall the ribbon is =====
-local TIPS_ON = true -- planners drop the extra Best with line (and the tip on non-card cells) when a topic would not fit 3 pages
+-- ===== tip ribbons: a lightbulb and up to two short rows, a WHEN chip ("Best when") and a WITH chip ("Best with") =====
+local TIPS_ON = true -- planners drop the extra WITH row (and the tip on non-card cells) when a topic would not fit 3 pages
 
+-- Old reader: the raw lines (kept for callers that want the sentence form).
 function M.tipLines(it, withBestWith)
 	local out = {}
 	local first = it.best or (it.tip and ("Best when: " .. it.tip)) or nil
 	if first then out[#out + 1] = first end
-	if it.bestWith and withBestWith ~= false then out[#out + 1] = it.bestWith end
+	if type(it.bestWith) == "string" and it.bestWith:match("%S") and withBestWith ~= false then out[#out + 1] = it.bestWith end
+	return out
+end
+
+local function strip(s, lead)
+	s = tostring(s)
+	local rest = s:match("^" .. lead .. ":?%s*(.*)$")
+	rest = rest or s
+	return (rest:gsub("^%l", string.upper))
+end
+
+-- The rows a ribbon shows: { { tag = "WHEN", text }, { tag = "WITH", text } } (the label words are chips, not part of the text).
+function M.tipRows(it, withBestWith)
+	local rows = {}
+	local first = it.best and strip(it.best, "Best when") or it.tip and strip(it.tip, "Best when") or nil
+	if first then rows[#rows + 1] = { tag = "WHEN", text = first } end
+	if type(it.bestWith) == "string" and it.bestWith:match("%S") and withBestWith ~= false then rows[#rows + 1] = { tag = "WITH", text = strip(it.bestWith, "Best with") } end
+	return rows
+end
+
+-- Width a row's text may use inside a ribbon w wide: [pad][bulb][pad][chip][pad] text [pad].
+function M.tipTextW(w)
+	return w - (M.TIP_PAD + M.TIP_ICON + M.TIP_PAD + M.TIP_BADGE_W + 6 + M.TIP_PAD)
+end
+
+-- Exact ribbon geometry in ribbon coordinates (x, y from 0): { h, bulb, rows = { { tag, text, lines, y, h, badge, textRect } } }.
+-- Each row is 1 line, or 2 when it needs them; a longer text is cut with "..." (never 3 lines).
+function M.tipGeom(it, w, withBestWith)
+	local rows = M.tipRows(it, withBestWith)
+	if #rows == 0 then return { h = 0, rows = {} } end
+	local tw = M.tipTextW(w)
+	local out, y = { rows = {} }, M.TIP_PAD
+	for _, r in ipairs(rows) do
+		local n = math.min(2, M.lines(r.text, M.MIN_TEXT, tw))
+		local text = r.text
+		if M.lines(text, M.MIN_TEXT, tw) > 2 then text = TextFit.clip(text, tw * 2 / 1.12 - 8 * M.MIN_TEXT * 0.56, M.MIN_TEXT) end
+		local h = math.max(M.TIP_ROW_H, n * (M.MIN_TEXT + 4) + 3)
+		local bx = M.TIP_PAD + M.TIP_ICON + M.TIP_PAD
+		out.rows[#out.rows + 1] = { tag = r.tag, text = text, lines = n, y = y, h = h,
+			badge = { x = bx, y = y + floor((h - M.TIP_BADGE_H) / 2), w = M.TIP_BADGE_W, h = M.TIP_BADGE_H },
+			textRect = { x = bx + M.TIP_BADGE_W + 6, y = y, w = tw, h = h } }
+		y = y + h
+	end
+	out.h = y + M.TIP_PAD
+	out.bulb = { x = M.TIP_PAD, y = floor((out.h - M.TIP_ICON) / 2), w = M.TIP_ICON, h = M.TIP_ICON }
 	return out
 end
 
 -- Height of the ribbon for an item in a ribbon w wide (0 when the item has no tip).
 function M.tipH(it, w, withBestWith)
-	local lines = M.tipLines(it, withBestWith)
-	if #lines == 0 then return 0 end
-	local h = 6
-	for _, l in ipairs(lines) do h = h + M.textH(l, M.MIN_TEXT, w - M.TIP_ICON - 8) end
-	return h
+	return M.tipGeom(it, w, withBestWith).h
 end
 
 local function maxTipH(items, w)
@@ -106,8 +162,9 @@ function M.layout(vw, vh)
 		colX, colW, by = M.PAD, pw - 2 * M.PAD, midY + M.STRIP_H + M.GAP
 	end
 	if vh >= 560 then
-		L.banner = { x = colX, y = by, w = colW, h = M.BANNER_H }
-		by = by + M.BANNER_H + M.GAP
+		local bh = L.narrow and M.BANNER_H_NARROW or (vh >= 800 and M.BANNER_H_TALL or M.BANNER_H)
+		L.banner = { x = colX, y = by, w = colW, h = bh }
+		by = by + bh + M.GAP
 	end
 	L.body = { x = colX, y = by, w = colW, h = midY + midH - by }
 	return L
@@ -144,22 +201,51 @@ end
 
 function M.dotsW(n) return n * M.DOT + (n - 1) * M.DOT_GAP end
 
--- Header pieces in PANEL coordinates: the title label, the "Page n of m" text, the page dots and, with a banner, the parchment
--- title ribbon laid over it. The title band shows the topic name only when there is no banner.
+-- The topic medallion on the left of the banner, in PANEL coordinates (72 px, or less when the banner is shorter).
+function M.bannerMedal(b)
+	local ms = math.min(M.MEDAL, b.h - 16)
+	return { x = b.x + M.PAD, y = b.y + floor((b.h - ms) / 2), w = ms, h = ms }
+end
+
+-- Header pieces in PANEL coordinates: the title label, the "Page n of m" text, and with a banner the medallion, the big title
+-- ribbon (size = its text size, 20 to 30) and the page dots, all inside the banner. The title band shows the topic name only
+-- when there is no banner.
 function M.headRects(L, title, nDots)
 	local pw, dw = L.panel.w, M.dotsW(math.max(1, nDots))
 	local out = { indicator = { x = pw - M.PAD - 116, y = 0, w = 100, h = M.TITLE_H } }
 	if L.banner then
 		local b = L.banner
 		out.title = { x = M.PAD + 4, y = 0, w = out.indicator.x - M.PAD - 4 - 8, h = M.TITLE_H }
-		out.dots = { x = b.x + b.w - M.PAD - dw, y = b.y + floor((b.h - M.DOT) / 2), w = dw, h = M.DOT }
-		local rw = math.min(b.w - dw - 3 * M.PAD, math.max(160, floor(TextFit.width(title, 20) * 1.12) + 56))
-		out.ribbon = { x = b.x + M.PAD, y = b.y + floor((b.h - M.RIBBON_H) / 2), w = rw, h = M.RIBBON_H }
+		out.medal = M.bannerMedal(b)
+		out.dots = { x = b.x + b.w - M.PAD - dw, y = b.y + b.h - M.PAD - M.DOT, w = dw, h = M.DOT }
+		local rh = b.h >= 120 and M.RIBBON_H_TALL or M.RIBBON_H
+		local rx = out.medal.x + out.medal.w + M.PAD + 6
+		local maxW = b.x + b.w - M.PAD - 8 - rx
+		-- the largest text that fits: with the "1/2" page count when there is room, else the title alone (the dots show the page)
+		local size, rw, count = 20, maxW, false
+		local found = false
+		for sz = (b.h >= 120 and 30 or 26), 20, -1 do
+			for _, withCount in ipairs({ true, false }) do
+				local label = title .. ((withCount and nDots > 1) and "  9/9" or "")
+				local need = floor(TextFit.width(label, sz) * 1.12) + 24
+				if not found and need <= maxW then
+					size, rw, count, found = sz, math.max(160, need), withCount and nDots > 1, true
+				end
+			end
+		end
+		out.ribbon = { x = rx, y = b.y + floor((b.h - rh) / 2), w = math.min(rw, maxW), h = rh }
+		out.ribbonSize = size
+		out.ribbonCount = count
 	else
 		out.dots = { x = out.indicator.x - 8 - dw, y = floor((M.TITLE_H - M.DOT) / 2), w = dw, h = M.DOT }
 		out.title = { x = M.PAD + 4, y = 0, w = out.dots.x - 8 - M.PAD - 4, h = M.TITLE_H }
 	end
 	return out
+end
+
+-- The area the "Lost?" finder fills (panel coordinates): the whole panel between the title band and the nav buttons.
+function M.finderArea(L)
+	return { x = M.PAD, y = L.title.h, w = L.panel.w - 2 * M.PAD, h = L.nav.y - L.title.h }
 end
 
 -- Back, Next and Replay tutorial buttons in panel coordinates.
@@ -214,29 +300,48 @@ function M.pairMetrics(cardH, cellW)
 	return { cardH = cardH, cardW = cardW, pictW = pictW, textX = pictW, textW = cellW - pictW - M.PAD }
 end
 
-local function pairCellH(m, items)
+-- Before/After cells: the name, line and cards sit in the main block; the tip ribbon runs the full cell width along the bottom.
+-- When a topic cannot fit 3 pages that way (short landscape windows), a second kind of variant tucks the ribbon into the text
+-- column of a one column cell (m.sideTipH). The WITH row is dropped, never the WHEN row, when even that does not fit.
+local function pairText(m, items, nameLead)
 	local h = 0
 	for _, it in ipairs(items) do
-		-- the name sits beside the wax seal, the tip inside a ribbon tag with a lightbulb (8 px of tag padding)
-		local t = math.max(M.SEAL, M.textH(it.name, M.NAME_SIZE, m.textW - M.SEAL - 4)) + M.textH(it.line, M.MIN_TEXT, m.textW)
-			+ M.tipH(it, m.textW, TIPS_ON) + 8
+		local t = math.max(M.SEAL, M.textH(it.name, M.NAME_SIZE, m.textW - M.SEAL - 4)) + M.textH(it.line, M.MIN_TEXT, m.textW) + 8
 		if t > h then h = t end
 	end
-	return math.max(m.cardH + 12, h + 10)
+	return h
 end
 
 local function planPairs(L, items)
-	local tries = {}
+	local below, side = {}, {}
 	for _, ch in ipairs(CARD_H_VARIANTS) do
 		for _, cols in ipairs(L.narrow and { 1 } or { 2, 1 }) do
 			local cellW = floor((L.body.w - M.GAP * (cols - 1)) / cols)
 			local m = M.pairMetrics(ch, cellW)
 			if m.textW >= 120 then
-				tries[#tries + 1] = finish({ cols = cols, cellW = cellW, cellH = pairCellH(m, items), m = m }, L, #items)
+				local tipH = 0
+				for _, it in ipairs(items) do tipH = math.max(tipH, M.tipH(it, cellW - 2 * M.PAD, TIPS_ON)) end
+				m.tipH = tipH
+				m.mainH = math.max(m.cardH + 12, pairText(m, items) + 10)
+				below[#below + 1] = finish({ cols = cols, cellW = cellW, cellH = m.mainH + (tipH > 0 and tipH + 6 or 0), m = m }, L, #items)
+			end
+		end
+		do -- the ribbon in the text column of a one column cell
+			local cellW = L.body.w
+			local m = M.pairMetrics(ch, cellW)
+			if m.textW >= 200 then
+				local tipH = 0
+				for _, it in ipairs(items) do tipH = math.max(tipH, M.tipH(it, m.textW, TIPS_ON)) end
+				m.tipH, m.sideTipH = 0, tipH
+				local nameRow = 0
+				for _, it in ipairs(items) do nameRow = math.max(nameRow, math.max(M.SEAL, M.textH(it.name, M.NAME_SIZE, m.textW - M.SEAL - 4)) + 4 + M.textH(it.line, M.MIN_TEXT, m.textW)) end
+				m.mainH = math.max(m.cardH + 12, nameRow + (tipH > 0 and tipH + 4 or 0) + 6)
+				side[#side + 1] = finish({ cols = 1, cellW = cellW, cellH = m.mainH, m = m }, L, #items)
 			end
 		end
 	end
-	return chooseBest(tries)
+	for _, c in ipairs(side) do below[#below + 1] = c end
+	return chooseBest(below)
 end
 
 -- ===== Picture + text rows (Recipes, The Counter) =====

@@ -361,20 +361,27 @@ table.insert(tests, { name = "Guide cards: at four sizes each Before and After c
 			for i, it in ipairs(pg.items) do
 				local cell = GL.cellRect(plan, i)
 				local cw, ch = cell.w, cell.h
-				local top = math.floor((ch - m.cardH) / 2)
+				local top = math.floor((m.mainH - m.cardH) / 2)
 				local before = { x = GL.PAD, y = top, w = m.cardW, h = m.cardH }
 				local arrow = { x = GL.PAD + m.cardW, y = top, w = GL.ARROW_W, h = m.cardH }
 				local after = { x = GL.PAD + m.cardW + GL.ARROW_W, y = top, w = m.cardW, h = m.cardH }
 				local nameW = m.textW - GL.SEAL - 4
 				local nh, lh = GL.textH(it.name, GL.NAME_SIZE, nameW), GL.textH(it.line, GL.MIN_TEXT, m.textW)
-				local bh = GL.tipH(it, m.textW, plan.m.tips)
-				expectTrue(bh > 6, tag .. " " .. it.id .. " has a tip ribbon")
+				local sideH = m.sideTipH or 0
 				local row = math.max(nh, GL.SEAL)
-				local y = math.max(2, math.floor((ch - row - lh - bh - 8) / 2))
+				local y = math.max(2, math.floor((m.mainH - row - lh - 4 - (sideH > 0 and sideH + 4 or 0)) / 2))
 				local seal = { x = m.textX, y = y, w = GL.SEAL, h = GL.SEAL }
 				local name = { x = m.textX + GL.SEAL + 4, y = y, w = nameW, h = row }
 				local line = { x = m.textX, y = y + row + 4, w = m.textW, h = lh }
-				local tip = { x = m.textX, y = y + row + lh + 8, w = m.textW, h = bh }
+				local tip, bh
+				if sideH > 0 then -- short windows: the ribbon sits in the text column
+					bh = GL.tipH(it, m.textW, plan.m.tips)
+					tip = { x = m.textX, y = y + row + 4 + lh + 4, w = m.textW, h = bh }
+				else -- the ribbon runs the full cell width along the bottom
+					bh = GL.tipH(it, cw - 2 * GL.PAD, plan.m.tips)
+					tip = { x = GL.PAD, y = ch - bh - 6, w = cw - 2 * GL.PAD, h = bh }
+				end
+				expectTrue(bh > 6, tag .. " " .. it.id .. " has a tip ribbon")
 				local parts = { before = before, arrow = arrow, after = after, seal = seal, name = name, line = line, tip = tip }
 				local names, list = {}, {}
 				for k, v in pairs(parts) do names[#names + 1] = k; list[#list + 1] = v end
@@ -438,6 +445,147 @@ table.insert(tests, { name = "Guide art and motion: guide_scenes is registered l
 	expectTrue(GS.timing("guideTurn", false, true) == 0 and GS.timing("guideGlow", false, true) == 0, "Calm mode: no page turn, no glow")
 	expectTrue(math.abs(GS.timing("guideTurn", true, false) - 0.12) < 1e-9, "Fast Forward divides the page turn by 1.5")
 	expectTrue(GS.timing("guideGlow", false, false) > 0, "the glow has a duration")
+end })
+
+-- ===== hero banner, tip ribbon rows and guide_picks art (the same layout functions Client/HowToPlay and Client/GuideDecor draw) =====
+local BANNER_SIZES = { { 390, 844 }, { 844, 390 }, { 1280, 720 }, { 1920, 1080 } }
+
+table.insert(tests, { name = "Guide hero banner: about 130 px tall on tall screens, a 72 px medallion, a big ribbon title and the dots inside it, nothing overlapping, at 390x844, 844x390, 1280x720 and 1920x1080", fn = function()
+	local GT, GL, TF = require(ENGINE.GuideTopics), require(ENGINE.GuideLayout), require(ENGINE.TextFit)
+	for _, s in ipairs(BANNER_SIZES) do
+		local W, H = s[1], s[2]
+		local tag = W .. "x" .. H
+		local view = GT.pages(W, H)
+		local L = view.layout
+		if H < 560 then
+			expectTrue(L.banner == nil, tag .. " short windows have no banner")
+		else
+			local b = L.banner
+			expectTrue(b ~= nil, tag .. " has a banner")
+			if W == 1920 then expectTrue(b.h == 130, tag .. " tall screens get a 130 px hero banner, got " .. b.h) end
+			expectTrue(b.h >= 96, tag .. " banner is at least 96 px tall")
+			expectTrue(not overlap(b, L.body) and b.y + b.h <= L.body.y, tag .. " the body starts under the banner")
+			expectTrue(not overlap(b, L.index), tag .. " the banner stays clear of the index")
+			for _, topic in ipairs(GT.Topics) do
+				local pg = view.pages[view.firstPage[topic.id]]
+				local head = GL.headRects(L, pg.title, pg.of)
+				local ttag = tag .. " " .. topic.id
+				local m, r, d = head.medal, head.ribbon, head.dots
+				expectTrue(m and r and d, ttag .. " banner pieces")
+				expectTrue(m.w >= 72 and m.w == m.h, ttag .. " medallion is 72 px, got " .. m.w)
+				for nm, p in pairs({ medal = m, ribbon = r, dots = d }) do
+					expectTrue(p.x >= b.x and p.y >= b.y and p.x + p.w <= b.x + b.w and p.y + p.h <= b.y + b.h, ttag .. " " .. nm .. " inside the banner")
+				end
+				expectTrue(not overlap(m, r) and not overlap(m, d) and not overlap(r, d), ttag .. " medallion, ribbon and dots overlap")
+				expectTrue(r.x >= m.x + m.w, ttag .. " the ribbon sits right of the medallion")
+				expectTrue(head.ribbonSize >= 20 and head.ribbonSize <= 30, ttag .. " ribbon text size " .. tostring(head.ribbonSize))
+				expectTrue(r.h >= 44, ttag .. " ribbon height")
+				expectTrue(TF.width(pg.title, head.ribbonSize) * 1.12 + 20 <= r.w, ttag .. " ribbon fits the title")
+				if b.h >= 120 then expectTrue(head.ribbonSize >= 24 or W < 700, ttag .. " big ribbon text on a tall banner") end
+			end
+		end
+	end
+end })
+
+table.insert(tests, { name = "Guide finder: picture first, 64 px icons, 16 px labels, 2 to 3 rows filling the height on tall screens, a subtitle, 44 px taps and no overlaps at 390x844, 844x390, 1280x720 and 1920x1080", fn = function()
+	local GF, GL, GT, TF = require(ENGINE.GuideFinder), require(ENGINE.GuideLayout), require(ENGINE.GuideTopics), require(ENGINE.TextFit)
+	expectTrue(GF.SUBTITLE == "Tap the one that sounds like you", "subtitle line under the title")
+	expectTrue(GF.ICON == 64 and GF.TEXT_SIZE == 16 and GF.SUB_SIZE >= 15 and GF.TITLE_SIZE >= 15, "icon 64, label 16, other text 15 or more")
+	for _, s in ipairs(BANNER_SIZES) do
+		local W, H = s[1], s[2]
+		local tag = W .. "x" .. H
+		local A = GL.finderArea(GL.layout(W, H))
+		local L = GF.layout(A.w, A.h)
+		local pw, ph = A.w, A.h
+		expectTrue(#L.cells == #GF.Cards, tag .. " one rect per card")
+		expectTrue(L.title.y + L.title.h <= L.subtitle.y and L.subtitle.y + L.subtitle.h <= L.cells[1].y, tag .. " title, subtitle, then cards")
+		expectTrue(L.subtitle.h >= GF.SUB_SIZE + 4 and L.title.h >= GF.TITLE_SIZE + 4, tag .. " title and subtitle rows fit their text")
+		for i, a in ipairs(L.cells) do
+			expectTrue(a.w >= 44 and a.h >= 44, tag .. " card " .. i .. " is a 44 px tap target")
+			expectTrue(a.icon.w == 64 and a.icon.h == 64, tag .. " card " .. i .. " icon is 64 px")
+			expectTrue(a.x >= 0 and a.x + a.w <= pw and a.y + a.h <= L.contentH, tag .. " card " .. i .. " inside the canvas")
+			expectTrue(inside({ x = a.icon.x - a.x, y = a.icon.y - a.y, w = a.icon.w, h = a.icon.h }, a.w, a.h), tag .. " icon " .. i .. " inside its card")
+			expectTrue(inside({ x = a.text.x - a.x, y = a.text.y - a.y, w = a.text.w, h = a.text.h }, a.w, a.h), tag .. " text " .. i .. " inside its card")
+			expectTrue(not overlap(a.icon, a.text), tag .. " icon and label " .. i .. " overlap")
+			expectTrue(GL.textH(GF.Cards[i].label, GF.TEXT_SIZE, a.text.w) <= a.text.h + 4, tag .. " label " .. i .. " fits its box")
+			for j = i + 1, #L.cells do expectTrue(not overlap(a, L.cells[j]), tag .. " cards " .. i .. " and " .. j .. " overlap") end
+		end
+		if H >= 700 and W >= 700 then
+			expectTrue(L.rows >= 2 and L.rows <= 3, tag .. " 2 to 3 rows tall, got " .. L.rows)
+			expectTrue(L.mode == "top" and L.cellH >= 120, tag .. " picture on top, tall cards (" .. L.mode .. " " .. L.cellH .. ")")
+			expectTrue(not L.scrolls, tag .. " no scrolling on a tall screen")
+			expectTrue(L.contentH >= ph - 50, tag .. " the cards fill the height (" .. L.contentH .. " of " .. ph .. ")")
+		end
+		expectTrue(L.scrolls == (L.contentH > ph), tag .. " scroll flag")
+	end
+end })
+
+local function checkTipGeom(it, w, withBest, tag)
+	local GL, TF = require(ENGINE.GuideLayout), require(ENGINE.TextFit)
+	local g = GL.tipGeom(it, w, withBest)
+	expectTrue(g.h > 0 and #g.rows >= 1 and #g.rows <= 2, tag .. " one or two rows")
+	expectTrue(g.rows[1].tag == "WHEN" and (g.rows[2] == nil or g.rows[2].tag == "WITH"), tag .. " WHEN first, then WITH")
+	local box = { x = 0, y = 0, w = w, h = g.h }
+	expectTrue(inside(g.bulb, w, g.h), tag .. " lightbulb inside the ribbon")
+	local prevBottom = 0
+	for _, r in ipairs(g.rows) do
+		expectTrue(r.lines >= 1 and r.lines <= 2, tag .. " row is never 3 lines")
+		expectTrue(TF.lines(r.text, GL.MIN_TEXT, r.textRect.w / 1.12) <= 2, tag .. " row text wraps to 2 lines at most: " .. r.text)
+		expectTrue(not r.text:find("^Best"), tag .. " the label word lives on the chip, not in the text")
+		expectTrue(r.badge.w >= TF.width(r.tag, GL.MIN_TEXT) and r.badge.h >= GL.MIN_TEXT + 4, tag .. " chip fits its label at 15 px")
+		expectTrue(inside(r.badge, w, g.h) and inside(r.textRect, w, g.h), tag .. " row inside the ribbon")
+		expectTrue(not overlap(r.badge, r.textRect) and not overlap(r.badge, g.bulb) and not overlap(r.textRect, g.bulb), tag .. " chip, text and bulb overlap")
+		expectTrue(r.textRect.h >= r.lines * (GL.MIN_TEXT + 4), tag .. " text box holds its lines")
+		expectTrue(r.y >= prevBottom, tag .. " rows overlap")
+		prevBottom = r.y + r.h
+		expectTrue(not r.text:find("\226\128\148"), "no em dashes")
+	end
+	expectTrue(prevBottom <= g.h, tag .. " rows end inside the ribbon")
+end
+
+table.insert(tests, { name = "Guide tip ribbons: WHEN and WITH are separate chip rows with a lightbulb, 15 px text, at most 2 wrapped lines each, inside the ribbon on every page of every topic at four sizes", fn = function()
+	local GT, GL = require(ENGINE.GuideTopics), require(ENGINE.GuideLayout)
+	local checked, withRows = 0, 0
+	for _, s in ipairs(BANNER_SIZES) do
+		local W, H = s[1], s[2]
+		local view = GT.pages(W, H)
+		for _, pg in ipairs(view.pages) do
+			local m, tag = pg.plan.m, W .. "x" .. H .. " " .. pg.topic
+			if pg.kind == "tiles" or pg.kind == "list" or pg.kind == "hands" or pg.kind == "pairs" then
+				for i, it in ipairs(pg.items) do
+					local cw = GL.cellRect(pg.plan, i).w
+					local w = (m.sideTipH or 0) > 0 and m.textW or (cw - 2 * GL.PAD)
+					if (m.tipH or 0) > 0 or (m.sideTipH or 0) > 0 then
+						checkTipGeom(it, w, m.tips, tag .. " " .. tostring(it.id or it.key))
+						checked = checked + 1
+						if #GL.tipRows(it, m.tips) == 2 then withRows = withRows + 1 end
+					end
+				end
+			elseif pg.kind == "patrons" or pg.kind == "boss" or pg.kind == "tags" then
+				local sc = GL.scene(pg.kind, view.layout, pg.items[1])
+				if sc.tip then checkTipGeom(pg.items[1], sc.tip.w, nil, tag .. " scene"); checked = checked + 1 end
+			end
+		end
+	end
+	expectTrue(checked > 40, "many ribbons checked (" .. checked .. ")")
+	expectTrue(withRows > 10, "WITH rows appear on many ribbons (" .. withRows .. ")")
+end })
+
+table.insert(tests, { name = "Guide art: guide_picks is registered like guide_scenes, its keys are topic_<id>, step_<key> or finder_<id>, never in the preload plan; every topic has an emoji fallback", fn = function()
+	local GT, CA, GF, GL = require(ENGINE.GuideTopics), require(ENGINE.ContentArt), require(ENGINE.GuideFinder), require(ENGINE.GuideLayout)
+	expectTrue(type(CA.guide_picks) == "table" and CA.guide_picks == require(ENGINE.GuidePickArt), "guide_picks maps to GuidePickArt")
+	local want = {}
+	for _, t in ipairs(GT.Topics) do
+		want["topic_" .. t.id] = true
+		expectTrue(GL.TOPIC_EMOJI[t.id] and GL.TOPIC_EMOJI[t.id] ~= "" and GL.TOPIC_EMOJI[t.id] ~= "?", "topic " .. t.id .. " has an emoji fallback")
+	end
+	expectTrue(GL.topicEmoji("firstnight") == "\240\159\140\133", "Your First Night wears a sunrise")
+	expectTrue(GL.topicEmoji("scoringmath") ~= "?" and GL.topicEmoji("scoringmath") ~= GL.topicEmoji("nope") and GL.topicEmoji("scoringmath") ~= "\240\159\147\150", "Scoring Math wears a math symbol")
+	for _, st in ipairs(GT.FirstNightSteps) do want[st.icon] = true; expectTrue(st.icon:find("^step_") and st.emoji, "step " .. st.key .. " has a step_ key and emoji") end
+	for _, c in ipairs(GF.Cards) do want["finder_" .. c.id] = true end
+	for key in pairs(CA.guide_picks) do expectTrue(want[key], "guide_picks key " .. key .. " is not a topic, step or finder card") end
+	for _, k in ipairs(CA.planKeys()) do expectTrue(k[1] ~= "guide_picks", "guide pictures must not load at startup") end
+	expectTrue(CA.getImageId("guide_picks", "topic_basics") == nil or type(CA.getImageId("guide_picks", "topic_basics")) == "string", "lookup is safe")
 end })
 
 return tests

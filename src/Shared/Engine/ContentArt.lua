@@ -66,6 +66,7 @@ local ContentArt = {
 	mark_badges  = require(Engine:WaitForChild("MarkBadgeArt")),      -- keyed by Card.Marks id (corner badge of a marked card; the drawn letter badge is the fallback)
 	guide_icons  = require(Engine:WaitForChild("GuideIconArt")),      -- skip_plate, tag_<Tags id>, counter_reroll, counter_next (How to Play guide; loaded when the guide opens, never in the preload plan; the emoji or drawn shape is the fallback)
 	guide_scenes = require(Engine:WaitForChild("GuideSceneArt")),     -- keyed by How to Play topic id: one wide 1536x1024 banner per topic, scene in the middle band (loaded when the guide opens, never in the preload plan)
+	guide_picks  = require(Engine:WaitForChild("GuidePickArt")),      -- topic_<topic id>, step_<key>, finder_<card id>: the How to Play medallions, First Night pictures and finder icons (loaded when the guide opens, never in the preload plan; the older icon, then the emoji, is the fallback)
 	boon_icons   = require(Engine:WaitForChild("BoonIconArt")),       -- keyed by NightBoons id (boon pick cards, boon chip); emoji until an id is recorded
 	boss_rule_icons = require(Engine:WaitForChild("BossRuleIconArt")), -- keyed by BossRounds id: painted 128 px rule icons (rule chip, Boss card); the drawn badge in Engine/BossRuleIcons is the fallback
 	menu_scene   = require(Engine:WaitForChild("MenuSceneArt")),      -- menu_wall_far, menu_counter, menu_item_*, scrolls, seals (Menu tavern)
