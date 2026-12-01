@@ -286,6 +286,7 @@ function TavernKit.painted(host, piece)
 	end
 	img.Parent = host.Parent
 	paintOf[host] = img
+	host:SetAttribute("PaintState", "loading") -- loading, then loaded or failed: a plate that draws its own flat stand-in reads this
 	fit()
 	flatOff(true)
 	host.BackgroundTransparency = 1
@@ -307,6 +308,7 @@ function TavernKit.painted(host, piece)
 			decided = true
 		end)
 		while not decided do task.wait(0.1) end
+		if img.Parent and paintOf[host] == img then host:SetAttribute("PaintState", (loaded or img.IsLoaded) and "loaded" or "failed") end
 		if img.Parent and not loaded and not img.IsLoaded then
 			warn("[PaintedKit] " .. piece .. " did not load (" .. tostring(def.art) .. "), flat look kept")
 			img:Destroy()

@@ -199,6 +199,7 @@ function PlayPlates.apply(actionFrame, placement, imageId)
 		if c:IsA("TextLabel") then caption = c end
 	end
 	local on = placement ~= nil and type(imageId) == "string" and imageId ~= ""
+	if toggle then toggle:SetAttribute("Plated", on or nil) end -- a painted plate behind the toggle: no pill track, ring or divider over it (SortToggle)
 	for _, c in ipairs({ sortFrame, play, discard }) do c:SetAttribute("PlatePainted", on or nil) end
 
 	if not on then

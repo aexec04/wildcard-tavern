@@ -15,6 +15,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HudStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("HudStyle"))
 local HudTheme = require(script.Parent.HudTheme)
+local PlateRules = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("SortPlateRules"))
 
 local SortToggle = {}
 SortToggle.TEXT_SIZE = 18 -- Fondamento draws small; 16 read as about 13 px. Never below 15.
@@ -100,10 +101,14 @@ function SortToggle.build(parent, onPick)
 		local flat = frame:GetAttribute("Flat") == true
 		-- Split (Gameplay v2): no shared track; each half is its own brown plate with a gold edge (TavernKit secondary look)
 		local split = frame:GetAttribute("Split") == true
-		outer.Visible = not flat and not split
-		divider.Visible = not flat and not split
-		frame.BackgroundTransparency = split and 1 or 0
-		inner.Enabled = not split
+		-- Plated (PlayPlates): one painted plate carries the toggle on its face. The chip chrome (track, ring, divider) belongs to the
+		-- unplated, unsplit pill only (Engine/SortPlateRules.chip): a plate with a bar through it was the divider drawn over the picture
+		local plated = frame:GetAttribute("Plated") == true
+		local chip = PlateRules.chip({ split = split, flat = flat, plated = plated })
+		outer.Visible = chip.ring
+		divider.Visible = chip.divider
+		frame.BackgroundTransparency = chip.track and 0 or 1
+		inner.Enabled = chip.track
 		frame.BackgroundColor3 = c3(p.fill)
 		inner.Color = c3(p.inner)
 		os.Color = c3(p.outer)
@@ -128,7 +133,9 @@ function SortToggle.build(parent, onPick)
 				tc = lum > 0.5 and Color3.fromRGB(38, 24, 12) or Color3.fromRGB(246, 232, 200)
 			end
 			if split then tc = Color3.fromRGB(246, 232, 200) end -- cream lettering on dark wood, well over 4.5:1
-			if velvet then tc = c3(on and velvet.litText or velvet.text) end -- the set's own text colour, 4.5:1 on its fill			b.TextColor3 = tc
+			if velvet then tc = c3(on and velvet.litText or velvet.text) end -- the set's own text colour, 4.5:1 on its fill
+			if split then tc = c3(PlateRules.wordColor(on)) end -- the word is cream, gold when picked: one frame carries the pick, not a second edge
+			if split then b.TextColor3 = tc end -- the shared pill keeps its own lettering colours (the painted plates take the cream and gold words)
 			local pick = b:FindFirstChild("PickLine")
 			if not pick then
 				pick = Instance.new("UIStroke")
@@ -138,14 +145,17 @@ function SortToggle.build(parent, onPick)
 				pick.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 				pick.Parent = b
 			end
-			pick.Enabled = on or split
+			local pr = PlateRules.plate(split, b:GetAttribute("PaintState"), on)
+			pick.Enabled = pr.pickLine
 			pick.Color = split and (on and Color3.fromRGB(255, 214, 102) or Color3.fromRGB(150, 110, 50)) or Color3.fromRGB(214, 176, 92)
 			pick.Thickness = split and 1.5 or 1
+			if split and b:GetAttribute("SortChromeBuilt") then b.BackgroundTransparency = 1 end -- the plate (picture or LoadFill) is the fill
 			b.TextStrokeColor3 = Color3.fromRGB(20, 12, 6)
 			b.TextStrokeTransparency = 1
 		end
 	end
 	for key, b in pairs({ rank = rank, suit = suit }) do
+		b:GetAttributeChangedSignal("PaintState"):Connect(function() paint() end)
 		b.MouseEnter:Connect(function() hoverKey = key paint() end)
 		b.MouseLeave:Connect(function() if hoverKey == key then hoverKey = nil end paint() end)
 		b.MouseButton1Click:Connect(function() onPick(key) end)
@@ -155,6 +165,7 @@ function SortToggle.build(parent, onPick)
 	end)
 	frame:GetAttributeChangedSignal("Flat"):Connect(paint)
 	frame:GetAttributeChangedSignal("Split"):Connect(paint)
+	frame:GetAttributeChangedSignal("Plated"):Connect(paint)
 	paint()
 
 	return {

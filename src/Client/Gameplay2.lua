@@ -257,17 +257,16 @@ function M.install(deps)
 		end
 	end)
 
+	local SortChrome = require(script.Parent.SortPlateChrome)
 	local function sortChrome(toggle, on)
 		on = Layout.sortChromeShown(on)
 		for _, nm in ipairs({ "SortRank", "SortSuit" }) do
-			local b = toggle and toggle:FindFirstChild(nm)
-			if b then
-				for _, kn in ipairs({ "KitIcon", "KitLabel", "GoldFrame", "GoldInner" }) do local kc = b:FindFirstChild(kn); if kc then kc.Visible = on end end
-			end
+			SortChrome.show(toggle and toggle:FindFirstChild(nm), on)
 		end
 	end
 
-	-- the real Rank and Suit buttons live inside the hub's SortToggle; Gameplay v2 draws each as its own brown plate
+	-- the real Rank and Suit buttons live inside the hub's SortToggle; Gameplay v2 draws each as its own plate (Client/SortPlateChrome:
+	-- the painted plate alone once loaded, one flat dark plate while it loads), icon then word side by side
 	local function splitSort(toggle, r)
 		toggle:SetAttribute("Split", true)
 		toggle.Size = UDim2.fromOffset(r.sortSuit.x + r.sortSuit.w - r.sortRank.x, r.sortRank.h)
@@ -279,42 +278,10 @@ function M.install(deps)
 				b.Size = UDim2.fromOffset(want.w, want.h)
 				b.Position = UDim2.fromOffset(want.x - r.sortRank.x, 0)
 				b.ZIndex = Z_BTN
-				if not painted[nm] then -- dark wood face (reference: carved brown like Discard, cream text, gold icon and edge): a flat plate, no picture
+				if not painted[nm] then
 					painted[nm] = true
-					pcall(function()
-						if not b:FindFirstChildOfClass("UICorner") then local uc = Instance.new("UICorner"); uc.CornerRadius = UDim.new(0, 8); uc.Parent = b end
-						Kit.paintedButton(b, "secondary") -- the equipped Card Set's dark plate under the glyph, same as Discard
-						if b:IsA("TextButton") then b.TextColor3 = Color3.fromRGB(250, 240, 220); b.TextTransparency = 0; b.TextStrokeTransparency = 0.6; b.TextStrokeColor3 = Color3.fromRGB(20, 12, 6) end -- cream word on the dark plate (was dark on dark)
-						local ic = Kit.icon(b, nm == "SortRank" and "bars" or "spade", 0.2)
-						local ink = Color3.fromRGB(240, 196, 92) -- gold glyph on the dark wood
-						if ic and ic:IsA("ImageLabel") then -- the painted icon sits on a dark disc: keep its box (the layout moves it) and draw a bare dark glyph in it
-							ic.ImageTransparency = 1
-							if nm == "SortRank" then
-								for i, wf in ipairs({ 1, 0.7, 0.45 }) do
-									local bar = Instance.new("Frame"); bar.Name = "GlyphBar"; bar.BorderSizePixel = 0; bar.Active = false; bar.BackgroundColor3 = ink
-									bar.Size = UDim2.fromScale(0.8 * wf, 0.16); bar.Position = UDim2.fromScale(0.1, 0.16 + (i - 1) * 0.27); bar.ZIndex = Z_BTN + 1; bar.Parent = ic
-								end
-							else
-								local g = Instance.new("TextLabel"); g.Name = "GlyphSpade"; g.BackgroundTransparency = 1; g.Size = UDim2.fromScale(1, 1); g.Text = utf8.char(0x2660)
-								g.Font = Enum.Font.GothamBold; g.TextScaled = true; g.TextColor3 = ink; g.TextStrokeTransparency = 1; g.ZIndex = Z_BTN + 1; g.Active = false; g.Parent = ic
-							end
-						end
-						-- the ornate gold edge (same family as Target and Tips) drawn ABOVE the wood face: outer gold ring, thin dark gold inner line, four corner diamonds
-						local gf = Instance.new("Frame"); gf.Name = "GoldFrame"; gf.BackgroundTransparency = 1; gf.BorderSizePixel = 0; gf.Active = false
-						gf.Size = UDim2.fromScale(1, 1); gf.ZIndex = Z_BTN + 2; gf.Parent = b
-						local gc = Instance.new("UICorner"); gc.CornerRadius = UDim.new(0, 8); gc.Parent = gf
-						local gs = Instance.new("UIStroke"); gs.Thickness = 2; gs.Color = Color3.fromRGB(176, 134, 56); gs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; gs.Parent = gf
-						local gi = Instance.new("Frame"); gi.Name = "GoldInner"; gi.BackgroundTransparency = 1; gi.BorderSizePixel = 0; gi.Active = false
-						gi.Size = UDim2.new(1, -10, 1, -10); gi.Position = UDim2.fromOffset(5, 5); gi.ZIndex = Z_BTN + 2; gi.Parent = gf
-						local gic = Instance.new("UICorner"); gic.CornerRadius = UDim.new(0, 5); gic.Parent = gi
-						local gis = Instance.new("UIStroke"); gis.Thickness = 1; gis.Color = Color3.fromRGB(120, 88, 40); gis.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; gis.Parent = gi
-						for _, cx in ipairs({ 0, 1 }) do for _, cy in ipairs({ 0, 1 }) do
-							local d = Instance.new("Frame"); d.Name = "GoldDiamond"; d.BorderSizePixel = 0; d.Active = false; d.Rotation = 45; d.AnchorPoint = Vector2.new(0.5, 0.5)
-							d.Size = UDim2.fromOffset(7, 7); d.Position = UDim2.new(cx, cx == 0 and 4 or -4, cy, cy == 0 and 4 or -4); d.BackgroundColor3 = Color3.fromRGB(240, 196, 92); d.ZIndex = Z_BTN + 3; d.Parent = gf
-						end end
-					end)
+					pcall(SortChrome.dress, b, nm, Z_BTN, Kit, function(plate) require(script.Parent.SortPlateGroup).attach(plate) end)
 				end
-				pcall(function() require(script.Parent.SortPlateGroup).attach(b) end) -- icon then word, never the glyph over the word
 			end
 		end
 		sortChrome(toggle, true)
@@ -992,7 +959,7 @@ function M.install(deps)
 			end
 			if game:GetService("RunService"):IsStudio() and lastState and lastState.phase ~= "playing" then -- Studio only: no gold frame may stay lit off the table
 				for _, d in ipairs(deps.actionFrame:GetDescendants()) do
-					if (d.Name == "GoldFrame" or d.Name == "GoldInner") and d.Visible then warn("[SortChrome] visible off the table: " .. d:GetFullName()) end
+					if (d.Name == "GoldFrame" or d.Name == "LoadFill") and d.Visible then warn("[SortChrome] visible off the table: " .. d:GetFullName()) end
 				end
 			end
 			-- the "TARGET CLEARED!" shout of the last hand must not hang over the Counter

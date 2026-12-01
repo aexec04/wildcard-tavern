@@ -34327,7 +34327,7 @@ table.insert(tests, { name = "Painted UI kit: every piece has an uploaded id, sl
 	expectTrue(kit:find("ImagePreload.run", 1, true) and kit:find("flatBg", 1, true), "a picture that does not load brings the flat look back")
 	expectTrue(not kit:find("if img.Parent and not img.IsLoaded then", 1, true), "IsLoaded alone never decides: it reads false for a hidden screen and would drop the picture")
 	expectTrue(kit:find("Transparency = NumberSequence", 1, true) == nil, "no Transparency gradients")
-	local g2 = read("src/Client/Gameplay2.lua")
+	local g2 = read("src/Client/Gameplay2.lua") .. read("src/Client/SortPlateChrome.lua") -- the Rank and Suit icons are dressed by SortPlateChrome
 	for _, piece in ipairs({ "wh_target", "wh_score", "wh_scroll" }) do expectTrue(g2:find('"' .. piece .. '"', 1, true) ~= nil, "the table HUD uses " .. piece) end
 	expectTrue(g2:find("paintedButton(deps.playButton", 1, true) ~= nil and g2:find("paintedButton(deps.discardButton", 1, true) ~= nil, "the table HUD buttons use the per set plate path")
 	for _, icon in ipairs({ "bulb", "bars", "spade" }) do expectTrue(g2:find('"' .. icon .. '"', 1, true) ~= nil, "the table HUD draws the " .. icon .. " icon") end
@@ -35174,7 +35174,7 @@ table.insert(tests, { name = "Counter after a win: summary plate clear of the ge
 	if not io then return end
 	local function read(path) local f = assert(io.open(path, "r")); local c = f:read("a"); f:close(); return c end
 	local g = read("src/Client/Gameplay2.lua")
-	assert(g:find('sortChrome(k, false)', 1, true) and g:find('"KitIcon", "KitLabel", "GoldFrame", "GoldInner"', 1, true), "restore hides the Rank and Suit icon, word and gold frames")
+	assert(g:find('sortChrome(k, false)', 1, true) and read("src/Client/SortPlateChrome.lua"):find('{ "KitIcon", "KitLabel" }', 1, true) and read("src/Client/SortPlateChrome.lua"):find('"LoadFill"', 1, true), "restore hides the Rank and Suit icon, word and gold frames")
 	assert(read("src/Client/ShopPurse.lua"):find('"wh_target"', 1, true) and read("src/Client/ShopPurse.lua"):find('"bulb"', 1, true), "Tips pill is the painted table plate with the bulb")
 end })
 
@@ -38777,8 +38777,8 @@ table.insert(tests, { name = "Table fixes (live pass): Speaker and Pause at the 
 	expectTrue(q.speaker.y >= 44 and q.speaker.y + q.speaker.h / 2 < 120, "starts at y 44 or lower, under Roblox's core buttons")
 	expectTrue(SP.CAP_H == 30 and SP.NUMERAL == 54 and SP.CAP_H + SP.NUMERAL + 2 * SP.PAD >= 96, "plate content is about 100 px")
 	if not io then return end
-	local g2 = io.open("src/Client/Gameplay2.lua"):read("*a")
-	for _, w in ipairs({ '"GoldFrame"', '"GoldDiamond"', '"GlyphBar"', '"GlyphSpade"', 'ImageTransparency = 1', '<font size="%d"><b>%s</b></font>', '<font size="%d">%s</font>', 'avail * 0.55', 'Style.rgb("gold")' }) do
+	local g2 = io.open("src/Client/Gameplay2.lua"):read("*a") .. io.open("src/Client/SortPlateChrome.lua"):read("*a") -- plates are dressed by SortPlateChrome
+	for _, w in ipairs({ '"GoldFrame"', '"LoadFill"', '"GlyphBar"', '"GlyphSpade"', 'ImageTransparency = 1', '<font size="%d"><b>%s</b></font>', '<font size="%d">%s</font>', 'avail * 0.55', 'Style.rgb("gold")' }) do
 		expectTrue(g2:find(w, 1, true) ~= nil, w .. " is in the live table")
 	end
 end })
@@ -39135,7 +39135,8 @@ table.insert(tests, { name = "Table: Rank and Suit edge is a thin 2 px gold line
 	end
 	if not io then return end
 	local f = io.open("src/Client/Gameplay2.lua", "r"); local src = f:read("a"); f:close()
-	expectTrue(src:find("gs.Thickness = 2;", 1, true) ~= nil and src:find("gs.Thickness = 4", 1, true) == nil, "Rank and Suit outer gold line is 2 px")
+	local fc = io.open("src/Client/SortPlateChrome.lua", "r"); local chrome = fc:read("a"); fc:close() -- the flat Rank and Suit plate edge lives in SortPlateChrome
+	expectTrue(chrome:find("gs.Thickness = 2;", 1, true) ~= nil and chrome:find("gs.Thickness = 4", 1, true) == nil, "Rank and Suit outer gold line is 2 px")
 	expectTrue(src:find("Kit.painted(handsPill", 1, true) == nil and src:find("Kit.painted(discardsPill", 1, true) == nil, "Hands and Discards are not painted with the ornate frame")
 	expectTrue(src:find("ps.Thickness = 1", 1, true) ~= nil and src:find("math.min(18,", 1, true) ~= nil, "1 px gold line and 18 px cream text")
 end })
@@ -49903,7 +49904,7 @@ table.insert(tests, { name = "Table HUD plates: Play Hand, Discard, Rank, Suit, 
 	expectEqual(Style.hudPlate("hands", 165, 34, "golden_gala"), Style.buttonPiece("secondary", 165, 34, "golden_gala"), "Hands uses the same plate as Discard")
 	expectEqual(Style.hudPlate("hands", 165, 34, "classic_tavern"), Style.buttonPiece("secondary", 165, 34, "classic_tavern"), "classic is unchanged")
 	if io and io.open then
-		local f = io.open("src/Client/Gameplay2.lua", "r"); local src = f:read("a"); f:close()
+		local f = io.open("src/Client/Gameplay2.lua", "r"); local src = f:read("a"); f:close(); src = src .. io.open("src/Client/SortPlateChrome.lua", "r"):read("a")
 		expectTrue(src:find('Kit.paintedButton, deckPill, "secondary"', 1, true) ~= nil and src:find('Kit.paintedButton, p, "secondary"', 1, true) ~= nil and src:find('Kit.paintedButton(b, "secondary")', 1, true) ~= nil, "deck count, Hands, Discards, Rank and Suit are painted through the set plate path")
 	end
 end })
@@ -57922,6 +57923,7 @@ for _, t in ipairs(require(script.Parent.ShopPropsTests)) do table.insert(tests,
 for _, t in ipairs(require(script.Parent.ShopBellCardsTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ShopCardCleanTests)) do table.insert(tests, t) end -- one border, one tag per shop card (Tests/ShopCardCleanTests)
 for _, t in ipairs(require(script.Parent.ButtonLiftTests)) do table.insert(tests, t) end -- painted buttons lift as one piece with a silhouette glow (Tests/ButtonLiftTests)
+for _, t in ipairs(require(script.Parent.SortPlateTests)) do table.insert(tests, t) end -- Rank and Suit: one clean plate, no divider bar, loading and loaded (Tests/SortPlateTests)
 for _, t in ipairs(require(script.Parent.ArtPreloadTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ServerSafetyTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.TavernRoadTests)) do table.insert(tests, t) end -- the kid-first Tavern Road: layout, labels, card (Tests/TavernRoadTests)
