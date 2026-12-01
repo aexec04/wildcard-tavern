@@ -49,6 +49,24 @@ function MapStripRules.strip(state)
 	return { here = here, next = nextLine, eventNight = ev, total = total }
 end
 
+-- The popup wording, plain and kid friendly (Client/NightPopup): "Night 3 of 8", the place, ONE line about what is next.
+function MapStripRules.friendly(state)
+	local night = math.max(1, math.floor(tonumber(state and state.night) or 1))
+	local s = MapStripRules.strip(state)
+	local nightLine = s.total and string.format("Night %d of %d", night, s.total) or string.format("Night %d", night)
+	local ev = s.eventNight
+	local nextLine
+	if not ev then
+		nextLine = "No more stops ahead"
+	elseif ev == night then
+		nextLine = "The Night Market is open tonight"
+	else
+		local away = ev - night
+		nextLine = string.format("Next: the Night Market, %d Night%s away", away, away == 1 and "" or "s")
+	end
+	return { nightLine = nightLine, night = night, total = s.total, place = regionName(night), nextLine = nextLine }
+end
+
 function MapStripRules.beat(clearedNight)
 	local from = math.max(1, math.floor(tonumber(clearedNight) or 1))
 	return { from = from, to = from + 1, region = regionName(from + 1) }

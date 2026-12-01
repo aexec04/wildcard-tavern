@@ -20,6 +20,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Engine = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine")
 local Layout = require(Engine:WaitForChild("RoundStripLayout"))
+local Rules = require(Engine:WaitForChild("MapStripRules"))
 
 local INK = Color3.fromRGB(60, 40, 22)
 local CREAM = Color3.fromRGB(246, 232, 198)
@@ -250,111 +251,24 @@ return function(deps)
 	countDot.Parent = button
 	roundCorner(countDot, 10)
 
-	local backdrop = Instance.new("Frame") -- a "...Backdrop" locks the table hit areas while it is up (InputGuard)
-	backdrop.Name = "MapStripBackdrop"
-	backdrop.BackgroundTransparency = 1
-	backdrop.Size = UDim2.fromScale(1, 1)
-	backdrop.ZIndex = 28
-	backdrop.Visible = false
-	backdrop.Parent = root
-	pcall(function() require(script.Parent.ModalStage).mount(backdrop, "event") end)
-	local window = Instance.new("Frame")
-	window.Name = "MapStripWindow"
-	window.AnchorPoint = Vector2.new(0.5, 0.5)
-	window.Position = UDim2.fromScale(0.5, 0.5)
-	window.Size = UDim2.fromOffset(480, 0)
-	window.AutomaticSize = Enum.AutomaticSize.Y
-	window.BackgroundColor3 = WOOD
-	window.BorderSizePixel = 0
-	window.ZIndex = 30
-	window.Parent = backdrop
-	roundCorner(window, 12)
-	local winEdge = Instance.new("UIStroke")
-	winEdge.Color = BRASS
-	winEdge.Thickness = 3
-	winEdge.Parent = window
-	local winPad = Instance.new("UIPadding")
-	winPad.PaddingTop, winPad.PaddingBottom, winPad.PaddingLeft, winPad.PaddingRight = UDim.new(0, 14), UDim.new(0, 14), UDim.new(0, 14), UDim.new(0, 14)
-	winPad.Parent = window
-	local winList = Instance.new("UIListLayout")
-	winList.Padding = UDim.new(0, 8)
-	winList.SortOrder = Enum.SortOrder.LayoutOrder
-	winList.Parent = window
-	local winBody = Instance.new("Frame") -- the lines, rebuilt each time the modal opens
-	winBody.Name = "Lines"
-	winBody.BackgroundTransparency = 1
-	winBody.Size = UDim2.new(1, 0, 0, 0)
-	winBody.AutomaticSize = Enum.AutomaticSize.Y
-	winBody.LayoutOrder = 1
-	winBody.ZIndex = 31
-	winBody.Parent = window
-	local bodyList = Instance.new("UIListLayout")
-	bodyList.Padding = UDim.new(0, 6)
-	bodyList.SortOrder = Enum.SortOrder.LayoutOrder
-	bodyList.Parent = winBody
-	local eventRow = Instance.new("Frame") -- the event plates ride here while the strip is collapsed
-	eventRow.Name = "EventRow"
-	eventRow.BackgroundTransparency = 1
-	eventRow.Size = UDim2.new(1, 0, 0, Layout.PLATE)
-	eventRow.LayoutOrder = 2
-	eventRow.ZIndex = 31
-	eventRow.Visible = false
-	eventRow.Parent = window
-	local function winButton(name, label, order, onClick)
-		local b = Instance.new("TextButton")
-		b.Name = name
-		b.AutoButtonColor = true
-		b.Text = label
-		b.Font = Enum.Font.Merriweather
-		b.TextSize = 17
-		b.TextColor3 = CREAM
-		b.BackgroundColor3 = Color3.fromRGB(110, 76, 44)
-		b.BorderSizePixel = 0
-		b.Size = UDim2.new(1, 0, 0, Layout.PLATE)
-		b.LayoutOrder = order
-		b.ZIndex = 31
-		b.Parent = window
-		roundCorner(b, 8)
-		local s = Instance.new("UIStroke")
-		s.Color = BRASS
-		s.Thickness = 2
-		s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		s.Parent = b
-		b.MouseButton1Click:Connect(function() playClickSfx() onClick() end)
-		return b
-	end
-
-	local function closeModal()
-		backdrop.Visible = false
-	end
-	local function openMap()
-		closeModal()
-		pcall(function() require(script.Parent.OverlayManager).open("journey") end)
-	end
-	winButton("OpenMap", "Open the Tavern Map", 3, openMap)
-	winButton("CloseModal", "Close", 4, closeModal)
-	require(script.Parent.PopupDismiss).attach(backdrop, {
-		panel = window, policy = "dismiss", button = true, close = closeModal, -- Escape and a click outside act like Close
+	-- the "This Night" popup (Client/NightPopup): a parchment panel over the dimmed game. ModalStage.gateOnly makes its backdrop a real modal
+	-- (a "...Backdrop" locks the table hit areas, InputGuard) without painting a stage over the game.
+	local popup = require(script.Parent.NightPopup)({
+		root = root, roundCorner = roundCorner, playClickSfx = playClickSfx,
+		openMap = function() pcall(function() require(script.Parent.OverlayManager).open("journey") end) end,
 	})
+	local backdrop, eventRow = popup.backdrop, popup.eventRow
+	local function closeModal() popup.hide() end
 
-	local function addLine(str, order, bold)
-		text(winBody, {
-			Name = "Line", LayoutOrder = order, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true,
-			TextXAlignment = Enum.TextXAlignment.Left, Font = bold and Enum.Font.GothamBold or Enum.Font.Merriweather, Text = str, ZIndex = 32,
-		})
-	end
-
-	local function openModal()
-		for _, c in ipairs(winBody:GetChildren()) do
-			if c:IsA("TextLabel") then c:Destroy() end
-		end
+	local function modalInfo()
 		local spec = Layout.spec(latest)
-		addLine("This Night", 1, true)
-		addLine(spec.hereLine, 2)
-		addLine(spec.nextLine, 3)
-		for i, b in ipairs(spec.badges) do addLine(b.text, 10 + i) end
-		backdrop.Visible = true
+		local n = 0
+		for _, c in ipairs(eventHost:GetChildren()) do
+			if c:IsA("GuiButton") and c.Visible then n = n + 1 end
+		end
+		return { words = Rules.friendly(latest), stopArt = spec.stopArt, badges = spec.badges, events = n }
 	end
+	local function openModal() popup.show(modalInfo()) end
 	button.MouseButton1Click:Connect(function()
 		playClickSfx()
 		hideTip()
@@ -427,6 +341,7 @@ return function(deps)
 		if lay.strip then
 			eventHost.Parent = strip
 			eventRow.Visible = false
+			popup.hide() -- the window grew: the strip shows everything the popup did
 			button.Visible = false
 			strip.Position = UDim2.fromOffset(lay.strip.x, lay.strip.y)
 			strip.Size = UDim2.fromOffset(lay.strip.w, lay.strip.h)
@@ -542,7 +457,6 @@ return function(deps)
 			button.Visible = true
 			-- the event plates ride in the modal so they stay reachable
 			eventHost.Parent = eventRow
-			eventRow.Visible = #plates > 0
 			for i, p in ipairs(plates) do
 				p.Position, p.Size = UDim2.fromOffset((i - 1) * (Layout.PLATE + Layout.GAP), 0), UDim2.fromOffset(Layout.PLATE, Layout.PLATE)
 				lift(p, true)
@@ -551,6 +465,7 @@ return function(deps)
 					p.MouseButton1Click:Connect(closeModal)
 				end
 			end
+			if popup.isOpen() then popup.update(modalInfo()) end
 		end
 	end
 
@@ -564,7 +479,8 @@ return function(deps)
 		latest = state
 		if not active then
 			hideTip()
-			strip.Visible, button.Visible, backdrop.Visible = false, false, false
+			strip.Visible, button.Visible = false, false
+			popup.hide()
 			mapBeat.stop()
 			return
 		end
