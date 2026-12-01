@@ -87,6 +87,7 @@ CATEGORIES = {
     "blessing_icons": ("blessing_icon_subjects", "blessing_icons", "BlessingIconArt.lua", "Blessing Icon"),
     "mark_badges": ("mark_badge_subjects", "mark_badges", "MarkBadgeArt.lua", "Mark Badge"),
     "guide_icons": ("guide_icon_subjects", "guide_icons", "GuideIconArt.lua", "Guide Icon"),
+    "guide_scenes": ("guide_scene_subjects", "guide_scenes", "GuideSceneArt.lua", "Guide Scene"),
     "boon_icons": ("boon_icon_subjects", "boon_icons", "BoonIconArt.lua", "Boon Icon"),
     "boss_rule_icons": ("boss_rule_icon_subjects", "boss_rule_icons", "BossRuleIconArt.lua", "Boss Rule Icon"),
     "badge_sockets": ("badge_socket_subjects", "badge_sockets", "BadgeSocketArt.lua", "Badge Socket"),
@@ -223,6 +224,8 @@ CATEGORY_OPTS = {
     "blessing_icons": {"quality": "low", "style_key": "house_style", "transparent": True},
     "mark_badges": {"quality": "low", "style_key": "house_style", "transparent": True},
     "guide_icons": {"quality": "low", "style_key": "house_style", "transparent": True, "sizes": {"skip_plate": "1536x1024"}},
+    # one wide banner per How to Play topic: opaque, the model has no 3:1 size so the scene is painted in the middle band of a 3:2 canvas and the UI crops it
+    "guide_scenes": {"quality": "medium", "style_key": "house_style", "transparent": False, "opaque": [], "size": "1536x1024"},
     "boon_icons": {"quality": "low", "style_key": "house_style", "transparent": True},
     "boss_rule_icons": {"quality": "low", "style_key": "house_style", "transparent": True},
     "option_icons": {"quality": "low", "style_key": "house_style", "transparent": True},
