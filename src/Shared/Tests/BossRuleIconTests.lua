@@ -78,7 +78,7 @@ table.insert(tests, { name = "Boss rule icons: badge and line fit 1920x1080, 128
 	end
 end })
 
-table.insert(tests, { name = "Boss rule icons: the Round Select Boss name plate keeps the badge clear of the name, two lines or fewer, on the full and compact cards", fn = function()
+table.insert(tests, { name = "Boss rule icons: the Round Select Boss name plate has no small badge and the name fits two lines or fewer, on the full and compact cards", fn = function()
 	local Icons = require(ENGINE.BossRuleIcons)
 	local BossRounds = require(ENGINE.BossRounds)
 	local RSL = require(ENGINE.RoundSelectLayout)
@@ -86,10 +86,10 @@ table.insert(tests, { name = "Boss rule icons: the Round Select Boss name plate 
 		local plateW = cw - 16
 		for _, def in ipairs(BossRounds.Definitions) do
 			local R = Icons.nameRect(plateW, def.name)
-			expectTrue(R.icon.x >= 0 and R.icon.x + R.icon.w <= R.text.x, def.id .. " badge clear of the name at card " .. cw)
+			expectTrue(R.icon == nil, "no small badge rect on the name plate")
 			expectTrue(R.text.x + R.text.w <= plateW + 1, def.id .. " name inside the plate at card " .. cw)
 			expectTrue(R.lines <= 2, def.id .. " name fits two lines at card " .. cw .. ", got " .. R.lines)
-			expectTrue(R.icon.w >= 44, "badge is 44 px")
+			expectTrue(R.text.x == 0, "name starts at the plate edge, centred")
 		end
 	end
 end })

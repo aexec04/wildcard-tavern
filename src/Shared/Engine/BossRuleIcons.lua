@@ -121,15 +121,13 @@ function M.lineRect(w, h, line, iconSide)
 	}
 end
 
--- Round Select Boss card name plate: the 44 px badge sits at the plate's left edge, the name centres in the rest (18 px bold, about 10.5 px a letter).
-M.NAME_ICON = 44
-M.NAME_PAD = 52
+-- Round Select Boss card name plate: the card shows the boss painted picture, so the name has the whole plate and centres on it (18 px bold, about 10.5 px a letter).
 M.NAME_CHAR_W = 10.5
 function M.nameRect(plateW, name)
-	local textW = math.max(40, plateW - M.NAME_PAD)
+	local textW = math.max(40, plateW)
 	local perLine = math.max(1, math.floor(textW / M.NAME_CHAR_W))
 	local lines = math.max(1, math.ceil(#tostring(name or "") / perLine))
-	return { icon = { x = 2, w = M.NAME_ICON }, text = { x = M.NAME_PAD, w = textW }, lines = lines }
+	return { text = { x = 0, w = textW }, lines = lines }
 end
 
 return M

@@ -511,8 +511,6 @@ return function(deps)
 		bossNameLabel.Parent = panel
 		plateOn(bossNameLabel)
 
-		local ruleIcon, namePad = require(script.Parent.RoundSelectRuleIcon).build(bossNameLabel) -- boss rule badge on the name plate (Client/RoundSelectRuleIcon)
-
 		-- Boss rule text: readable 16px, up to 2 lines, boss panel only (y=358).
 		local bossLabel = Instance.new("TextLabel")
 		bossLabel.Name = "BossLabel"
@@ -725,8 +723,6 @@ return function(deps)
 			statusChip = statusChip,
 			targetLabel = targetLabel,
 			bossNameLabel = bossNameLabel,
-			ruleIcon = ruleIcon,
-			namePad = namePad,
 			bossLabel = bossLabel,
 			tagLabel = tagLabel,
 			selectButton = selectButton,
