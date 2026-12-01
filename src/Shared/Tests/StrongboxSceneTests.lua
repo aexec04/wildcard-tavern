@@ -321,6 +321,27 @@ table.insert(tests, { name = "Daily board: seven tags, each hung from its own ho
 	expectTrue(B.layout(390, 844).fitted, "a phone shrinks the whole board and its tags together to fit the width")
 end })
 
+table.insert(tests, { name = "Daily board: tag ink reads on the darkest shade of the tag fill (7:1 or better) and the icon is about 55 percent of the tag width at every size", fn = function()
+	local B = require(ENGINE.DailyBoardLayout)
+	expectTrue(B.tagContrast() >= 7, "tag ink contrast " .. B.tagContrast())
+	expectTrue(B.contrast(B.TAG.ink, B.TAG.fill) >= 7, "ink on the plain fill")
+	for _, s in ipairs(DAILY_SIZES) do
+		local D = B.plan(s[1], s[2], "Next reward: 5 Tips", "Streak: 2 days")
+		for i, t in ipairs(D.tags) do
+			local p, w = t.parts, t.rect.w
+			expectTrue(p.textSize >= 15, sz(s[1], s[2]) .. " tag " .. i .. " text 15 or more")
+			if p.icon.h > 24 and p.icon.h < 80 then
+				expectTrue(math.abs(p.icon.w / w - 0.55) <= 0.08 or p.icon.h < math.floor(w * 0.55 + 0.5), sz(s[1], s[2]) .. " tag " .. i .. " icon about 55 percent of the tag width (" .. p.icon.w .. " of " .. w .. ")")
+			end
+			expectTrue(math.abs((p.icon.x + p.icon.w / 2) - w / 2) <= 1, sz(s[1], s[2]) .. " tag " .. i .. " icon centred")
+			if p.sealInRow then
+				expectTrue(p.seal.x + p.seal.w >= w - 4 and p.seal.y + p.seal.h >= t.rect.h - 4, sz(s[1], s[2]) .. " tag " .. i .. " seal in the bottom right corner")
+				expectTrue(not B.rectsOverlap(p.seal, p.icon), sz(s[1], s[2]) .. " tag " .. i .. " seal clear of the icon")
+			end
+		end
+	end
+end })
+
 table.insert(tests, { name = "Daily board: reward words fit a narrow tag (two short lines), tag text sizes never drop under 15", fn = function()
 	local B = require(ENGINE.DailyBoardLayout)
 	expectTrue(B.tagText("3 Tips", 50) == "3\nTips" and B.tagText("40 XP", 50) == "40\nXP" and B.tagText("Card back: Festival Ribbon", 50) == "Card\nback", "narrow tags break the words in two short lines")
@@ -334,7 +355,14 @@ table.insert(tests, { name = "Daily page source: no panel look (no polished pane
 	expectTrue(not src:find("polishPanel(", 1, true) and not src:find("TitleBand", 1, true) and not src:find("FullScreenSkin", 1, true) and not src:find("room.fill", 1, true), "no panel chrome and no fill mode")
 	expectTrue(not src:find("Instance.new(\"UIStroke\")\n\ts.Color = INK", 1, true) and not src:find("ScrollingFrame", 1, true), "no flat boxed ladder and no sideways scroll")
 	expectTrue(src:find("DailyBoardLayout.plan(", 1, true) and src:find("view = function()", 1, true) and src:find("room.fit(", 1, true) and src:find("room.arm()", 1, true), "the page and the room share one layout")
-	expectTrue(src:find("Color3.fromRGB(238, 222, 186)", 1, true) and src:find('painted(tag, "parchment")', 1, true) and src:find('painted(f, "wood_plate")', 1, true), "neutral parchment tags and wood plates")
+	expectTrue(src:find("Color3.fromRGB(238, 222, 186)", 1, true) and src:find('painted(f, "wood_plate")', 1, true), "neutral parchment tags and wood plates")
+	expectTrue(not src:find('painted(tag', 1, true) and not src:find('"parchment"', 1, true), "no ornate painted scroll piece on a tag")
+	expectTrue(src:find("UIGradient", 1, true) and src:find("outline.Thickness = TAG.outlineW", 1, true) and src:find("DailyBoardLayout.TAG", 1, true), "tag: flat fill, outline and shade from the layout's TAG")
+	-- the only things parented to a tag: eyelet frame, labels (day, icon fallback, reward, seal) and the icon picture through ArtIcon, plus the outline and shade
+	local n = 0
+	for _ in src:gmatch("ImageLabel") do n = n + 1 end
+	expectTrue(n == 0, "no picture is made in the panel itself (only ArtIcon.apply puts the icon picture on a tag)")
+	expectTrue(select(2, src:gsub("ArtIcon\"%)%.apply%(tag,", "")) == 1, "exactly one picture child, the icon")
 	expectTrue(src:find("CloseX", 1, true) and src:find("attach(backdrop", 1, true), "the shared round X sits at the page corner, not on the board")
 	expectTrue(src:find("DailyStamps.pulse(", 1, true) and src:find("reduceShake", 1, true) and src:find("DailyRewardsPanel.tick", 1, true) and src:find("getLatestState", 1, true), "Calm switch, countdown and live state kept")
 	expectTrue(not src:find("\u{2014}", 1, true) and not src:lower():find("balatro", 1, true), "no em dash and no banned word")

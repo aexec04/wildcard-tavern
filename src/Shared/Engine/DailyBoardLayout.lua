@@ -64,21 +64,60 @@ function M.tagText(label, w)
 	return label
 end
 
--- where the words and icon sit inside a tag of w x h (tag-local px). The seal overhangs the icon's lower right corner.
+-- the hanging tag's look (the panel reads these; a test checks the ink against the darkest shade of the fill): a flat light parchment, dark ink,
+-- a thin brown outline and a top-to-bottom shade (a UIGradient multiplies the fill, so the darkest point is fill x shadeBottom)
+M.TAG = {
+	fill = { 238, 222, 186 }, ink = { 50, 35, 20 }, outline = { 120, 85, 45 }, outlineW = 2,
+	shadeTop = { 255, 255, 255 }, shadeBottom = { 232, 224, 208 }, iconFrac = 0.55,
+}
+
+local function lin(c) c = c / 255 return c <= 0.03928 and c / 12.92 or ((c + 0.055) / 1.055) ^ 2.4 end
+local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
+function M.contrast(a, b)
+	local la, lb = lum(a), lum(b)
+	if la < lb then la, lb = lb, la end
+	return (la + 0.05) / (lb + 0.05)
+end
+-- the ink against the darkest shade of the tag fill
+function M.tagContrast()
+	local T = M.TAG
+	local dark = {}
+	for k = 1, 3 do dark[k] = T.fill[k] * T.shadeBottom[k] / 255 end
+	return M.contrast(T.ink, dark)
+end
+
+-- where the words and icon sit inside a tag of w x h (tag-local px): "Day N" on top under the eyelet, the icon centred in the middle (about 55
+-- percent of the tag width), the reward words under it, the claimed seal in the bottom right corner. A tag too short for a seal row lets the seal
+-- overhang the icon's lower right corner instead (it never covers a word).
 function M.tagParts(w, h)
 	local ts = M.tagSize(w)
 	local dayH = ts + 5
 	local lines = w >= 96 and 3 or 2
 	local textH = lines * (ts + 3)
 	local top = 12 -- the eyelet where the hook ring meets the tag sits above this
-	local iconS = math.min(w - 12, 80, h - (top + dayH + 3 + 3 + textH + 6))
-	iconS = math.max(24, iconS)
 	local seal = w >= 60 and 24 or 22
+	local want = math.min(math.floor(w * M.TAG.iconFrac + 0.5), 80, w - 8)
+	local sealRow = seal + 3
+	local textBottom = h - sealRow - 2
+	local space = textBottom - textH - (top + dayH + 3) - 3
+	local withRow = true
+	if space < 24 then -- no room for a seal row: words sit low and the seal overhangs the icon
+		withRow = false
+		textBottom = h - 6
+		space = textBottom - textH - (top + dayH + 3) - 3
+	end
+	local iconS = math.max(24, math.min(want, space))
 	local day = { x = 2, y = top, w = w - 4, h = dayH }
-	local icon = { x = math.floor((w - iconS) / 2), y = top + dayH + 3, w = iconS, h = iconS }
-	local text = { x = 2, y = h - 6 - textH, w = w - 4, h = textH }
-	local sealRect = { x = math.min(w - seal - 1, icon.x + icon.w - seal + 6), y = icon.y + icon.h - seal + 4, w = seal, h = seal }
-	return { day = day, icon = icon, text = text, seal = sealRect, textSize = ts, eyelet = { x = math.floor(w / 2) - 5, y = 2, w = 10, h = 10 } }
+	local midY = top + dayH + 3 + math.floor((math.max(space, iconS) - iconS) / 2)
+	local icon = { x = math.floor((w - iconS) / 2), y = midY, w = iconS, h = iconS }
+	local text = { x = 2, y = textBottom - textH, w = w - 4, h = textH }
+	local sealRect
+	if withRow then
+		sealRect = { x = w - seal - 3, y = h - seal - 3, w = seal, h = seal }
+	else
+		sealRect = { x = math.min(w - seal - 1, icon.x + icon.w - seal + 6), y = icon.y + icon.h - seal + 4, w = seal, h = seal }
+	end
+	return { day = day, icon = icon, text = text, seal = sealRect, textSize = ts, sealInRow = withRow, eyelet = { x = math.floor(w / 2) - 5, y = 2, w = 10, h = 10 } }
 end
 
 local function est(chars, size, width) -- lines a run of text needs at this size in width px (GothamBold averages about 0.6 em a character)

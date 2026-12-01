@@ -1,5 +1,5 @@
 -- Daily Rewards page: the permanent 7-day ladder, drawn AS PART OF the painted bar calendar wall (art strongbox_scenes.strongbox_daily): each day is a
--- parchment tag hanging from its own iron hook and filling its own slot of the brass board (geometry Engine/DailyBoardLayout, placed through the same
+-- flat parchment tag (no scroll art) hanging from its own iron hook and filling its own slot of the brass board (geometry Engine/DailyBoardLayout, placed through the same
 -- picture transform the room draws with), a wood plate above the board carries the title and streak, a plate on the shelf carries the next reward and
 -- the countdown. There is no panel: no fill, border, brackets or drop shadow. Opened from the Menu tile and from Settings, readable any
 -- time (not only when a reward is ready): claimed days wear a gold seal, today a gold glow ring, then the next
@@ -20,8 +20,11 @@ local DailyBoardLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitFo
 
 local DailyRewardsPanel = {}
 
-local INK = Color3.fromRGB(60, 40, 22)
+local TAG = DailyBoardLayout.TAG
+local function rgb(c) return Color3.fromRGB(c[1], c[2], c[3]) end
+local INK = rgb(TAG.ink) -- dark ink on the light tag (7:1 or better, tested)
 local PAPER = Color3.fromRGB(238, 222, 186) -- neutral parchment: the room's warm paper, not the Card Set's hue
+local SERIF = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
 local PLATE = Color3.fromRGB(58, 40, 26) -- the wood plates' flat stand-in (the painted wood plate covers it)
 local GOLD = Color3.fromRGB(222, 182, 104)
 local CREAM = Color3.fromRGB(250, 235, 200)
@@ -131,7 +134,16 @@ local function refresh()
 		tag.Parent = ui.row
 		tag:SetAttribute("NeutralTint", PAPER)
 		ui.roundCorner(tag, 8)
-		pcall(function() TavernKit.painted(tag, "parchment") end)
+		-- a clean flat hanging tag: parchment fill, thin brown outline, soft top-to-bottom shade; no picture frame art on it
+		local outline = Instance.new("UIStroke")
+		outline.Color = rgb(TAG.outline)
+		outline.Thickness = TAG.outlineW
+		outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		outline.Parent = tag
+		local shade = Instance.new("UIGradient")
+		shade.Rotation = 90
+		shade.Color = ColorSequence.new(rgb(TAG.shadeTop), rgb(TAG.shadeBottom))
+		shade.Parent = tag
 		local ring, halo
 		if r.today then -- a gold glow ring and a soft halo behind the tag
 			halo = Instance.new("Frame")
@@ -170,7 +182,7 @@ local function refresh()
 		es.Thickness = 1.5
 		es.Parent = eye
 		local dayPos, daySize = rectProps(parts.day)
-		label(tag, { Name = "DayLabel", Position = dayPos, Size = daySize, Text = "Day " .. r.day, TextSize = parts.textSize, TextColor3 = INK })
+		label(tag, { Name = "DayLabel", Position = dayPos, Size = daySize, Text = "Day " .. r.day, TextSize = parts.textSize, TextColor3 = INK, FontFace = SERIF })
 		local ip, isz = rectProps(parts.icon)
 		local icon = label(tag, { Name = "Icon", Position = ip, Size = isz, Text = r.icon or "\u{1F381}", TextSize = math.max(15, math.floor(parts.icon.h * 0.6)), TextColor3 = INK, ZIndex = 37 })
 		local cat, key = artFor(r)
@@ -180,7 +192,7 @@ local function refresh()
 			})
 		end
 		local tp, tsz = rectProps(parts.text)
-		label(tag, { Name = "Reward", Position = tp, Size = tsz, Text = DailyBoardLayout.tagText(r.label, rect.w), TextSize = parts.textSize, TextColor3 = INK, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Bottom })
+		label(tag, { Name = "Reward", Position = tp, Size = tsz, Text = DailyBoardLayout.tagText(r.label, rect.w), TextSize = parts.textSize, TextColor3 = INK, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, FontFace = SERIF })
 		if r.claimed then -- the day's stamp: a round gold seal on the tag
 			local sp, ssz = rectProps(parts.seal)
 			local colors = DailyStamps.stampColors(TavernKit.plateSetId()) -- gold on classic, the equipped Card Set's accent on a set
