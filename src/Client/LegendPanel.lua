@@ -478,7 +478,13 @@ function LegendPanel.init(deps)
 		-- EVERY window shape the painted hall does not fit gets the same room picture behind the column (cover fitted, dimmed), the crown
 		-- medal, the Show off plate and the ten rewards on painted plates, clear of the Go tab (Engine/LegendCompactLayout, Client/LegendCompact)
 		compactOn = not sceneOn
-		compactSize = compactOn and full or nil
+		-- PanelFullScreen.heal may have added height so the panel reaches the ScreenGui bottom (Studio's window can hide it): the column and its
+		-- footer plate lay out for the page without that extra, so the plate is never off screen and never over the list
+		local extra = math.max(0, tonumber(panel:GetAttribute("FullScreenExtra")) or 0)
+		compactSize = compactOn and { x = full.x, y = full.y, w = full.w, h = math.max(60, full.h - extra) } or nil
+		-- the footer plates stand on the page bottom the player sees, not on the healed panel's lower edge
+		guideHome.Position = UDim2.new(0.5, GuideSpec.CLOSE_W / 2 + GuideSpec.GAP, 1, -(GuideSpec.BOTTOM_GAP + extra))
+		closeButton.Position = UDim2.new(0.5, 0, 1, -(GuideSpec.BOTTOM_GAP + extra))
 		if compactOn then scene.showBackdrop({ x = 0, y = 0, w = full.w, h = full.h }) end
 		if not compactOn then CompactCol.release() end
 		hintLabel.Visible = not compactOn -- the column carries the info line itself: the header plate has room for one short line
@@ -706,6 +712,12 @@ function LegendPanel.init(deps)
 		if not backdrop.Visible then stopLoops() end
 	end)
 	deps.screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		if backdrop.Visible then
+			layoutRoom()
+			refresh()
+		end
+	end)
+	panel:GetAttributeChangedSignal("FullScreenExtra"):Connect(function()
 		if backdrop.Visible then
 			layoutRoom()
 			refresh()

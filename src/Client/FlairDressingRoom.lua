@@ -477,10 +477,11 @@ function FlairDressingRoom.build(deps, panel)
 			else
 				t.name.TextScaled = false
 				t.sub.Visible = not R.narrow
-				t.sub.Position = UDim2.fromOffset(10, 32)
+				local tight = rect.h < 50 -- a 44 px tab (a short window) stacks its two lines 4 px from the top and 1 px from the bottom
+				t.sub.Position = UDim2.fromOffset(10, tight and math.max(25, rect.h - 19) or 32)
 				t.sub.Size = UDim2.new(1, -16, 0, 18)
-				t.name.Size = R.narrow and UDim2.new(1, -8, 1, 0) or UDim2.new(1, -16, 0, 22)
-				t.name.Position = R.narrow and UDim2.fromOffset(4, 0) or UDim2.fromOffset(10, 8)
+				t.name.Size = R.narrow and UDim2.new(1, -8, 1, 0) or UDim2.new(1, -16, 0, tight and 20 or 22)
+				t.name.Position = R.narrow and UDim2.fromOffset(4, 0) or UDim2.fromOffset(10, tight and 4 or 8)
 				t.name.TextXAlignment = R.narrow and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
 				t.name.TextSize = R.narrow and 15 or 16
 			end
@@ -649,9 +650,13 @@ function FlairDressingRoom.build(deps, panel)
 	-- ===== relayout when the panel size changes =====
 	local lastKey = ""
 	local function relayout(force)
-		local w, h = math.floor(panel.AbsoluteSize.X), math.floor(panel.AbsoluteSize.Y)
+		local w, hFull = math.floor(panel.AbsoluteSize.X), math.floor(panel.AbsoluteSize.Y)
+		-- PanelFullScreen.heal may have added height so the panel reaches the ScreenGui bottom (Studio's window can hide it): the content lays out
+		-- for the page without that extra, so the detail card and footer always sit inside what the player sees
+		local extra = math.max(0, tonumber(panel:GetAttribute("FullScreenExtra")) or 0)
+		local h = hFull - extra
 		if w < 200 or h < 200 then return end
-		local key = w .. "x" .. h
+		local key = w .. "x" .. h .. "x" .. hFull
 		if key == lastKey and not force then return end
 		lastKey = key
 		local nTabs = math.max(#drawers, 4)
@@ -680,7 +685,7 @@ function FlairDressingRoom.build(deps, panel)
 			local up = S.areaY
 			sceneMarks.Position = UDim2.fromOffset(0, up) -- the Soon marks are in the area's pixels
 			sceneUp = up
-			sceneHolder.Position, sceneHolder.Size = UDim2.fromOffset(0, S.areaY - up), UDim2.fromOffset(w, up + h - R.topH) -- the painting runs under the footer to the panel bottom
+			sceneHolder.Position, sceneHolder.Size = UDim2.fromOffset(0, S.areaY - up), UDim2.fromOffset(w, extra + up + h - R.topH) -- the painting runs under the footer to the panel bottom
 			sceneImage.Position, sceneImage.Size = UDim2.fromOffset(S.image.x, S.image.y + up), UDim2.fromOffset(S.image.w, S.image.h)
 			local aw, ah = w, h - R.topH + up
 			local Sx = { image = { x = S.image.x, y = S.image.y + up, w = S.image.w, h = S.image.h } }
@@ -712,7 +717,7 @@ function FlairDressingRoom.build(deps, panel)
 			-- behind the plain layout, which lays its plates over it (the old flat dark panel looked like another game)
 			sceneS = nil
 			paintPatches()
-			sceneHolder.Position, sceneHolder.Size = UDim2.fromOffset(0, 0), UDim2.fromOffset(w, h)
+			sceneHolder.Position, sceneHolder.Size = UDim2.fromOffset(0, 0), UDim2.fromOffset(w, hFull)
 			sceneBack.ScaleType, sceneBack.Size, sceneBack.Position = Enum.ScaleType.Crop, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0)
 			local ic = TomeFallback.IMAGE_COLOR
 			sceneBack.ImageColor3 = Color3.fromRGB(ic[1], ic[2], ic[3])
@@ -794,6 +799,7 @@ function FlairDressingRoom.build(deps, panel)
 		end
 	end
 	panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() relayout(false) end)
+	panel:GetAttributeChangedSignal("FullScreenExtra"):Connect(function() relayout(false) end)
 
 	-- ===== public =====
 	local room = { closeButton = closeButton, bundleButton = bundleButton, stopStage = stopStage, startStage = startStage, hideTip = hideTip }

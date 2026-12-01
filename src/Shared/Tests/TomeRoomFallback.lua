@@ -446,5 +446,178 @@ table.insert(tests, { name = "Tome fallback: the Collection hub is the painted g
 	expectEqual(#found, 0, "the Collection hub has " .. #found .. " fallback findings")
 end })
 
+
+-- ===== Flair detail card and header, Legend footer: read from the REAL pages at the seven sizes =====
+-- PanelFullScreen.heal can make a panel taller than the window shows (Studio hides the bottom of the ScreenGui): the page lays out for the
+-- height without that extra, so the tests open each page with no extra and with 50 px of it.
+local STRIP_BOTTOM = PanelLayout.STRIP_BOTTOM
+local function withExtra(o, extra)
+	if extra <= 0 then return end
+	local size = o.size
+	o.panel:SetAttribute("FullScreenExtra", extra)
+	o.panel.Size = o.env.UDim2.new(1, 0, 1, -(size[2] - o.rect.h) + extra)
+	o.FakeGui.layout(o.gui, size[1], size[2])
+	o.FakeGui.layout(o.gui, size[1], size[2])
+end
+local function descendantsNamed(root, name)
+	local out = {}
+	for _, i in ipairs(root:GetDescendants()) do if i.Name == name then out[#out + 1] = i end end
+	return out
+end
+local function hit(a, b) return a.x < b.x + b.w - 0.01 and b.x < a.x + a.w - 0.01 and a.y < b.y + b.h - 0.01 and b.y < a.y + a.h - 0.01 end
+
+-- the findings for Flair: the card and its words inside the visible page, the header under the tab strip
+local function flairFindings(size, extra, forced)
+	local run = function()
+		local o = M.open("flair", size)
+		o.size = size
+		withExtra(o, extra)
+		local found = {}
+		local pr = Sweep.realRect(o.panel)
+		local visibleBottom = pr.y + pr.h - extra
+		local function check(label)
+			local card = descendantsNamed(o.panel, "DetailCard")[1]
+			if card and shown(card) then
+				local c = Sweep.realRect(card)
+				if c.y + c.h > visibleBottom - 8 + 0.5 then found[#found + 1] = label .. ": the detail card ends at " .. math.floor(c.y + c.h) .. ", past " .. math.floor(visibleBottom - 8) end
+				local name = card:FindFirstChild("CardName") or card:GetChildren()[1]
+				for _, ch in ipairs(card:GetChildren()) do
+					if (ch.ClassName == "TextLabel" or ch.ClassName == "TextButton") and shown(ch) and ch.AbsoluteSize.X > 0 then
+						local r = Sweep.realRect(ch)
+						if r.x < c.x - 0.5 or r.y < c.y - 0.5 or r.x + r.w > c.x + c.w + 0.5 or r.y + r.h > c.y + c.h + 0.5 then
+							found[#found + 1] = label .. ": " .. ch.Name .. " sticks out of the detail card"
+						end
+						if ch.ClassName == "TextLabel" and ch.Text ~= "" and r.y < c.y + math.floor(c.h * 0.25) - 0.5 and ch.Name ~= "StatusLabel" then
+							found[#found + 1] = label .. ": " .. ch.Name .. " sits on the parchment's top curl"
+						end
+					end
+				end
+			else
+				found[#found + 1] = label .. ": no visible detail card"
+			end
+			local title = o.panel:FindFirstChild("TitleBox")
+			if title then
+				local t = Sweep.realRect(title)
+				if t.y - 3 < STRIP_BOTTOM + 8 then found[#found + 1] = label .. ": the title plate starts " .. math.floor(t.y - 3 - STRIP_BOTTOM) .. " px under the tab strip" end
+				local bundle = o.panel:FindFirstChild("FlairBundle")
+				if bundle and shown(bundle) then
+					local b = Sweep.realRect(bundle)
+					if hit({ x = t.x, y = t.y, w = t.w, h = t.h }, b) then found[#found + 1] = label .. ": the title and the Flair Bundle chip overlap" end
+					if b.y < STRIP_BOTTOM + 8 then found[#found + 1] = label .. ": the Flair Bundle chip touches the tab strip" end
+					if b.x + b.w > pr.x + pr.w - 52 then found[#found + 1] = label .. ": the Flair Bundle chip runs under the close X" end
+				end
+			end
+		end
+		check("first look")
+		local tabs = o.panel:FindFirstChild("CategoryTabs")
+		for t, tab in ipairs(tabs and tabs:GetChildren() or {}) do
+			if tab.Name:sub(1, 4) == "Tab_" then
+				tab.MouseButton1Click:Fire()
+				o.FakeGui.layout(o.gui, size[1], size[2])
+				check("tab " .. t)
+			end
+		end
+		return found
+	end
+	if forced then return M.forced("flair", run) end
+	return run()
+end
+
+table.insert(tests, { name = "Flair page: the detail card and its buttons end 8 px or more above the page bottom, words clear the parchment's curl, and the title plate clears the tab strip, Bundle chip and close X at the seven sizes (painted, plain and with 50 px of heal height)", fn = function()
+	if not (io and io.open) then return end
+	local all = {}
+	for _, size in ipairs(M.SIZES) do
+		for _, extra in ipairs({ 0, 50 }) do
+			for _, forced in ipairs({ false, true }) do
+				for _, f in ipairs(flairFindings(size, extra, forced)) do all[#all + 1] = tag(size) .. (forced and " plain" or "") .. (extra > 0 and " +heal" or "") .. " " .. f end
+			end
+		end
+	end
+	if #all > 0 then print("Flair card findings (" .. #all .. "):\n" .. table.concat(all, "\n")) end
+	expectEqual(#all, 0, "Flair card and header have " .. #all .. " findings")
+end })
+
+table.insert(tests, { name = "FlairRoomLayout.rects: the preview plate and detail card end 8 px above the page bottom, the title box starts 10 px down, the card text starts under the curl, at the seven sizes", fn = function()
+	local FL = require(Engine.FlairRoomLayout)
+	for _, size in ipairs(M.SIZES) do
+		local w, h = size[1], size[2] - (STRIP_BOTTOM + 2)
+		for _, goClear in ipairs({ 0, TomeFallback.GO_CLEAR }) do
+			local r = FL.rects(w, h, goClear, 4)
+			local t = tag(size)
+			expectTrue(r.detail.y + r.detail.h <= h - 8, "the detail card ends 8 px or more above the page bottom at " .. t)
+			expectTrue(r.plate.y + r.plate.h <= h - r.bottomH, "the plate ends above the footer line at " .. t)
+			expectTrue(r.mirror.y + r.mirror.h <= r.detail.y, "the preview ends above the card at " .. t)
+			expectTrue(r.title.y - 3 + (STRIP_BOTTOM + 2) >= STRIP_BOTTOM + 8, "the title plate clears the tab strip by 8 px at " .. t)
+			expectTrue(r.bundle.y >= r.title.y and not hit(r.title, r.bundle) and r.bundle.x + r.bundle.w <= w - 52, "the Bundle chip clears the title and the close X at " .. t)
+			expectTrue(r.title.y + r.title.h <= r.topH and r.bundle.y + r.bundle.h <= r.topH, "the header stays above the columns at " .. t)
+			local p = FL.detailParts({ w = r.detail.w, h = r.detail.h }, true, 3)
+			expectTrue(p.name.y >= math.floor(r.detail.h * 0.25), "the card name starts under the parchment's top curl at " .. t)
+			for i, b in ipairs(p.buttons) do expectTrue(b.y + b.h <= r.detail.h - 6, "card button " .. i .. " ends inside the parchment's bottom edge at " .. t) end
+		end
+	end
+end })
+
+-- the findings for Legend: the footer plate and the scrolling list never overlap, the last row is reachable by scrolling
+local function legendFindings(size, extra, forced)
+	local run = function()
+		local o = M.open("legend", size)
+		o.size = size
+		withExtra(o, extra)
+		local found = {}
+		local pr = Sweep.realRect(o.panel)
+		local visibleBottom = pr.y + pr.h - extra
+		local guide = o.panel:FindFirstChild("GuideButton")
+		local col = o.panel:FindFirstChild("CompactColumn")
+		if not guide or not shown(guide) then return { "no visible Marks and boons plate" } end
+		local g = Sweep.realRect(guide)
+		if g.h < 44 - 0.01 then found[#found + 1] = "the Marks and boons plate is " .. math.floor(g.h) .. " px tall" end
+		if g.y + g.h > visibleBottom + 0.5 then found[#found + 1] = "the Marks and boons plate runs past the page bottom" end
+		if col and shown(col) then
+			local c = Sweep.realRect(col)
+			if hit(c, g) then found[#found + 1] = "the scroll list (ends " .. math.floor(c.y + c.h) .. ") overlaps the Marks and boons plate (starts " .. math.floor(g.y) .. ")" end
+			if c.y + c.h > g.y - 8 + 0.5 then found[#found + 1] = "the scroll list ends less than 8 px above the Marks and boons plate" end
+			local last = 0
+			for _, i in ipairs(col:GetChildren()) do
+				if i.Name:sub(1, 9) == "RowPlate" .. "" or i.Name:sub(1, 8) == "RowPlate" then
+					last = math.max(last, i.Position.Y.Offset + i.Size.Y.Offset)
+				end
+			end
+			if last > 0 and col.CanvasSize.Y.Offset < last then found[#found + 1] = "the last tier row cannot be scrolled fully into view" end
+			if last == 0 then found[#found + 1] = "no tier rows read back" end
+		end
+		return found
+	end
+	if forced then return M.forced("legend", run) end
+	return run()
+end
+
+table.insert(tests, { name = "Legend page: the Marks and boons footer plate (44 px) never overlaps the scrolling tier list and the last row scrolls into view at the seven sizes (painted, plain and with 50 px of heal height)", fn = function()
+	if not (io and io.open) then return end
+	local all = {}
+	for _, size in ipairs(M.SIZES) do
+		for _, extra in ipairs({ 0, 50 }) do
+			for _, forced in ipairs({ false, true }) do
+				for _, f in ipairs(legendFindings(size, extra, forced)) do all[#all + 1] = tag(size) .. (forced and " plain" or "") .. (extra > 0 and " +heal" or "") .. " " .. f end
+			end
+		end
+	end
+	if #all > 0 then print("Legend footer findings (" .. #all .. "):\n" .. table.concat(all, "\n")) end
+	expectEqual(#all, 0, "Legend footer has " .. #all .. " findings")
+end })
+
+table.insert(tests, { name = "LegendCompactLayout: the scroll list ends 8 px or more above the 44 px Marks and boons plate and the plate ends above the page bottom at the seven sizes", fn = function()
+	local L = require(Engine.LegendCompactLayout)
+	local view = require(Engine.Legend).view({ legendPoints = 3, highestStakeUnlocked = 8 })
+	for _, size in ipairs(M.SIZES) do
+		local w, h = size[1], size[2] - (STRIP_BOTTOM + 2)
+		local D = L.layout(w, h, { hint = view.hint, rewards = #view.rewards })
+		local t = tag(size)
+		expectTrue(D.guide.h >= 44, "the plate is 44 px tall at " .. t)
+		expectTrue(D.scroll.y + D.scroll.h <= D.guide.y - 8, "the list ends 8 px above the plate at " .. t)
+		expectTrue(D.guide.y + D.guide.h <= h - 8, "the plate ends 8 px above the page bottom at " .. t)
+		expectTrue(D.canvasH >= D.rows[#D.rows].row.y + D.rows[#D.rows].row.h, "the canvas holds the last row at " .. t)
+	end
+end })
+
 M.tests = tests
 return setmetatable(tests, { __index = M })

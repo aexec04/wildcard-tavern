@@ -16,7 +16,8 @@ local M = {}
 
 M.PAD = 12
 M.TOP = 52 -- the title plate (8 + 36) and a gap
-M.FOOT = 62 -- the Marks and boons plate (44) and its gaps
+M.FOOT_GAP = 12 -- under the Marks and boons plate, and between the scroll list and the plate
+M.FOOT = 44 + 2 * 12 + 4 -- the footer: the Marks and boons plate (44) and a gap above and below it; the scroll list ends here, above the plate
 M.TEXT = 15
 M.ROW_H = 68
 M.MEDAL = 56
@@ -99,7 +100,7 @@ function M.layout(w, h, opts)
 	end
 	out.canvasH = y + perCol * (M.ROW_H + M.ROW_GAP) + 10
 	local gw = math.min(M.GUIDE_W, inner)
-	out.guide = { x = left + math.floor((inner - gw) / 2), y = h - 10 - M.BUTTON_H, w = gw, h = M.BUTTON_H }
+	out.guide = { x = left + math.floor((inner - gw) / 2), y = h - M.FOOT_GAP - M.BUTTON_H, w = gw, h = M.BUTTON_H }
 	return out
 end
 

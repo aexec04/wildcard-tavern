@@ -111,6 +111,8 @@ end
 -- on top, the grid sits in the middle and the preview plate sits at the bottom. Nothing overlaps anything else.
 
 local NARROW_W = 760
+FlairRoomLayout.TITLE_Y = 10 -- the title box top; its carved plate (3 px bigger each side) then clears the Tome tab strip (81 px) by 9 px
+FlairRoomLayout.COL_BOTTOM = 10 -- clear px between the columns' bottom (plate, detail card) and the footer line
 
 function FlairRoomLayout.isCompact(W, H)
 	return W < 1100 or H < 640
@@ -147,9 +149,12 @@ function FlairRoomLayout.rects(W, H, goClear, nTabs)
 	local xClear = 52 + 8
 	local btnW = stacked and (W - 2 * m - xClear) or (narrow and 180 or 240) -- short landscape phones: the title keeps about 370 px
 	local subWraps = not stacked and (W - 2 * m - xClear - btnW - 10) < #FlairRoomLayout.SUB_TEXT * 0.58 * 15
-	local topH = stacked and 120 or (subWraps and 66 or (compact and 58 or 68))
-	local bottomH = compact and 46 or 54
-	local cy, ch, cw = topH, H - topH - bottomH, W - left - m
+	-- the title plate starts TITLE_Y px under the panel top (the plate hugs the words with 3 px of its own), which is 8 px or more under the Tome tab strip
+	local TITLE_Y = FlairRoomLayout.TITLE_Y
+	local topH = stacked and 132 or (subWraps and 78 or (compact and 70 or 80))
+	local bottomH = compact and 40 or 54
+	-- the columns end COL_BOTTOM px above the footer line, so the detail card keeps a clear bottom margin inside the page
+	local cy, ch, cw = topH, H - topH - bottomH - (compact and 0 or FlairRoomLayout.COL_BOTTOM), W - left - m
 	local pad = compact and 8 or 10
 	local tabs, grid, plate
 	if narrow then
@@ -169,7 +174,7 @@ function FlairRoomLayout.rects(W, H, goClear, nTabs)
 	-- preview plate: live preview on top, detail card below it. A short plate (a landscape phone) shrinks the card to 108 px and the glass to
 	-- 70 px so both stay inside it (the card used to run past the plate and the bottom of the window).
 	local avail = plate.h - 2 * pad - gap
-	local detailH = narrow and 108 or (compact and 150 or 160)
+	local detailH = narrow and 108 or 168
 	local mirrorFloor = narrow and 70 or 120
 	if avail < detailH + mirrorFloor then detailH, mirrorFloor = math.min(detailH, 108), 70 end
 	local mirrorH = math.max(mirrorFloor, avail - detailH)
@@ -177,12 +182,12 @@ function FlairRoomLayout.rects(W, H, goClear, nTabs)
 	local mirror = { x = plate.x + pad, y = plate.y + pad, w = plate.w - 2 * pad, h = mirrorH }
 	local detail = { x = plate.x + pad, y = mirror.y + mirror.h + gap, w = plate.w - 2 * pad, h = plate.y + plate.h - pad - (mirror.y + mirror.h + gap) }
 	-- the Flair Bundle button ends left of the round Close X (44 px disc, 8 px in from the corner) and is wide enough for "Flair Bundle: Free in Studio"
-	local btnH = narrow and math.min(44, topH - 6) or 34
-	local titleR = { x = m, y = 4, w = W - 2 * m - xClear - btnW - 10, h = topH - 6 }
-	local bundleR = { x = W - xClear - btnW, y = math.floor((topH - btnH) / 2), w = btnW, h = btnH }
+	local btnH = narrow and math.min(44, topH - 2 * TITLE_Y) or 34
+	local titleR = { x = m, y = TITLE_Y, w = W - 2 * m - xClear - btnW - 10, h = topH - TITLE_Y - 4 }
+	local bundleR = { x = W - xClear - btnW, y = math.max(TITLE_Y, math.floor((topH - btnH) / 2)), w = btnW, h = btnH }
 	if stacked then
-		titleR = { x = m, y = 4, w = W - 2 * m - xClear, h = 64 }
-		bundleR = { x = m, y = 72, w = btnW, h = btnH }
+		titleR = { x = m, y = TITLE_Y, w = W - 2 * m - xClear, h = 64 }
+		bundleR = { x = m, y = TITLE_Y + 68, w = btnW, h = btnH }
 	end
 	return {
 		compact = compact, narrow = narrow, stacked = stacked, margin = m, left = left, gap = gap, pad = pad, topH = topH, bottomH = bottomH,
@@ -238,14 +243,14 @@ function FlairRoomLayout.tabRects(tabs, n, narrow)
 end
 
 -- Inner layout of the detail card: name, how-to line and one row of buttons that share the width.
--- safe = true on the painted parchment: everything sits inside its safe area (about 12 percent in from the sides, 20 percent down from
+-- safe = true on the painted parchment: everything sits inside its safe area (about 12 percent in from the sides, 26 percent down from
 -- the top where the scroll curls, 10 percent up from the bottom). When the stacked rows would not fit (a short card), the words take the
 -- left share and the buttons the right, so the name, the line and the buttons never overlap.
 function FlairRoomLayout.detailParts(card, safe, count)
 	local pad, bgap = 10, 8
 	count = math.max(1, math.min(3, count or 3))
 	local sx = safe and math.max(pad, math.floor(card.w * 0.12)) or pad
-	local top = safe and math.floor(card.h * 0.2) or 6
+	local top = safe and math.floor(card.h * 0.26) or 6 -- the parchment's top curl is about a quarter of its height
 	local bottom = safe and math.max(6, math.floor(card.h * 0.08)) or 8
 	local innerW = card.w - 2 * sx
 	local btnH = math.min(44, math.max(30, card.h - top - bottom - 24)) -- every button is a 44 px tap when the card has the room
