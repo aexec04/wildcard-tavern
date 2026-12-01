@@ -1,4 +1,4 @@
-# Wildcard Tavern: playtest and launch notes
+# The Gilded Knave: playtest and launch notes
 
 Plain language, for you, the solo developer. Do the sections in order. Tick a line only when you saw it with your own eyes.
 Tip: do the playtest on a phone-sized window too (Studio device emulator, 360x640) and once at 1920x1080.
@@ -50,7 +50,7 @@ Screenshot anything that looks wrong and write the screen name on it.
 ## 2. Creator Hub list
 
 **Game page**
-- Name: Wildcard Tavern. Short description (first two lines show everywhere): "Build a poker deck, hire quirky Patrons, beat the Boss each Night. A cozy card roguelike with a new Daily every day."
+- Name: The Gilded Knave. Short description (first two lines show everywhere): "Build a poker deck, hire quirky Patrons, beat the Boss each Night. A cozy card roguelike with a new Daily every day."
 - Long description: how a run works (hands, Patrons, Recipes, Bosses), Daily and Weekly boards, Endless mode, no pay to win.
 - Genre: Strategy or Adventure card game. Allowed devices: Computer, Phone, Tablet. Maturity questionnaire: no violence, no gambling with Robux, no real money random rewards (packs use in-game Tips only).
 - Thumbnails: six candidates are in `art-wip/store_page/`. Best first pick `thumb_hero.png`, then `thumb_boss.png`, then `thumb_patrons.png`, `thumb_map.png`, `thumb_treasure.png`, `thumb_cozy.png`. Add the title in an editor. Check each for stray text first.
