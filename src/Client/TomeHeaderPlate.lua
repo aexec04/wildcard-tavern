@@ -47,7 +47,11 @@ function M.attach(panel, pageId, titleLabel, subLabel, opts)
 	local z = math.min(titleLabel.ZIndex, subLabel and subLabel.ZIndex or titleLabel.ZIndex) - 1
 	local out = { plates = {} }
 	out.plates.title = plate(panel, "TomeTitlePlate", z)
-	if subLabel then out.plates.sub = plate(panel, "TomeSubPlate", z) end
+	if subLabel and not (opts and opts.single) then out.plates.sub = plate(panel, "TomeSubPlate", z) end -- single: ONE plate holds both lines
+	if opts and opts.single then -- one plate, one carved edge: no flat gold line of its own
+		local st = out.plates.title:FindFirstChildOfClass("UIStroke")
+		if st then st.Enabled = false end
+	end
 	-- the same carved wood plate the Menu's name board and the Collection use; the flat fill stays as the fallback until it loads
 	pcall(function()
 		local Kit = require(script.Parent.TavernKit)
@@ -68,7 +72,7 @@ function M.attach(panel, pageId, titleLabel, subLabel, opts)
 		local edge = Color3.fromRGB(176, 132, 48)
 		HintSkin.bind(out.plates.title, out.plates.title:FindFirstChildOfClass("UIStroke"), { titleLabel },
 			{ plate = plateFill, edge = edge, ink = Color3.fromRGB(page.titleInk[1], page.titleInk[2], page.titleInk[3]) })
-		if subLabel then
+		if subLabel and out.plates.sub then
 			HintSkin.bind(out.plates.sub, out.plates.sub:FindFirstChildOfClass("UIStroke"), { subLabel },
 				{ plate = plateFill, edge = edge, ink = Color3.fromRGB(page.subInk[1], page.subInk[2], page.subInk[3]) })
 		end
@@ -97,6 +101,16 @@ function M.attach(panel, pageId, titleLabel, subLabel, opts)
 				if lab.TextXAlignment == Enum.TextXAlignment.Center then x = o.X + (lw - pw) / 2 + 0 end
 				x = math.max(4, math.min(x, sz.X - 4 - pw))
 				put(pl, { x = math.floor(x), y = math.floor(o.Y - 1), w = math.ceil(pw), h = lab.AbsoluteSize.Y + 2 })
+			end
+			if opts.single and subLabel then
+				local o1, o2 = titleLabel.AbsolutePosition - panel.AbsolutePosition, subLabel.AbsolutePosition - panel.AbsolutePosition
+				local tw = math.max(math.min(textWidth(titleLabel), titleLabel.AbsoluteSize.X), math.min(textWidth(subLabel), subLabel.AbsoluteSize.X))
+				local x = math.max(4, math.min(o1.X, o2.X) - TomeHeader.PAD)
+				local w = math.min(sz.X - 8 - x, math.max(TomeHeader.MIN_PLATE_W, tw + 2 * TomeHeader.PAD))
+				local y0 = math.min(o1.Y, o2.Y) - 3
+				local y1 = math.max(o1.Y + titleLabel.AbsoluteSize.Y, o2.Y + subLabel.AbsoluteSize.Y) + 3
+				put(out.plates.title, { x = math.floor(x), y = math.floor(y0), w = math.ceil(w), h = math.ceil(y1 - y0) })
+				return
 			end
 			wrap(out.plates.title, titleLabel)
 			wrap(out.plates.sub, subLabel)

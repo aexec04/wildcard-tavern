@@ -332,6 +332,18 @@ return function(deps)
 		detail.Size = UDim2.new(0, math.min(420, math.max(280, vpX - 60)), 0, 330)
 	end
 
+	-- the painted room runs edge to edge from the panel top to the panel bottom (under the header plaque and the Close row), so no flat
+	-- strip shows above it; the hotspots live in the band between the plaque and the footer. Re-run whenever the panel changes size.
+	local function layoutRoom()
+		local sz = panel.AbsoluteSize
+		local W, H = sz.X > 0 and sz.X or 600, sz.Y > 0 and sz.Y or 400
+		local area = RoomLayout.panel(W, H, "room").area
+		room.frame.Position = UDim2.fromOffset(0, 0)
+		room.frame.Size = UDim2.fromScale(1, 1)
+		room.layout(W, H, area.y, RoomLayout.FOOTER)
+	end
+	panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if room.frame.Visible then layoutRoom() end end)
+
 	local function refresh()
 		relayout()
 		local state = deps.getLatestState()
@@ -349,9 +361,7 @@ return function(deps)
 		-- the room: the count on every plate, and a New tag on the shelf that holds a badge you have not looked at yet
 		local sz = panel.AbsoluteSize
 		local area = RoomLayout.panel(sz.X > 0 and sz.X or 600, sz.Y > 0 and sz.Y or 400, "room").area
-		room.frame.Position = UDim2.fromOffset(area.x, area.y)
-		room.frame.Size = UDim2.new(1, -2 * area.x, 1, -(area.y + RoomLayout.FOOTER))
-		room.layout(area.w, area.h)
+		layoutRoom()
 		local fresh = {}
 		for _, id in ipairs(BadgeWall.freshIds(have)) do
 			local def = Badges.getById(id)

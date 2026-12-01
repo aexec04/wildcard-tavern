@@ -29,20 +29,42 @@ local function sideFade(picture, pts)
 	g.Parent = picture
 end
 
--- One SmoothVignette frame per uncovered side (never stacked strips) laid over the picture's left and right edges, in the wall colour, so
--- the picture melts into the surround with no hard seam. img = { x, y, w, h } in `parent`'s pixels; areaW = the parent's width.
-function PanelScene.featherSides(parent, img, areaW, z)
-	local old = parent:FindFirstChild("SideSmooth")
-	if old then old:Destroy() end
-	local left, right = img.x > 0.5, img.x + img.w < areaW - 0.5
-	if not (left or right) then return nil end
-	local V = require(script.Parent.SmoothVignette)
-	local sv = V.build(parent, {
-		name = "SideSmooth", zIndex = z, color = require(script.Parent.RoomWall).COLOR,
-		left = left and { strength = 0.95, extent = 0.16 } or nil, right = right and { strength = 0.95, extent = 0.16 } or nil,
-	})
-	sv.holder.Position, sv.holder.Size = UDim2.fromOffset(math.floor(img.x), math.floor(img.y)), UDim2.fromOffset(math.ceil(img.w), math.ceil(img.h))
-	return sv
+PanelScene.SURROUND_COLOR = Color3.fromRGB(184, 176, 168) -- the surround picture: about 0.31 dimmer than the lit picture (never more than 0.35)
+
+-- Top and bottom joins of a picture that does not reach the page's top or bottom: one CanvasGroup per edge holding a copy of the SAME room
+-- picture (Crop fitted over the whole page, dimmed), faded by ONE UIGradient so the picture's own edge melts into the surround picture
+-- (a wall-colour strip would show as a flat band). items = PanelSceneLayout.verticalEdges; page = { w, h } the holder's pixels.
+function PanelScene.surroundEdges(parent, id, items, page, z)
+	for _, ch in ipairs(parent:GetChildren()) do
+		if string.sub(ch.Name, 1, 13) == "SurroundEdge_" then ch:Destroy() end
+	end
+	if not id then return end
+	for _, it in ipairs(items) do
+		local g = Instance.new("CanvasGroup")
+		g.Name = "SurroundEdge_" .. it.name
+		g.BackgroundTransparency = 1
+		g.BorderSizePixel = 0
+		g.Position, g.Size = UDim2.fromOffset(it.rect.x, it.rect.y), UDim2.fromOffset(it.rect.w, it.rect.h)
+		g.Active = false
+		g.ZIndex = z
+		local img = Instance.new("ImageLabel")
+		img.Name = "Copy"
+		img.BackgroundTransparency = 1
+		img.Image = id
+		img.ScaleType = Enum.ScaleType.Crop
+		img.ImageColor3 = PanelScene.SURROUND_COLOR
+		img.Position, img.Size = UDim2.fromOffset(-it.rect.x, -it.rect.y), UDim2.fromOffset(page.w, page.h)
+		img.Active = false
+		img.ZIndex = z
+		img.Parent = g
+		local grad = Instance.new("UIGradient")
+		grad.Rotation = it.rotation
+		local keys = {}
+		for _, k in ipairs(it.points) do keys[#keys + 1] = NumberSequenceKeypoint.new(k[1], k[2]) end
+		grad.Transparency = NumberSequence.new(keys)
+		grad.Parent = g
+		g.Parent = parent
+	end
 end
 
 function PanelScene.new(panel, opts)
@@ -67,6 +89,17 @@ function PanelScene.new(panel, opts)
 	wall.ZIndex = z
 	wall.Parent = holder
 	require(script.Parent.RoomWall).fill(wall, z)
+	local surround = Instance.new("ImageLabel") -- the page's own room picture, Crop (cover) fitted over the whole holder and dimmed
+	surround.Name = "Surround"
+	surround.BackgroundTransparency = 1
+	surround.Image = id or ""
+	surround.ScaleType = Enum.ScaleType.Crop
+	surround.ImageColor3 = PanelScene.SURROUND_COLOR
+	surround.Size = UDim2.fromScale(1, 1)
+	surround.Active = false
+	surround.Visible = false
+	surround.ZIndex = z
+	surround.Parent = holder
 	local picture = Instance.new("ImageLabel")
 	picture.Name = "Picture"
 	picture.BackgroundTransparency = 1
@@ -88,7 +121,7 @@ function PanelScene.new(panel, opts)
 		holder.Position, holder.Size = UDim2.fromOffset(area.x, area.y), UDim2.fromOffset(area.w, fullH)
 		picture.Position, picture.Size = UDim2.fromOffset(placed.image.x, placed.image.y), UDim2.fromOffset(placed.image.w, placed.image.h)
 		for _, ch in ipairs(holder:GetChildren()) do
-			if ch ~= picture and ch ~= wall and not ch:IsA("UICorner") then ch:Destroy() end -- (the side feather is rebuilt below)
+			if ch ~= picture and ch ~= wall and ch ~= surround and not ch:IsA("UICorner") then ch:Destroy() end -- (the side feather is rebuilt below)
 		end
 		local corner = holder:FindFirstChildOfClass("UICorner")
 		if up > 0 and not corner then
@@ -99,11 +132,19 @@ function PanelScene.new(panel, opts)
 			corner:Destroy()
 		end
 		sideFade(picture, PanelSceneLayout.sideFade(placed, area.w))
-		PanelScene.featherSides(holder, placed.image, area.w, z)
+		do -- the same room picture, cover-fitted and dimmed, fills the page behind it, so the join is the picture's own alpha fade (no seam)
+			local gap = placed.image.x > 0.5 or placed.image.x + placed.image.w < area.w - 0.5 or placed.image.y > 0.5 or placed.image.y + placed.image.h < fullH - 0.5
+			surround.Visible = gap and id ~= nil
+		end
 		-- Where the picture does not reach the area, the holder's flat wall colour shows (never a second copy of the painting, which read as
 		-- giant candles and lanterns); the feather strips fade the picture into it.
 		local base = 0
-		for _, it in ipairs(PanelSceneLayout.verticalEdges(placed, area.w, area.h)) do
+		local vEdges = PanelSceneLayout.verticalEdges(placed, area.w, area.h)
+		if surround.Visible then
+			PanelScene.surroundEdges(holder, id, vEdges, { w = area.w, h = fullH }, z)
+			vEdges = {} -- the join is the same picture, not a wall-colour strip
+		end
+		for _, it in ipairs(vEdges) do
 			local f = Instance.new("Frame")
 			f.Name = "Vignette_" .. it.name
 			f.BackgroundColor3 = require(script.Parent.RoomWall).COLOR -- the wall's tone, so the picture edge melts into the wall

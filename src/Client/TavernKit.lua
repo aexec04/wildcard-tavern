@@ -223,6 +223,8 @@ function TavernKit.painted(host, piece)
 	if not host or not host.Parent or not Style.PAINTED[piece] then return nil end
 	host:SetAttribute("BasePiece", piece)
 	local sid = plateSetId()
+	local neutral = host:GetAttribute("NeutralTint") -- a Color3: this plate keeps the room's warm tone, never the active Card Set's hue
+	if neutral then sid = nil end
 	piece = Style.setPiece(piece, sid) -- the set's own plate when it has one (tabs, Tips and Next boss wear it with the buttons)
 	local tint -- no own picture for this set: the classic one takes the set's hue
 	if piece == host:GetAttribute("BasePiece") and sid and not Style.isSetPiece(piece) then
@@ -253,6 +255,7 @@ function TavernKit.painted(host, piece)
 	img.Active = false
 	img.Image = id
 	img.ImageTransparency = 0
+	if neutral then img.ImageColor3 = neutral end
 	if tint then img.ImageColor3 = Color3.fromRGB(tint[1], tint[2], tint[3]); img:SetAttribute("SetTint", true); img:SetAttribute("TintSet", sid); img:SetAttribute("TintColor", img.ImageColor3) end
 	local flatBg = host.BackgroundTransparency
 	local strokes = {}

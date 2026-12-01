@@ -35,8 +35,8 @@ M.PAINTED = {
 	},
 }
 
-function M.paintedRects(w, h)
-	return Grid.painted(M.PAINTED, w, h)
+function M.paintedRects(w, h, top, bottom)
+	return Grid.painted(M.PAINTED, w, h, top, bottom)
 end
 
 M.SIDE = 15

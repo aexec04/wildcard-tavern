@@ -365,9 +365,10 @@ table.insert(tests, { name = "Layout sweep: Badges trophy room and zoomed wall a
 	local found, seen = {}, 0
 	for _, size in ipairs(M.SIZES) do
 		local scene = BS.build({ badgeIds = {} })
-		scene.open()
 		scene.resize(size[1], size[2])
+		scene.panel:SetAttribute("FullScreenPanel", true) -- the live Tome page is owned by PanelFullScreen: the panel never resizes itself
 		for _, view in ipairs({ "room", "wall" }) do
+			scene.open() -- opening first: the panel sizes itself, then the full screen rect below replaces that size and the room lays out again
 			if view == "wall" then scene.pick("Roads") end
 			-- a Tome page is a full screen scene: the panel fills the window below the tab strip (PanelFullScreen)
 			local rect = PanelLayout.fullScreenRect(size[1], size[2])

@@ -66,11 +66,17 @@ M.PAINTED_VISIBLE = 0.8
 M.PAINTED_MIN_HIT = 44
 M.PAINTED_RADIUS = 0.008 -- highlight corner radius as a share of the picture width
 
-local function paintedFit(spec, w, h, contain)
+-- top / bottom (optional): header and footer bands of the page the picture still runs under; the objects, hotspots and plates live in the
+-- band between them, so the painting reaches the page top with no flat strip above the room.
+local function paintedFit(spec, w, h, contain, top, bottom)
+	top, bottom = top or 0, bottom or 0
+	local rh = h - top - bottom
+	local fitH = contain and rh or h
 	local iw, ih
-	local wide = w / h > spec.aspect
-	if wide ~= (contain == true) then iw, ih = w, w / spec.aspect else iw, ih = h * spec.aspect, h end
-	local ix, iy = (w - iw) / 2, (h - ih) / 2
+	local wide = w / fitH > spec.aspect
+	if wide ~= (contain == true) then iw, ih = w, w / spec.aspect else iw, ih = fitH * spec.aspect, fitH end
+	local ix, iy = (w - iw) / 2, top + (rh - ih) / 2
+	if not contain then iy = (h - ih) / 2 end
 	if not contain then
 		-- cover: slide the picture so the objects' bounding box is centred (the crop falls on the empty wall, not on an object),
 		-- never so far that the picture stops covering the room
@@ -80,7 +86,7 @@ local function paintedFit(spec, w, h, contain)
 			bx0, by0, bx1, by1 = math.min(bx0, f[1]), math.min(by0, f[2]), math.max(bx1, f[3]), math.max(by1, f[4])
 		end
 		if iw > w + 0.5 then ix = math.max(w - iw, math.min(0, w / 2 - (bx0 + bx1) / 2 * iw)) end
-		if ih > h + 0.5 then iy = math.max(h - ih, math.min(0, h / 2 - (by0 + by1) / 2 * ih)) end
+		if ih > h + 0.5 then iy = math.max(h - ih, math.min(0, top + rh / 2 - (by0 + by1) / 2 * ih)) end
 	end
 	local spots, ok = {}, true
 	for _, id in ipairs(spec.order) do
@@ -88,7 +94,7 @@ local function paintedFit(spec, w, h, contain)
 		local x0, y0 = ix + f[1] * iw, iy + f[2] * ih
 		local x1, y1 = ix + f[3] * iw, iy + f[4] * ih
 		local full = (x1 - x0) * (y1 - y0)
-		local cx0, cy0, cx1, cy1 = math.max(0, x0), math.max(0, y0), math.min(w, x1), math.min(h, y1)
+		local cx0, cy0, cx1, cy1 = math.max(0, x0), math.max(top, y0), math.min(w, x1), math.min(h - bottom, y1)
 		local obj = { x = math.floor(cx0), y = math.floor(cy0), w = math.floor(cx1 - cx0), h = math.floor(cy1 - cy0) }
 		if cx1 <= cx0 or cy1 <= cy0 or (cx1 - cx0) * (cy1 - cy0) < M.PAINTED_VISIBLE * full
 			or obj.w < M.PAINTED_MIN_HIT or obj.h < M.PAINTED_MIN_HIT then
@@ -97,8 +103,9 @@ local function paintedFit(spec, w, h, contain)
 		local plateW = math.min(w - 2 * M.MARGIN, math.max(obj.w, M.PLATE_MIN_W))
 		local px = math.max(M.MARGIN, math.min(w - M.MARGIN - plateW, obj.x + math.floor((obj.w - plateW) / 2)))
 		local py = obj.y + obj.h + M.PLATE_GAP
-		if py + M.PLATE_H > h then py = obj.y - M.PLATE_H - M.PLATE_GAP end
-		py = math.max(0, math.min(h - M.PLATE_H, py))
+		local ymin, ymax = top + 8, h - bottom - 8 - M.PLATE_H -- every plate stays fully inside the visible page with an 8 px margin
+		if py > ymax then py = obj.y - M.PLATE_H - M.PLATE_GAP end
+		py = math.max(ymin, math.min(ymax, py))
 		-- rad: corner radius of the hover highlight (the highlight is exactly `object`; `hit` is the same rect, never below 44 px here)
 		local rad = math.max(0, math.min(M.PAINTED_RADIUS * iw, obj.w / 2, obj.h / 2))
 		spots[id] = { object = obj, plate = { x = px, y = py, w = plateW, h = M.PLATE_H }, hit = obj, rad = rad }
@@ -114,7 +121,7 @@ local function paintedFit(spec, w, h, contain)
 				if pa.x < pb.x + pb.w and pb.x < pa.x + pa.w and pa.y < pb.y + pb.h + 4 and pb.y < pa.y + pa.h + 4 then
 					local hi, lo = a, b
 					if b.object.y < a.object.y then hi, lo = b, a end
-					local function inside(sp) local o = sp.object sp.plate.y = math.max(0, math.min(h - M.PLATE_H, o.y + o.h - M.PLATE_H - 4)) end
+					local function inside(sp) local o = sp.object sp.plate.y = math.max(top + 8, math.min(h - bottom - 8 - M.PLATE_H, o.y + o.h - M.PLATE_H - 4)) end
 					inside(lo) -- the lower object's plate goes onto its own bottom edge first
 					pa, pb = a.plate, b.plate
 					if pa.x < pb.x + pb.w and pb.x < pa.x + pa.w and pa.y < pb.y + pb.h + 4 and pb.y < pa.y + pa.h + 4 then inside(hi) end
@@ -130,7 +137,7 @@ local function paintedFit(spec, w, h, contain)
 				local sp = spots[spec.order[i]]
 				if sp.plate.y >= sp.object.y + sp.object.h then lowest = math.max(lowest, sp.plate.y) else lowest = nil break end
 			end
-			if lowest and lowest + M.PLATE_H <= h then
+			if lowest and lowest + M.PLATE_H <= h - bottom - 8 then
 				for i = r0, math.min(#spec.order, r0 + spec.cols - 1) do spots[spec.order[i]].plate.y = lowest end
 			end
 		end
@@ -141,10 +148,10 @@ end
 -- Cover-fit first (the picture fills the room, cropped). A wide, short room would cut the top and bottom objects, so then the whole
 -- picture is shown instead (contain-fit: centred, nothing cropped, the room's wall colour fills the bars at the sides) and the painted
 -- room stays. Only when even that is too small for the 44 px hotspots is ok false and the drawn room kept.
-function M.painted(spec, w, h)
-	local cover = paintedFit(spec, w, h, false)
+function M.painted(spec, w, h, top, bottom)
+	local cover = paintedFit(spec, w, h, false, top, bottom)
 	if cover.ok then return cover end
-	local contain = paintedFit(spec, w, h, true)
+	local contain = paintedFit(spec, w, h, true, top, bottom)
 	if contain.ok then
 		-- never black bars: the cover-fitted picture (dimmed by the caller) fills the room behind the whole contained one
 		contain.backdrop = cover.image

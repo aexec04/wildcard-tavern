@@ -122,7 +122,7 @@ end
 -- matches the wall and showed as a hard vertical seam). Returns nil when the picture reaches both sides of the area, else a list of
 -- { time, transparency } keypoints for ONE horizontal UIGradient on the picture (18 at most, Roblox allows 20): each uncovered side ramps
 -- over SIDE_FRAC of the picture width, eased, fully clear at the picture edge and fully opaque inside.
-M.SIDE_FRAC = 0.12
+M.SIDE_FRAC = 0.10
 M.SIDE_STEPS = 8
 function M.sideFade(p, areaW)
 	local I = p.image

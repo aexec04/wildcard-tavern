@@ -549,6 +549,7 @@ function LegendPanel.init(deps)
 					TextSize = 15, TextWrapped = true, Text = line.text, TextColor3 = Color3.fromRGB(sc.shelfInk[1], sc.shelfInk[2], sc.shelfInk[3]),
 					Font = Enum.Font.GothamMedium, BackgroundTransparency = 0.12, BackgroundColor3 = Color3.fromRGB(sc.shelfStrip[1], sc.shelfStrip[2], sc.shelfStrip[3]) })
 				deps.roundCorner(plate, 4)
+				plate:SetAttribute("NeutralTint", Color3.fromRGB(238, 222, 186)) -- warm room parchment, not the Card Set's hue
 				pcall(function() require(script.Parent.TavernKit).painted(plate, "parchment") end) -- painted parchment label tacked on the shelf board (flat strip stays if it does not load)
 				local pad = Instance.new("UIPadding") -- 8 px inner padding so text never touches the strip edge (two lines allowed)
 				-- inset past the parchment's curled ends (about 14 percent each side), so no word touches a curl or the right edge
@@ -671,7 +672,7 @@ function LegendPanel.init(deps)
 				if not row.reached and (not nextRow or row.level < nextRow.level) then nextRow = row end
 			end
 			-- short copy for the shelf labels: the words must fit between the parchment's curls on two lines at 15 px
-			local function short(t) return (t:gsub("^Title: earn Legend 1$", "Title at Legend 1"):gsub("^Aura: unlocks at Legend 2$", "Aura at Legend 2"):gsub("^Card back: unlocks at Legend 3$", "Back at Legend 3")) end
+			local function short(t) return (t:gsub("^Title: earn Legend 1$", "At Legend 1"):gsub("^Aura: unlocks at Legend 2$", "At Legend 2"):gsub("^Card back: unlocks at Legend 3$", "At Legend 3")) end
 			paintRoom(view, nextRow, {
 				{ text = short(showTitle.Text) }, { text = short(showAura.Text), color = GOLD }, { text = short(showBackLabel.Text) },
 			})

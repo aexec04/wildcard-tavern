@@ -24270,7 +24270,7 @@ tests[#tests + 1] = ({ name = "NewsSceneLayout: painted notice board slots fit t
 	expectTrue(L.canShow(1) and L.canShow(3) and not L.canShow(4) and not L.canShow(0), "up to three events use the painted notes")
 end })
 
-tests[#tests + 1] = ({ name = "PanelScene: bands beside a smaller picture are flat wall colour with feathered edges, no copy of the painting", fn = function()
+tests[#tests + 1] = ({ name = "PanelScene: a smaller picture fades its own sides (alpha 1 at both edges) over the same room picture, cover fitted and dimmed under 0.35, no tween", fn = function()
 	local probe = io and io.open and load and io.open("src/Client/PanelScene.lua", "r")
 	if not probe then return end
 	probe:close()
@@ -24294,7 +24294,33 @@ tests[#tests + 1] = ({ name = "PanelScene: bands beside a smaller picture are fl
 	expectFalse(n.Backdrop or n.BackdropWash, "bands beside the picture are flat wall colour, never a second copy of the painting")
 	expectTrue(holder:FindFirstChild("Picture"):FindFirstChild("SideFade") ~= nil, "the picture fades its own uncovered sides into the wall (one UIGradient)")
 	expectFalse(n.Vignette_L or n.Vignette_R, "no flat side vignette frames that would show a seam against the painted wall")
-	expectTrue(n.SideSmooth, "the picture's left and right edges melt into the surround through one SmoothVignette holder (one gradient frame per edge)")
+	expectFalse(n.SideSmooth, "no wall-colour overlay frames: the join is the picture's own alpha")
+	expectTrue(n.Surround ~= nil and holder:FindFirstChild("Surround").Visible, "the same room picture (Crop fitted, dimmed), fills the page behind it")
+	local g = holder:FindFirstChild("Picture"):FindFirstChild("SideFade")
+	expectTrue(g ~= nil, "the picture carries one UIGradient for its alpha")
+	local keys = g.Transparency.Keypoints
+	expectEqual(keys[1].Time, 0, "the fade starts at the picture's left edge")
+	expectEqual(keys[1].Value, 1, "fully transparent at the left edge")
+	expectEqual(keys[#keys].Time, 1, "the fade ends at the picture's right edge")
+	expectEqual(keys[#keys].Value, 1, "fully transparent at the right edge")
+	local clearFrom, clearTo = nil, nil
+	for _, k in ipairs(keys) do if k.Value == 0 then clearFrom = clearFrom or k.Time clearTo = k.Time end end
+	expectTrue(clearFrom ~= nil and clearFrom <= 0.101 and clearTo >= 0.899, "the picture is fully opaque from 10 to 90 percent of its width")
+	local sur = holder:FindFirstChild("Surround")
+	expectTrue(tostring(sur.ScaleType):find("Crop", 1, true) ~= nil, "the surround is the same room picture, cover fitted")
+	expectEqual(sur.Image, holder:FindFirstChild("Picture").Image, "the surround is the page's own room picture")
+	do
+		local c = sur.ImageColor3
+		local function unit(v) return v > 1 and v / 255 or v end
+		expectTrue(unit(c.R) >= 0.65 and unit(c.G) >= 0.65 and unit(c.B) >= 0.65, "the surround is dimmed by no more than 0.35")
+	end
+	expectTrue(sur.Size.X.Scale == 1 and sur.Size.Y.Scale == 1, "the surround fills the whole page width")
+	do
+		local f = io.open("src/Client/PanelScene.lua", "r")
+		local text = f:read("*a")
+		f:close()
+		expectFalse(text:find("TweenService", 1, true) ~= nil or text:find(":Create(", 1, true) ~= nil, "Calm and Reduce motion: the scene creates no tween at all")
+	end
 	expectTrue(holder.Size.Y.Offset > 800, "the wall runs past the area bottom so no strip shows")
 	expectTrue(n.Wall and n.Picture, "the shared painted wall sits under the picture so the sides are never flat dark voids")
 	scene.show({ x = 0, y = 0, w = 1200, h = 800 }, small)
@@ -56912,7 +56938,16 @@ table.insert(tests, { name = "Hotspot fit: every painted rect lies inside its pi
 			b.open() -- the panel lays the room out again from its own size
 			local BRL = require(Engine.BadgeRoomLayout)
 			local area = BRL.panel(b.panel.AbsoluteSize.X, b.panel.AbsoluteSize.Y, "room").area
-			checkRoom("Badges " .. vp[1] .. "x" .. vp[2], b.room, BRL, area.w, area.h, b)
+			-- the room is the whole panel; its hotspots live between the header plaque (area.y) and the footer
+			local proxy = setmetatable({
+				paintedRects = function(w, h) return BRL.paintedRects(w, h, area.y, BRL.FOOTER) end,
+				rects = function(w, h) -- the drawn room fits the band between the plaque and the footer
+					local R = BRL.rects(w, h - area.y - BRL.FOOTER)
+					for _, sp in pairs(R.spots) do for _, r in pairs({ sp.object, sp.plate, sp.hit }) do r.y = r.y + area.y end end
+					return R
+				end,
+			}, { __index = BRL })
+			checkRoom("Badges " .. vp[1] .. "x" .. vp[2], b.room, proxy, b.panel.AbsoluteSize.X, b.panel.AbsoluteSize.Y, b)
 		end
 	end
 	-- 5) source wiring: 12 percent fill, 2 px gold outline, 0.12 s fade, no tween in Calm mode, debug key
@@ -58073,8 +58108,8 @@ table.insert(tests, { name = "Tome rooms: name plates never overlap each other a
 			local P = PL.fullScreenRect(size[1], size[2])
 			local w, h = P.w - 30, P.h - 170
 			local R = L.paintedRects(w, h)
-			-- Collection plates are asserted at the desktop sizes only (at phone sizes the hub plates are not yet de-overlapped: see report)
-			for i = 1, (name == "CollectionRoomLayout" and size[1] < 1000) and 0 or #R.order do
+			if not R.ok then R = L.rects(w, h) end -- the live room draws furniture when the painted one would crop an object
+			for i = 1, #R.order do
 				for j = i + 1, #R.order do
 					local a, b = R.spots[R.order[i]].plate, R.spots[R.order[j]].plate
 					expectFalse(L.intersects(a, b), name .. " plates " .. R.order[i] .. " and " .. R.order[j] .. " overlap at " .. size[1] .. "x" .. size[2])
@@ -58134,7 +58169,74 @@ table.insert(tests, { name = "Badges room runs edge to edge under the header: th
 	end
 end })
 
+-- Tome rooms: every name plate sits fully inside the visible room (Badges: 8 px clear of every edge) and no two plates overlap, at the four judged sizes
+table.insert(tests, { name = "Tome rooms: Collection and Badges name plates stay inside the room and never overlap at 1920x1080, 1280x720, 844x390 and 390x844", fn = function()
+	if not (io and io.open and load) then return end
+	local BS = require(script.Parent.BadgeScene)
+	local function plates(room, ids)
+		local out = {}
+		for _, id in ipairs(ids) do
+			local hot = room:FindFirstChild("Hotspot_" .. id)
+			local pl = hot and hot:FindFirstChild("NamePlate")
+			if pl then
+				out[#out + 1] = { id = id, x = hot.Position.X.Offset + pl.Position.X.Offset, y = hot.Position.Y.Offset + pl.Position.Y.Offset, w = pl.Size.X.Offset, h = pl.Size.Y.Offset }
+			end
+		end
+		return out
+	end
+	local function check(label, list, rw, rh, margin, top, bottom)
+		expectTrue(#list >= 4, label .. " has its plates")
+		for i, a in ipairs(list) do
+			expectTrue(a.x >= margin and a.y >= top + margin and a.x + a.w <= rw - margin and a.y + a.h <= rh - bottom - margin,
+				label .. " " .. a.id .. " plate inside the page (" .. a.x .. "," .. a.y .. " " .. a.w .. "x" .. a.h .. " in " .. rw .. "x" .. rh .. ")")
+			for j = i + 1, #list do
+				local b = list[j]
+				local ov = a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
+				expectFalse(ov, label .. " plates " .. a.id .. " and " .. b.id .. " do not overlap")
+			end
+		end
+	end
+	local sizes = { { 1920, 1080 }, { 1280, 720 }, { 844, 390 }, { 390, 844 } }
+	local col = collectionBuild()
+	if col then
+		col.open()
+		local CL = require(script.Parent.Parent.Engine.CollectionRoomLayout)
+		for _, vp in ipairs(sizes) do
+			col.resize(vp[1], vp[2])
+			local rw, rh = col.room.AbsoluteSize.X, col.room.AbsoluteSize.Y
+			if rw == 0 then rw, rh = col.room.Size.X.Scale * col.panel.AbsoluteSize.X + col.room.Size.X.Offset, col.room.Size.Y.Scale * col.panel.AbsoluteSize.Y + col.room.Size.Y.Offset end
+			local R = CL.paintedRects(rw, rh)
+			if not R.ok then R = CL.rects(rw, rh) end
+			local list = {}
+			for _, id in ipairs(R.order) do local p = R.spots[id].plate list[#list + 1] = { id = id, x = p.x, y = p.y, w = p.w, h = p.h } end
+			check("Collection " .. vp[1] .. "x" .. vp[2], list, rw, rh, 0, 0, 0)
+		end
+	end
+	for _, vp in ipairs(sizes) do
+		local b = BS.build({ badgeIds = {} })
+		b.resize(vp[1], vp[2])
+		b.open()
+		local BRL = require(script.Parent.Parent.Engine.BadgeRoomLayout)
+		local W, H = b.panel.AbsoluteSize.X, b.panel.AbsoluteSize.Y
+		local area = BRL.panel(W, H, "room").area
+		local R = BRL.paintedRects(W, H, area.y, BRL.FOOTER)
+		if not R.ok then -- the drawn room fits the band between the plaque and the footer, as the live panel does
+			R = BRL.rects(W, H - area.y - BRL.FOOTER)
+			for _, sp in pairs(R.spots) do for _, r in pairs({ sp.object, sp.plate, sp.hit }) do r.y = r.y + area.y end end
+		end
+		local list = {}
+		for _, id in ipairs(R.order) do local p = R.spots[id].plate list[#list + 1] = { id = id, x = p.x, y = p.y, w = p.w, h = p.h } end
+		check("Badges " .. vp[1] .. "x" .. vp[2], list, W, H, 8, area.y, BRL.FOOTER)
+		-- no flat strip above the room: the painting frame starts at the panel top and runs to the panel bottom
+		local paintingFrame = b.room:FindFirstChild("Painting")
+		expectTrue(b.room.Position.Y.Offset == 0 and b.room.Size.Y.Scale == 1 and b.room.Size.Y.Offset == 0, "Badges " .. vp[1] .. "x" .. vp[2] .. " room frame fills the panel from its top")
+		if paintingFrame and R.image then
+			expectTrue(paintingFrame.Position.Y.Offset <= 0.5 and paintingFrame.Position.Y.Offset + paintingFrame.Size.Y.Offset >= H - 0.5, "Badges " .. vp[1] .. "x" .. vp[2] .. " the painting reaches the panel top and bottom")
+		end
+		-- the live frames carry the same rects
+		check("Badges live " .. vp[1] .. "x" .. vp[2], plates(b.room, R.order), W, H, 8, area.y, BRL.FOOTER)
+	end
+end })
+
 return tests
-
-
 

@@ -258,9 +258,10 @@ function RoomHotspots.new(opts)
 	end
 
 	-- Place every hotspot on its rectangle of the room (the room is w x h px).
-	function self.layout(w, h)
+	function self.layout(w, h, top, bottom)
+		top, bottom = top or 0, bottom or 0
 		self.size = { w = w, h = h }
-		local R = painting and Layout.paintedRects(w, h)
+		local R = painting and Layout.paintedRects(w, h, top, bottom)
 		if R and not R.ok then R = nil end
 		self.isPainted = R ~= nil
 		if painting then
@@ -282,12 +283,18 @@ function RoomHotspots.new(opts)
 		end
 		frame.BackgroundColor3 = wall.bottom
 		frame.BackgroundTransparency = R and 1 or 0
-		R = R or Layout.rects(w, h)
+		if not R then -- the drawn room fits the band between the header and footer
+			R = Layout.rects(w, h - top - bottom)
+			for _, sp in pairs(R.spots) do
+				for _, r in pairs({ sp.object, sp.plate, sp.hit }) do r.y = r.y + top end
+			end
+		end
 		for _, id in ipairs(R.order) do
 			local r, spot = R.spots[id], self.spots[id]
 			local hit = r.hit
 			spot.hotspot.Position = UDim2.fromOffset(hit.x, hit.y)
 			spot.hotspot.Size = UDim2.fromOffset(hit.w, hit.h)
+			spot.surface.Size = UDim2.fromOffset(hit.w, hit.h) -- the click surface is exactly the hotspot, never an older size
 			spot.home = { x = r.object.x - hit.x, y = r.object.y - hit.y }
 			spot.object.Position = UDim2.fromOffset(spot.home.x, spot.home.y)
 			spot.object.Size = UDim2.fromOffset(r.object.w, r.object.h)

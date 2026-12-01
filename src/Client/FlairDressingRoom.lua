@@ -144,8 +144,12 @@ function FlairDressingRoom.build(deps, panel)
 	local sceneS = nil -- the last Scene.place result while the painted room is on
 	local truncatedLabels = 0 -- cubby names that do not fit their two lines (reset on every relayout)
 	-- the dark vignette: strips in the holder colour, opaque at the picture's uncovered edge and fading inward (no stretched picture pixels)
-	local function paintVignette(items)
+	local function paintVignette(items, pageW, pageH)
 		for _, ch in ipairs(sceneVignette:GetChildren()) do ch:Destroy() end
+		if sceneId then -- the join is the same room picture (cover fitted, dimmed), faded by the shared helper, never a flat wall-colour strip
+			require(script.Parent.PanelScene).surroundEdges(sceneVignette, sceneId, items, { w = math.max(pageW or 1, 1), h = math.max(pageH or 1, 1) }, Z)
+			return
+		end
 		for _, it in ipairs(items) do
 			local f = make("Frame", sceneVignette, { Name = it.name, BackgroundColor3 = require(script.Parent.RoomWall).COLOR, BackgroundTransparency = 0,
 				Position = UDim2.fromOffset(it.rect.x, it.rect.y), Size = UDim2.fromOffset(it.rect.w, it.rect.h), Active = false })
@@ -180,7 +184,7 @@ function FlairDressingRoom.build(deps, panel)
 	-- their box rise above the scene holder so the plates (one level under the words) stay over the painting.
 	titleBox.ZIndex, titleLabel.ZIndex, subLabel.ZIndex = Z + 3, Z + 3, Z + 3
 	pcall(function()
-		require(script.Parent.TomeHeaderPlate).attach(panel, "flair", titleLabel, subLabel, { hug = true,
+		require(script.Parent.TomeHeaderPlate).attach(panel, "flair", titleLabel, subLabel, { hug = true, single = true,
 			page = { titleInk = { 255, 226, 140 }, subInk = { 250, 240, 220 } } })
 	end)
 
@@ -392,9 +396,12 @@ function FlairDressingRoom.build(deps, panel)
 		local d = Layout.detail(chosenItem)
 		cardName.Text = d.title
 		cardHow.Text = d.how
-		local parts = Layout.detailParts({ w = R.detail.w, h = R.detail.h }, sceneOn)
+		local nButtons = (d.status ~= nil and 1 or 0) + (d.canEquip and 1 or 0) + (d.canUnequip and 1 or 0) + (d.canBuy and 1 or 0)
+		local parts = Layout.detailParts({ w = R.detail.w, h = R.detail.h }, sceneOn, nButtons)
 		setRect(cardName, parts.name)
 		setRect(cardHow, parts.how)
+		cardHow.Visible = parts.how.h >= 16
+		cardHow.TextTruncate = parts.how.h < 40 and Enum.TextTruncate.AtEnd or Enum.TextTruncate.None
 		local slot = 1
 		local function put(button, on)
 			button.Visible = on
@@ -674,9 +681,12 @@ function FlairDressingRoom.build(deps, panel)
 			local aw, ah = w, h - R.topH + up
 			local Sx = { image = { x = S.image.x, y = S.image.y + up, w = S.image.w, h = S.image.h } }
 			local gap = S.image.x > 0.5 or S.image.y > 0.5 or S.image.x + S.image.w < aw - 0.5 or S.image.y + S.image.h < ah - 0.5
-			sceneBack.Visible, sceneWash.Visible = false, false -- the bands are the holder's flat wall colour, never a second copy of the painting
+			-- the same room picture, Crop (cover) fitted and dimmed, fills the page behind the picture; its alpha fade (SideFade) joins the two
+			sceneBack.ScaleType, sceneBack.Size, sceneBack.Position = Enum.ScaleType.Crop, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0)
+			sceneBack.ImageColor3 = Color3.fromRGB(184, 176, 168)
+			sceneBack.Visible, sceneWash.Visible = true, false
 			sceneBase = 0
-			paintVignette(require(Engine:WaitForChild("PanelSceneLayout")).verticalEdges(Sx, aw, ah))
+			paintVignette(require(Engine:WaitForChild("PanelSceneLayout")).verticalEdges(Sx, aw, ah), aw, ah)
 			do -- the picture fades its own uncovered sides into the wall (no hard seam)
 				local old = sceneImage:FindFirstChild("SideFade")
 				if old then old:Destroy() end
@@ -690,7 +700,6 @@ function FlairDressingRoom.build(deps, panel)
 					g.Parent = sceneImage
 				end
 			end
-			require(script.Parent.PanelScene).featherSides(sceneVignette, Sx.image, aw, Z) -- one smooth vignette frame per side over the picture's edges
 			sceneS = S
 			paintPatches()
 		end
@@ -724,6 +733,7 @@ function FlairDressingRoom.build(deps, panel)
 		-- on the painted room the detail card is the painted parchment (the Tome's own plate), not a flat cream rectangle
 		if sceneOn then
 			if not (cardPaint and cardPaint.Parent) then
+				card:SetAttribute("NeutralTint", Color3.fromRGB(238, 222, 186)) -- warm room parchment, not the Card Set's hue
 				pcall(function() cardPaint = require(script.Parent.TavernKit).painted(card, "parchment") end)
 			end
 		elseif cardPaint then

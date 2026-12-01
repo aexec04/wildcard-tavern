@@ -89,7 +89,7 @@ function BadgeScene.build(opts)
 		panel.AbsoluteSize = { X = W, Y = H }
 		local area = map.BadgeRoomLayout.panel(W, H).area
 		out.board.AbsoluteSize = { X = area.w, Y = area.h }
-		out.room.AbsoluteSize = { X = area.w, Y = area.h }
+		out.room.AbsoluteSize = { X = W, Y = H } -- the painted room is the whole panel (its hotspots sit between the plaque and the footer)
 	end
 	out.resize(1280, 720)
 	return out
