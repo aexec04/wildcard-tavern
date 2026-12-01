@@ -1,6 +1,6 @@
 --[[
 	Shared/Engine/MapBeatRules.lua
-	Pure rules for the map beat: the short walk along the Tavern Map's road after a cleared Night (Client/MapBeat draws it), and the
+	Pure rules for the map beat: the short "Night N cleared" toast after a cleared Night (Client/MapBeat draws it, at most TOAST_MAX seconds), and the
 	data of a road fork (Client/RoadChoice draws it). No Roblox types.
 
 	Beat
@@ -24,9 +24,10 @@ local BiomeRewards = require(script.Parent.BiomeRewards)
 local M = {}
 
 M.HARD_TIMEOUT = 6 -- seconds: the beat is destroyed after this no matter what
-M.WALK = 1.5
-M.FADE = 0.7
-M.HOLD = 1.0
+M.TOAST_MAX = 1.5 -- seconds: the Night cleared toast never stays longer
+M.WALK = 0.6
+M.FADE = 0.3
+M.HOLD = 0.6
 M.CALM_HOLD = 1.0 -- Calm: the end picture shows still for this long
 
 local function clean(s, fallback)
