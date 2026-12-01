@@ -57871,6 +57871,7 @@ table.insert(tests, { name = "Set plates: the middle of every set's wide button 
 end })
 
 for _, t in ipairs(require(script.Parent.GameSpeedTests)) do table.insert(tests, t) end -- one pace table (Tests/GameSpeedTests)
+for _, t in ipairs(require(script.Parent.AudioSequencerTests)) do table.insert(tests, t) end -- win then Shop never overlap (Engine/AudioSequencer)
 for _, t in ipairs(require(script.Parent.MapBeatTests)) do table.insert(tests, t) end -- map beat and road fork tests (Tests/MapBeatTests)
 
 table.insert(tests, { name = "Music areas: shop, map, run over and menu each have their own song, a change fades out in 0.4 s and in over 0.6 s, a repeat request never restarts a fade, and the shop song never becomes the table song", fn = function()

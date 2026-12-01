@@ -35,6 +35,10 @@ M.BASE = {
 	guideGlow = 0.7, -- How to Play: the one soft glow on an After card
 	roadBounce = 0.5, -- the Tavern Road 'You are here' arrow bobs one way
 	roadGlow = 0.9, -- the Tavern Road current stop glow breathes one way
+	winHoldMax = 3.0, -- a win sound plays this long before it fades out for the Shop sting and bed (Engine/AudioSequencer)
+	winFade = 0.4, -- the fade out of a win sound that ran past winHoldMax
+	winGap = 0.25, -- quiet between the end of a win sound and the Shop sting or music
+	winSkipFade = 0.25, -- a skipped win screen fades its sound out this fast
 	tipFade = 0.1, -- the Boss portrait tooltip fades in and out (Engine/BossTooltipLayout)
 }
 

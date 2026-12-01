@@ -62,6 +62,7 @@ return function(deps)
 		if not c then return end
 		current = nil
 		token = token + 1
+		pcall(function() require(script.Parent.Cue).cancelWin() end) -- a skipped Night victory beat drops its pending sound
 		if c.gui and c.gui.Parent then c.gui:Destroy() end -- AncestryChanged lets InputGuard drop its lock
 	end
 

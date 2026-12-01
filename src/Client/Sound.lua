@@ -344,7 +344,8 @@ return function(deps)
 			if token == fadeToken and done then done() end
 		end)
 	end
-	local function setMusicTrack(key, gain)
+	local applyMusicTrack -- the real bed switch; setMusicTrack below holds it while a win sound plays (Engine/AudioSequencer)
+	function applyMusicTrack(key, gain)
 		local previousKey = lastRequestedKey
 		lastRequestedKey = key
 		-- the tavern library (Engine/MusicRotation): the menu, table and map share one shuffled rotation that keeps playing across
@@ -411,6 +412,72 @@ return function(deps)
 		playlistIndex = 0
 		playlistLabel = nil
 		backgroundMusic.Looped = true
+	end
+
+	-- AUDIO SEQUENCER (Engine/AudioSequencer): the one owner of the order of the big sounds. A new music bed and the shop sting are HELD
+	-- while a win class sound plays (a long win fades out first); Sound.cancelWin (a skipped win screen) drops the pending win sounds.
+	local AudioSequencer = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("AudioSequencer"))
+	local sequencer = AudioSequencer.new()
+	local winShots = {} -- the Sounds of the win class sounds that play now, so they can be faded out
+	local scheduledFor = 0
+	local releaseHeld
+	local function isFast() return ClientSettings.get("animSpeed") == "fast" end
+	local function fadeWinShots(fadeLen)
+		local shots = winShots
+		winShots = {}
+		for _, shot in ipairs(shots) do
+			pcall(function()
+				if fadeLen > 0 then
+					TweenService:Create(shot, TweenInfo.new(fadeLen), { Volume = 0 }):Play()
+					task.delay(fadeLen + 0.05, function() pcall(function() shot:Stop() end) end)
+				else shot:Stop() end
+			end)
+		end
+	end
+	local function scheduleRelease(at)
+		local now = os.clock()
+		if at <= scheduledFor and scheduledFor > now then return end -- a release is already waiting for this
+		scheduledFor = at
+		task.delay(math.max(0, at - now) + 0.02, function() releaseHeld() end)
+	end
+	local playCueRef
+	function releaseHeld()
+		local now = os.clock()
+		for _, item in ipairs(sequencer:due(now, isFast())) do
+			if item.kind == "music" then
+				applyMusicTrack(item.payload.key, item.payload.gain)
+			elseif item.kind == "sting" and playCueRef then
+				playCueRef(item.payload.name, item.payload.scale, item.payload.speed, true)
+			end
+		end
+		for _, item in pairs(sequencer.pending) do -- still waiting (another win began)
+			scheduleRelease(item.at)
+		end
+	end
+	-- the held request: true when it was held (the caller stops), false when it may start now
+	local function holdForWin(kind, payload)
+		local now = os.clock()
+		local d = sequencer:request(kind, payload, now, isFast())
+		if not d.hold then return false end
+		if d.fadeAt then
+			local fadeLen, epoch = d.fadeLen, sequencer.epoch
+			task.delay(math.max(0, d.fadeAt - now), function() if sequencer:epochLive(epoch) then fadeWinShots(fadeLen) end end)
+		end
+		scheduleRelease(d.at)
+		return true
+	end
+	local function setMusicTrack(key, gain)
+		if key == lastRequestedKey then -- same bed: only its level changes; a held move away is cancelled
+			sequencer.pending.music = nil
+			return applyMusicTrack(key, gain)
+		end
+		local held = sequencer.pending.music
+		if held and held.payload.key == key then
+			held.payload.gain = gain -- the same held request again (every state push asks): keep waiting
+			return
+		end
+		if holdForWin("music", { key = key, gain = gain }) then return end
+		return applyMusicTrack(key, gain)
 	end
 
 	-- Shuffle: never immediately repeats the song that just finished
@@ -769,7 +836,8 @@ return function(deps)
 	local gate = SoundFX.newGate()
 	-- SOUND DIRECTOR (Engine/SoundDirector): one fanfare at a time, at most 2 small voices, a 90 ms gap per group, a coin burst becomes one
 	-- rising run, and a fanfare ducks the rest by 50 percent. Studio logs "[SoundDirector] voices=N" every time a sound starts.
-	local director = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("SoundDirector")).new()
+	local SoundDirector = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("SoundDirector"))
+	local director = SoundDirector.new()
 	local logVoices = game:GetService("RunService"):IsStudio()
 	local fanfareShots = {} -- the Sounds of the fanfare that is playing, so a higher priority one can turn it down
 	local lastPitch, lastVolume = {}, {}
@@ -781,7 +849,7 @@ return function(deps)
 			fn()
 		end
 	end
-	local function playCue(name, scale, layerSpeed)
+	local function playCue(name, scale, layerSpeed, released)
 		if not gate:allow(name, os.clock()) then
 			return
 		end
@@ -790,9 +858,18 @@ return function(deps)
 		if not layers and not SoundIds.cueId(name) then
 			return
 		end
+		if name == "shop_enter" and not released then
+			if holdForWin("sting", { name = name, scale = scale, speed = layerSpeed }) then
+				return
+			end
+		end
 		local verdict = director:request(name, os.clock())
 		if not verdict.play then
 			return
+		end
+		local winEpoch
+		if AudioSequencer.isWinCue(name) then
+			winEpoch = sequencer:noteWin(name, os.clock(), AudioSequencer.length(SoundDirector.info(name).length, layers, SoundIds.Cues[name]), isFast())
 		end
 		if verdict.cut then
 			for _, shot in ipairs(fanfareShots) do
@@ -809,6 +886,7 @@ return function(deps)
 		if layers then
 			for _, layer in ipairs(layers) do
 				cueDelay(layer.delay, function()
+					if winEpoch and not sequencer:epochLive(winEpoch) then return end -- the win screen was skipped: this layer never starts
 					local cue = SoundIds.Cues[layer.cue]
 					local id = SoundIds.cueId(layer.cue)
 					if not id then
@@ -817,6 +895,7 @@ return function(deps)
 					local speed = (layer.speed or (layer.semis and SoundFX.semitone(layer.semis)) or 1) * verdict.speed
 					local shot = playOneShot(id, (layer.volume or cue.volume or 0.5) * (scale or 1), speed, layer.maxLength or cue.maxLength, cue.startAt, layer.fade or cue.fade)
 					if isFanfare and shot then fanfareShots[#fanfareShots + 1] = shot end
+					if winEpoch and shot then winShots[#winShots + 1] = shot end
 				end)
 			end
 			return
@@ -846,6 +925,15 @@ return function(deps)
 		end
 		playSfx(id, volume, cue.maxLength, cue.startAt, cue.fade)
 		if isFanfare and sfxPool[id] then fanfareShots = { sfxPool[id] } end
+		if winEpoch and sfxPool[id] then winShots[#winShots + 1] = sfxPool[id] end
+	end
+	playCueRef = playCue
+
+	-- A skipped win screen: pending win layers never start, playing ones fade out fast, held sounds start after that fade.
+	local function cancelWin()
+		local r = sequencer:cancelWins(os.clock(), isFast())
+		fadeWinShots(r.fadeLen)
+		scheduleRelease(r.startAt)
 	end
 
 	-- The coin cascade: a few coins 60 ms apart at slightly different pitch (the payout landing).
@@ -1028,6 +1116,8 @@ return function(deps)
 		end,
 		playSfx = playSfx,
 		playCue = playCue,
+		cancelWin = cancelWin,
+		audioSequencer = sequencer,
 		playOneShot = playOneShot,
 		coinCascade = coinCascade,
 		playSting = playSting,

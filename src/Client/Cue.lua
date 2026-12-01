@@ -30,6 +30,10 @@ end
 function Cue.duck()
 	if extras.duck then pcall(extras.duck) end
 end
+-- the win screen was skipped: its pending sounds never start, the playing ones fade out fast (Engine/AudioSequencer)
+function Cue.cancelWin()
+	if extras.cancelWin then pcall(extras.cancelWin) end
+end
 function Cue.audition(name)
 	if extras.audition then
 		local ok, played = pcall(extras.audition, name)

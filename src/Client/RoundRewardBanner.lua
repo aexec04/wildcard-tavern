@@ -153,6 +153,7 @@ function RoundRewardBanner.show(args)
 		local kind = input.UserInputType
 		if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch or kind == Enum.UserInputType.Keyboard then
 			dismissedAt = t
+			pcall(function() require(script.Parent.Cue).cancelWin() end) -- a skipped win screen never lets its sound run on over the Shop
 		end
 	end
 	table.insert(me.conns, UserInputService.InputBegan:Connect(onInput))
