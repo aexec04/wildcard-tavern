@@ -65,6 +65,15 @@ function M.layout(w, h, hasSub)
 	return out
 end
 
+-- A plate sized to its words, not the page: centred in `rect` (the full-width slot from M.layout), as wide as the text plus the inner
+-- padding on both sides, never wider than the slot and never narrower than MIN_PLATE_W (a short "Legend" still reads as a carved sign).
+M.MIN_PLATE_W = 148
+function M.fitPlate(rect, textW)
+	local want = math.ceil((tonumber(textW) or 0) + 2 * M.PAD)
+	local w = math.max(math.min(M.MIN_PLATE_W, rect.w), math.min(rect.w, want))
+	return { x = rect.x + math.floor((rect.w - w) / 2), y = rect.y, w = w, h = rect.h }
+end
+
 function M.textRect(plate)
 	return { x = plate.x + M.PAD, y = plate.y, w = math.max(0, plate.w - 2 * M.PAD), h = plate.h }
 end

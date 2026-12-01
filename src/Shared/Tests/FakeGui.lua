@@ -341,6 +341,7 @@ function FakeGui.env(opts)
 		UDim = { new = udim },
 		UDim2 = UDim2,
 		Vector2 = { new = vec, zero = vec(0, 0) },
+		Rect = { new = function(a, b, c, d) return { Min = vec(a, b), Max = vec(c, d) } end }, -- nine-slice SliceCenter (TavernKit.painted)
 		Color3 = {
 			fromRGB = function(r, g, b) return { R = r / 255, G = g / 255, B = b / 255 } end,
 			new = function(r, g, b) return { R = r or 0, G = g or 0, B = b or 0 } end,

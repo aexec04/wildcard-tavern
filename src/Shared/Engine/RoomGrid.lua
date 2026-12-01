@@ -71,6 +71,17 @@ local function paintedFit(spec, w, h, contain)
 	local wide = w / h > spec.aspect
 	if wide ~= (contain == true) then iw, ih = w, w / spec.aspect else iw, ih = h * spec.aspect, h end
 	local ix, iy = (w - iw) / 2, (h - ih) / 2
+	if not contain then
+		-- cover: slide the picture so the objects' bounding box is centred (the crop falls on the empty wall, not on an object),
+		-- never so far that the picture stops covering the room
+		local bx0, by0, bx1, by1 = 1, 1, 0, 0
+		for _, id in ipairs(spec.order) do
+			local f = spec.rects[id]
+			bx0, by0, bx1, by1 = math.min(bx0, f[1]), math.min(by0, f[2]), math.max(bx1, f[3]), math.max(by1, f[4])
+		end
+		if iw > w + 0.5 then ix = math.max(w - iw, math.min(0, w / 2 - (bx0 + bx1) / 2 * iw)) end
+		if ih > h + 0.5 then iy = math.max(h - ih, math.min(0, h / 2 - (by0 + by1) / 2 * ih)) end
+	end
 	local spots, ok = {}, true
 	for _, id in ipairs(spec.order) do
 		local f = spec.rects[id]
@@ -115,7 +126,11 @@ function M.painted(spec, w, h)
 	local cover = paintedFit(spec, w, h, false)
 	if cover.ok then return cover end
 	local contain = paintedFit(spec, w, h, true)
-	if contain.ok then return contain end
+	if contain.ok then
+		-- never black bars: the cover-fitted picture (dimmed by the caller) fills the room behind the whole contained one
+		contain.backdrop = cover.image
+		return contain
+	end
 	return cover
 end
 

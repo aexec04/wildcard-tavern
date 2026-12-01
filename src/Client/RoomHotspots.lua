@@ -126,6 +126,17 @@ function RoomHotspots.new(opts)
 		painting.Visible = false
 		painting.Parent = frame
 	end
+	-- a contained picture (a tall narrow room) sits over a dimmed cover-fitted copy of itself, so the sides are painted wall, never black
+	local backdrop
+	if painting then
+		backdrop = painting:Clone()
+		backdrop.Name = "PaintingSurround"
+		backdrop.ImageColor3 = Color3.fromRGB(120, 108, 100)
+		backdrop.ZIndex = z
+		backdrop.Visible = false
+		backdrop.Parent = frame
+		painting.ZIndex = z + 1
+	end
 	self.painting = painting
 	self.isPainted = false
 
@@ -261,14 +272,16 @@ function RoomHotspots.new(opts)
 		end
 		floor.Visible = R == nil
 		gradient.Enabled = R == nil
-		-- a contain-fit picture leaves bars at the sides: the room's wall colour fills them (a cover-fit one fills the whole room)
-		if R and R.contained then
-			frame.BackgroundColor3 = wall.bottom
-			frame.BackgroundTransparency = 0
-		else
-			frame.BackgroundColor3 = Color3.new(1, 1, 1)
-			frame.BackgroundTransparency = R and 1 or 0
+		-- a contain-fit picture leaves bars at the sides: a dimmed cover-fit copy of the same picture fills them (never black)
+		if backdrop then
+			backdrop.Visible = R ~= nil and R.backdrop ~= nil
+			if backdrop.Visible then
+				backdrop.Position = UDim2.fromOffset(math.floor(R.backdrop.x), math.floor(R.backdrop.y))
+				backdrop.Size = UDim2.fromOffset(math.ceil(R.backdrop.w), math.ceil(R.backdrop.h))
+			end
 		end
+		frame.BackgroundColor3 = wall.bottom
+		frame.BackgroundTransparency = R and 1 or 0
 		R = R or Layout.rects(w, h)
 		for _, id in ipairs(R.order) do
 			local r, spot = R.spots[id], self.spots[id]

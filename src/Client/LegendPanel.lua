@@ -466,7 +466,7 @@ function LegendPanel.init(deps)
 		if sceneOn then
 			panelLimit.MaxSize = Vector2.new(Scene.PANEL_MAX[1], Scene.PANEL_MAX[2])
 			FullScreen.setRect(panel, UDim2.fromOffset(pw, ph))
-			scene.show({ x = 0, y = Scene.TOP, w = pw, h = ph - Scene.TOP }, placed) -- the painting runs under the footer to the panel bottom
+			scene.show({ x = 0, y = Scene.TOP, w = pw, h = ph - Scene.TOP }, placed, Scene.TOP) -- the painting runs up under the title plates and runs under the footer to the panel bottom
 			for _, p in ipairs(placed.plaques) do p.y = p.y + Scene.TOP end
 			for _, p in ipairs(placed.shelves) do p.y = p.y + Scene.TOP end
 			placed.alcove.y = placed.alcove.y + Scene.TOP
@@ -549,6 +549,7 @@ function LegendPanel.init(deps)
 					TextSize = 15, TextWrapped = true, Text = line.text, TextColor3 = Color3.fromRGB(sc.shelfInk[1], sc.shelfInk[2], sc.shelfInk[3]),
 					Font = Enum.Font.GothamMedium, BackgroundTransparency = 0.12, BackgroundColor3 = Color3.fromRGB(sc.shelfStrip[1], sc.shelfStrip[2], sc.shelfStrip[3]) })
 				deps.roundCorner(plate, 4)
+				pcall(function() require(script.Parent.TavernKit).painted(plate, "parchment") end) -- painted parchment label tacked on the shelf board (flat strip stays if it does not load)
 				local pad = Instance.new("UIPadding") -- 8 px inner padding so text never touches the strip edge (two lines allowed)
 				pad.PaddingLeft, pad.PaddingRight, pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 8), UDim.new(0, 8), UDim.new(0, 4), UDim.new(0, 4)
 				pad.Parent = plate

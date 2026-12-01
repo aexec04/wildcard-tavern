@@ -57907,6 +57907,7 @@ for _, t in ipairs(require(script.Parent.PanelClickTests)) do table.insert(tests
 for _, t in ipairs(require(script.Parent.PopupSinkTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.RunOverSkinTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.StorePolishTests)) do table.insert(tests, t) end
+for _, t in ipairs(require(script.Parent.StrongboxSceneTests)) do table.insert(tests, t) end -- the painted Strongbox rooms: full bleed Crop, panels on props, four sizes (Tests/StrongboxSceneTests)
 for _, t in ipairs(require(script.Parent.FullScreenSkinTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.RoundStripTests)) do table.insert(tests, t) end -- the one Round Select strip (Tests/RoundStripTests)
 for _, t in ipairs(require(script.Parent.SkipVisibleTests)) do table.insert(tests, t) end -- the current Round Select card always shows Skip or a reason (Tests/SkipVisibleTests)
@@ -58023,5 +58024,50 @@ table.insert(tests, { name = "Shop: the tab click only calls ShopTabs.switch, an
 	end
 end })
 
+table.insert(tests, { name = "Tome rooms: the painted room fills the whole page at 1920x1080, 1280x720, 844x390 and 390x844 (cover first, never black bands), and every hotspot stays at least 44 px inside the page", fn = function()
+	local Engine = script.Parent.Parent.Engine
+	local PL = require(Engine.PanelLayout)
+	local rooms = {
+		{ name = "Badges", L = require(Engine.BadgeRoomLayout), area = function(W, H) return require(Engine.BadgeRoomLayout).panel(W, H, "room").area end },
+		{ name = "Collection", L = require(Engine.CollectionRoomLayout), area = function(W, H) return { w = W - 30, h = H - 170 } end },
+	}
+	for _, size in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 844, 390 }, { 390, 844 } }) do
+		local P = PL.fullScreenRect(size[1], size[2])
+		for _, r in ipairs(rooms) do
+			local a = r.area(P.w, P.h)
+			local w, h = a.w, a.h
+			local R = r.L.paintedRects(w, h)
+			local where = " (" .. r.name .. " " .. size[1] .. "x" .. size[2] .. ")"
+			local function covers(img) return img.x <= 1 and img.y <= 1 and img.x + img.w >= w - 1 and img.y + img.h >= h - 1 end
+			expectTrue(covers(R.image) or (R.backdrop ~= nil and covers(R.backdrop)) or not R.ok, "no empty band: the picture or its cover-fitted backdrop fills the page" .. where)
+			expectTrue(math.abs(R.image.w / R.image.h - r.L.PAINTED.aspect) < 0.01, "never stretched" .. where)
+			if R.ok then
+				for _, id in ipairs(R.order) do
+					local s = R.spots[id]
+					expectTrue(s.hit.w >= 44 and s.hit.h >= 44 and r.L.inside(s.hit, w, h), id .. " hotspot 44 px and inside" .. where)
+				end
+			end
+		end
+	end
+	-- a wide short room keeps every object by sliding the cover-fitted picture, not by shrinking it into a contained strip
+	local L = require(Engine.BadgeRoomLayout)
+	local R = L.paintedRects(2300, 900)
+	expectTrue(R.ok and not R.contained and R.image.w >= 2299, "a 2300x900 Badges room is a full-width cover, not a narrow centred picture")
+end })
+
+table.insert(tests, { name = "Tome header plates hug their words: a short title gets a short plate, centred, padded 16 px, never wider than the page", fn = function()
+	local TH = require(script.Parent.Parent.Engine.TomeHeader)
+	local slot = { x = 16, y = 8, w = 900, h = 36 }
+	local p = TH.fitPlate(slot, 60)
+	expectEqual(p.w, TH.MIN_PLATE_W, "a very short title still gets the minimum carved plate")
+	expectTrue(p.x + p.w / 2 == slot.x + slot.w / 2, "centred in its slot")
+	local q = TH.fitPlate(slot, 300)
+	expectEqual(q.w, 300 + 2 * TH.PAD, "plate is the text plus 16 px on each side")
+	local z = TH.fitPlate({ x = 16, y = 8, w = 200, h = 36 }, 900)
+	expectEqual(z.w, 200, "a long line is clamped to the slot")
+	expectTrue(p.y == slot.y and p.h == slot.h, "height is the slot's")
+end })
+
 return tests
+
 

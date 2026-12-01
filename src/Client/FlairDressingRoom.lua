@@ -139,6 +139,8 @@ function FlairDressingRoom.build(deps, panel)
 	local sceneMarks = make("Frame", sceneHolder, { Name = "SoonMarks", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Active = false })
 	local roomLights = require(script.Parent.RoomLights).attach(sceneHolder, { room = "flair", zIndex = Z, visible = function() return sceneHolder.Visible and panel.Visible and (panel.Parent == nil or not panel.Parent:IsA("GuiObject") or panel.Parent.Visible) end })
 	local sceneOn = false
+	local sceneUp = 0 -- how far the painted room runs up under the header
+	local cardPaint = nil -- the painted parchment under the detail card while the room is on
 	local sceneS = nil -- the last Scene.place result while the painted room is on
 	local truncatedLabels = 0 -- cubby names that do not fit their two lines (reset on every relayout)
 	-- the dark vignette: strips in the holder colour, opaque at the picture's uncovered edge and fading inward (no stretched picture pixels)
@@ -174,6 +176,13 @@ function FlairDressingRoom.build(deps, panel)
 		TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
 	local subLabel = make("TextLabel", titleBox, { Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 22), Font = Enum.Font.GothamMedium, TextSize = 16,
 		Text = "Looks only. Flair never changes your score.", TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
+	-- The header words sit on carved wood plates that hug them, over the painted room (no flat dark strip across the page). The labels and
+	-- their box rise above the scene holder so the plates (one level under the words) stay over the painting.
+	titleBox.ZIndex, titleLabel.ZIndex, subLabel.ZIndex = Z + 3, Z + 3, Z + 3
+	pcall(function()
+		require(script.Parent.TomeHeaderPlate).attach(panel, "flair", titleLabel, subLabel, { hug = true,
+			page = { titleInk = { 255, 226, 140 }, subInk = { 250, 240, 220 } } })
+	end)
 
 	local bundleButton = bind(make("TextButton", panel, { Name = "FlairBundle", TextSize = 15, TextWrapped = true, TextColor3 = INK, BackgroundColor3 = GOLD, BackgroundTransparency = 0,
 		Text = "Flair Bundle", Visible = false }), function(r) return r.bundle end)
@@ -656,17 +665,22 @@ function FlairDressingRoom.build(deps, panel)
 			R.grid = down(S.bounds)
 			R.plate = { x = 0, y = 0, w = w, h = h }
 			R.mirror, R.detail, R.plaque = down(S.mirror), down(S.detail), down(S.plaque)
-			sceneHolder.Position, sceneHolder.Size = UDim2.fromOffset(0, S.areaY), UDim2.fromOffset(w, h - R.topH) -- the painting runs under the footer to the panel bottom
-			sceneImage.Position, sceneImage.Size = UDim2.fromOffset(S.image.x, S.image.y), UDim2.fromOffset(S.image.w, S.image.h)
-			local aw, ah = w, h - R.topH
+			-- the painted room runs from the panel top (under the title plates) to the panel bottom: one room, no flat header strip above it
+			local up = S.areaY
+			sceneMarks.Position = UDim2.fromOffset(0, up) -- the Soon marks are in the area's pixels
+			sceneUp = up
+			sceneHolder.Position, sceneHolder.Size = UDim2.fromOffset(0, S.areaY - up), UDim2.fromOffset(w, up + h - R.topH) -- the painting runs under the footer to the panel bottom
+			sceneImage.Position, sceneImage.Size = UDim2.fromOffset(S.image.x, S.image.y + up), UDim2.fromOffset(S.image.w, S.image.h)
+			local aw, ah = w, h - R.topH + up
+			local Sx = { image = { x = S.image.x, y = S.image.y + up, w = S.image.w, h = S.image.h } }
 			local gap = S.image.x > 0.5 or S.image.y > 0.5 or S.image.x + S.image.w < aw - 0.5 or S.image.y + S.image.h < ah - 0.5
 			sceneBack.Visible, sceneWash.Visible = false, false -- the bands are the holder's flat wall colour, never a second copy of the painting
 			sceneBase = 0
-			paintVignette(require(Engine:WaitForChild("PanelSceneLayout")).verticalEdges(S, aw, ah))
+			paintVignette(require(Engine:WaitForChild("PanelSceneLayout")).verticalEdges(Sx, aw, ah))
 			do -- the picture fades its own uncovered sides into the wall (no hard seam)
 				local old = sceneImage:FindFirstChild("SideFade")
 				if old then old:Destroy() end
-				local pts = require(Engine:WaitForChild("PanelSceneLayout")).sideFade(S, aw)
+				local pts = require(Engine:WaitForChild("PanelSceneLayout")).sideFade(Sx, aw)
 				if pts then
 					local g = Instance.new("UIGradient")
 					g.Name = "SideFade"
@@ -681,7 +695,7 @@ function FlairDressingRoom.build(deps, panel)
 		end
 		if not S then sceneS = nil; paintPatches() end
 		sceneHolder.Visible = sceneOn
-		roomLights.place(sceneOn and sceneS and { x = sceneS.image.x, y = sceneS.image.y, w = sceneS.image.w, h = sceneS.image.h } or nil)
+		roomLights.place(sceneOn and sceneS and { x = sceneS.image.x, y = sceneS.image.y + sceneUp, w = sceneS.image.w, h = sceneS.image.h } or nil)
 		plaque.Visible = sceneOn
 		-- panels drawn by hand give way to the painting
 		plate.BackgroundTransparency = sceneOn and 1 or 0
@@ -706,6 +720,15 @@ function FlairDressingRoom.build(deps, panel)
 		cardStroke.Enabled = sceneOn
 		cardName.TextColor3 = sceneOn and INK or CREAM
 		cardHow.TextColor3 = sceneOn and INK or CREAM
+		-- on the painted room the detail card is the painted parchment (the Tome's own plate), not a flat cream rectangle
+		if sceneOn then
+			if not (cardPaint and cardPaint.Parent) then
+				pcall(function() cardPaint = require(script.Parent.TavernKit).painted(card, "parchment") end)
+			end
+		elseif cardPaint then
+			cardPaint:Destroy()
+			cardPaint = nil
+		end
 		if sceneOn then
 			-- both labels live on the brass plaque under the mirror, so nothing floats over the sample number
 			liveLabel.Parent = plaque

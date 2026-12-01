@@ -7,6 +7,7 @@
 	The labels keep their own Text, Font and colour; this only places them and draws the plates.
 ]]
 
+local TextService = game:GetService("TextService")
 local TomeHeader = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("TomeHeader"))
 
 local M = {}
@@ -30,24 +31,35 @@ local function plate(panel, name, z)
 	return f
 end
 
+-- width of a label's text on one line (the plate hugs it)
+local function textWidth(label)
+	local ok, v = pcall(function() return TextService:GetTextSize(label.Text, label.TextSize, label.Font, Vector2.new(10000, 1000)).X end)
+	return ok and v or 0
+end
+
 local function put(frame, r)
 	frame.Position, frame.Size = UDim2.fromOffset(r.x, r.y), UDim2.fromOffset(r.w, r.h)
 end
 
 function M.attach(panel, pageId, titleLabel, subLabel, opts)
-	local page = TomeHeader.page(pageId)
+	local page = TomeHeader.page(pageId) or (opts and opts.page) -- a page outside the shared table (Flair) passes its own inks
 	if not page then return nil end
 	local z = math.min(titleLabel.ZIndex, subLabel and subLabel.ZIndex or titleLabel.ZIndex) - 1
 	local out = { plates = {} }
 	out.plates.title = plate(panel, "TomeTitlePlate", z)
 	if subLabel then out.plates.sub = plate(panel, "TomeSubPlate", z) end
+	-- the same carved wood plate the Menu's name board and the Collection use; the flat fill stays as the fallback until it loads
+	pcall(function()
+		local Kit = require(script.Parent.TavernKit)
+		for _, pl in pairs(out.plates) do Kit.painted(pl, "wood_plate") end
+	end)
 	titleLabel.TextColor3 = Color3.fromRGB(page.titleInk[1], page.titleInk[2], page.titleInk[3])
-	titleLabel.TextXAlignment = Enum.TextXAlignment.Center
+	if not (opts and opts.hug) then titleLabel.TextXAlignment = Enum.TextXAlignment.Center end
 	titleLabel.TextSize = math.max(titleLabel.TextSize, TomeHeader.MIN_TEXT)
 	if subLabel then
 		subLabel.TextColor3 = Color3.fromRGB(page.subInk[1], page.subInk[2], page.subInk[3])
 		subLabel.TextSize = math.max(subLabel.TextSize, TomeHeader.MIN_TEXT)
-		subLabel.TextXAlignment = Enum.TextXAlignment.Center
+		if not (opts and opts.hug) then subLabel.TextXAlignment = Enum.TextXAlignment.Center end
 	end
 	-- the equipped Card Set's plate fill, accent edge and cream ink at 7:1 (CosmeticSets.hintStyleOf); classic keeps the page colours above
 	pcall(function()
@@ -61,6 +73,7 @@ function M.attach(panel, pageId, titleLabel, subLabel, opts)
 				{ plate = plateFill, edge = edge, ink = Color3.fromRGB(page.subInk[1], page.subInk[2], page.subInk[3]) })
 		end
 	end)
+	local hug = opts and opts.hug -- the page places both labels itself: each plate wraps its label's words (padded), never the whole row
 	local follow = opts and opts.follow -- the page places the title itself: the plate wraps the label, padded, clamped to the panel
 	function out.relayout()
 		local sz = panel.AbsoluteSize
@@ -73,20 +86,48 @@ function M.attach(panel, pageId, titleLabel, subLabel, opts)
 			put(out.plates.title, { x = x0, y = o.Y - 2, w = math.max(0, x1 - x0), h = titleLabel.AbsoluteSize.Y + 4 })
 			return
 		end
+		if hug then
+			local function wrap(pl, lab)
+				if not lab or not pl then return end
+				local o = lab.AbsolutePosition - panel.AbsolutePosition
+				local lw = lab.AbsoluteSize.X
+				local tw = math.min(textWidth(lab), lw)
+				local pw = math.min(lab.AbsoluteSize.X + 2 * TomeHeader.PAD, math.max(TomeHeader.MIN_PLATE_W, tw + 2 * TomeHeader.PAD))
+				local x = o.X - TomeHeader.PAD
+				if lab.TextXAlignment == Enum.TextXAlignment.Center then x = o.X + (lw - pw) / 2 + 0 end
+				x = math.max(4, math.min(x, sz.X - 4 - pw))
+				put(pl, { x = math.floor(x), y = math.floor(o.Y - 1), w = math.ceil(pw), h = lab.AbsoluteSize.Y + 2 })
+			end
+			wrap(out.plates.title, titleLabel)
+			wrap(out.plates.sub, subLabel)
+			return
+		end
 		local L = TomeHeader.layout(sz.X, sz.Y, subLabel ~= nil)
 		if true then -- every size (phone and tablet showed it): the round close X sits over the plates' right end, so both plates give up the same 36 px each side
 			local inset = 36
 			for _, r in ipairs({ L.title, L.sub }) do r.x, r.w = r.x + inset, math.max(0, r.w - 2 * inset) end
 		end
-		put(out.plates.title, L.title)
-		put(titleLabel, TomeHeader.textRect(L.title))
+		-- each plate hugs its own text and sits centred (a full-width bar over the painted room read as a separate flat strip)
+		local tr = TomeHeader.fitPlate(L.title, textWidth(titleLabel))
+		put(out.plates.title, tr)
+		put(titleLabel, TomeHeader.textRect(tr))
 		if subLabel and L.sub then
-			put(out.plates.sub, L.sub)
-			put(subLabel, TomeHeader.textRect(L.sub))
+			local sr = TomeHeader.fitPlate(L.sub, textWidth(subLabel))
+			put(out.plates.sub, sr)
+			put(subLabel, TomeHeader.textRect(sr))
 		end
 	end
 	panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(out.relayout)
-	if follow then titleLabel:GetPropertyChangedSignal("AbsoluteSize"):Connect(out.relayout) end
+	if follow or hug then titleLabel:GetPropertyChangedSignal("AbsoluteSize"):Connect(out.relayout) end
+	if hug then
+		titleLabel:GetPropertyChangedSignal("AbsolutePosition"):Connect(out.relayout)
+		if subLabel then
+			subLabel:GetPropertyChangedSignal("AbsoluteSize"):Connect(out.relayout)
+			subLabel:GetPropertyChangedSignal("AbsolutePosition"):Connect(out.relayout)
+		end
+	end
+	titleLabel:GetPropertyChangedSignal("Text"):Connect(out.relayout)
+	if subLabel then subLabel:GetPropertyChangedSignal("Text"):Connect(out.relayout) end
 	out.relayout()
 	return out
 end

@@ -60,12 +60,27 @@ function PanelScene.new(panel, opts)
 	picture.ZIndex = z
 	picture.Parent = holder
 
-	function scene.show(area, placed)
+	-- up: how many pixels the painted room runs ABOVE the area (the header band), so the title plates sit on the room's own wall and
+	-- there is no flat strip across the page. The slots keep the area's coordinates; only the picture, wall and edges move.
+	function scene.show(area, placed, up)
+		up = math.max(0, math.floor(up or 0))
+		if up > 0 then
+			area = { x = area.x, y = area.y - up, w = area.w, h = area.h + up }
+			placed = { image = { x = placed.image.x, y = placed.image.y + up, w = placed.image.w, h = placed.image.h }, scale = placed.scale }
+		end
 		local fullH = area.h + OVERSHOOT
 		holder.Position, holder.Size = UDim2.fromOffset(area.x, area.y), UDim2.fromOffset(area.w, fullH)
 		picture.Position, picture.Size = UDim2.fromOffset(placed.image.x, placed.image.y), UDim2.fromOffset(placed.image.w, placed.image.h)
 		for _, ch in ipairs(holder:GetChildren()) do
-			if ch ~= picture and ch ~= wall then ch:Destroy() end
+			if ch ~= picture and ch ~= wall and not ch:IsA("UICorner") then ch:Destroy() end
+		end
+		local corner = holder:FindFirstChildOfClass("UICorner")
+		if up > 0 and not corner then
+			corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0, 16)
+			corner.Parent = holder
+		elseif up == 0 and corner then
+			corner:Destroy()
 		end
 		sideFade(picture, PanelSceneLayout.sideFade(placed, area.w))
 		-- Where the picture does not reach the area, the holder's flat wall colour shows (never a second copy of the painting, which read as

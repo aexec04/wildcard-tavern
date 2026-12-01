@@ -449,7 +449,7 @@ function M.tomeHeaderStub()
 	return { attach = function(panel, pageId, titleLabel, subLabel, opts)
 		local function relayout()
 			local sz = panel.AbsoluteSize
-			if sz.X < 100 or (opts and opts.follow) then return end
+			if sz.X < 100 or (opts and (opts.follow or opts.hug)) then return end
 			local L = TomeHeader.layout(sz.X, sz.Y, subLabel ~= nil)
 			for _, r in ipairs({ L.title, L.sub }) do if r then r.x, r.w = r.x + 36, math.max(0, r.w - 72) end end
 			local tr = TomeHeader.textRect(L.title)
