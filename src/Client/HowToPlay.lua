@@ -48,7 +48,7 @@ return function(deps)
 	local TILE_BG = Color3.fromRGB(60, 45, 32)
 	local WOOD = Color3.fromRGB(90, 60, 30)
 	local BRASS = Color3.fromRGB(214, 172, 88)
-	local Z = 21
+	local Z = 61
 	local PAD = GuideLayout.PAD
 	local GAP = GuideLayout.GAP
 
@@ -60,7 +60,7 @@ return function(deps)
 	howToPlayBackdrop.BackgroundTransparency = 0.45
 	howToPlayBackdrop.Active = true
 	howToPlayBackdrop.Visible = false
-	howToPlayBackdrop.ZIndex = 20
+	howToPlayBackdrop.ZIndex = 60 -- above the shop Boss scout chip (ZIndex 40) so the guide is never cut across
 	howToPlayBackdrop.Parent = screenGui
 
 	local howToPlayPanel = Instance.new("Frame")
