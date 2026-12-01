@@ -89,6 +89,170 @@ function M.cover(w, h)
 	return out
 end
 
+-- ===== the book (the live layout): ONE painted open-book picture at every window size, the ledger written on its pages =====
+-- book(w, h, opts) -> { ok, mode = "spread" | "single", image = { x, y, w, h }, scale, page, pageCount, pages = { { x, y, w, h, id } }, plaques = { rect x3 },
+--   plaqueStrip, shelves = { rect x6 } (empty when shelvesOnPage), shelfPlates, shelvesOnPage, nav = { prev, next, label }, areaW, areaH }, rects in panel px.
+-- The room picture is cover fitted over the whole panel (never stretched, never a second copy) and every slot goes through that one transform.
+--   spread: both pages are on screen (a wide window): the three plaques and the six cubbies sit on the picture where it shows them, else wood plates.
+--   single: the picture is panned (still covering the panel) so ONE page fills the visible width (a phone); the ribbon (nav) turns to the next page.
+-- opts.clearL = px at the panel's left that the Go tab covers; opts.page = the ledger page wanted (1 Ledger, 2 Recent Runs, 3 Hall of Fame, 4 Best Runs, 5 Shelves).
+-- ok is false only when a page would be under PAGE_MIN px: the caller then keeps the emergency scroll column.
+M.NAV_H = 44
+M.NAV_BLOCK = 50 -- the ribbon plus its gap at the foot of a page: no words go there
+M.STRIP_H = { tall = 84, short = 52 }
+M.SHELF_PLATE_H = 84
+M.SHELF_MIN_W = 96
+M.PAGE_MIN = { 120, 132 }
+M.HEAD_H = 30
+
+local function clampTo(v, lo, hi)
+	if lo > hi then return (lo + hi) / 2 end
+	return math.max(lo, math.min(hi, v))
+end
+
+function M.book(w, h, opts)
+	opts = opts or {}
+	local D = M.DEF
+	local G = D.groups
+	local clearL = math.max(0, opts.clearL or 0)
+	local s = math.max(w / D.w, h / D.h)
+	local iw, ih = D.w * s, D.h * s
+	local bodyTop, bodyBot = M.TOP, h - M.BOTTOM
+	local visL, visR = clearL + 4, w - 4
+	local PH = (bodyBot - bodyTop >= 420) and M.STRIP_H.tall or M.STRIP_H.short
+	local function map(ix, iy, r) return { x = math.floor(ix + r[1] * s), y = math.floor(iy + r[2] * s), w = math.floor(r[3] * s), h = math.floor(r[4] * s) } end
+	local function within(r) return r.x >= visL and r.x + r.w <= visR end
+
+	local function build(mode, c, pagesFirst, onPage)
+		local out = { scale = s, areaW = w, areaH = h, mode = mode, plaques = {}, shelves = {}, pages = {}, shelvesOnPage = onPage, pageCount = onPage and 5 or 4 }
+		local left = (c % 2 == 1)
+		local ix
+		if mode == "spread" then ix = (w - iw) / 2
+		else
+			local pr = G.pages[left and 1 or 2]
+			ix = (clearL + w) / 2 - (pr[1] + pr[3] / 2) * s
+		end
+		ix = clampTo(ix, w - iw, 0)
+		local iy
+		if pagesFirst then iy = clampTo(bodyTop + 4 + PH + 6 - G.pages[1][2] * s, h - ih, 0)
+		else iy = clampTo(bodyTop + 4 - 150 * s, h - ih, 0) end
+		out.image = { x = ix, y = iy, w = iw, h = ih }
+		local mp, mpl, msh = {}, {}, {}
+		for i, r in ipairs(G.pages) do mp[i] = map(ix, iy, r) end
+		for i, r in ipairs(G.plaques) do mpl[i] = map(ix, iy, r) end
+		for i, r in ipairs(G.shelves) do msh[i] = map(ix, iy, r) end
+		local pagesTop = math.min(mp[1].y, mp[2].y)
+
+		-- the three plaques: on the picture's brass where it shows them all, else three wood plates in a strip over its row
+		local onPic = true
+		for _, r in ipairs(mpl) do
+			if not within(r) or r.y < bodyTop + 2 or r.w < D.min.plaques[1] or r.h < D.min.plaques[2] or r.y + r.h > pagesTop - 2 then onPic = false end
+		end
+		local topLimit = bodyTop + 4
+		if onPic then out.plaques = mpl
+		else
+			out.plaqueStrip = true
+			local sy = mpl[1].y
+			if sy < bodyTop + 4 or sy + PH + 6 > pagesTop then sy = bodyTop + 4 end
+			local gap = 8
+			local pw = math.floor((visR - visL - 2 * gap) / 3)
+			for i = 1, 3 do out.plaques[i] = { x = visL + (i - 1) * (pw + gap), y = sy, w = pw, h = PH } end
+			topLimit = sy + PH + 6
+		end
+
+		-- the six cubbies: on the picture where it shows them, else wood plates in rows above the footer, else (no room) a fifth page
+		local rowL = mode == "spread" and mp[1].x or visL
+		local rowR = mode == "spread" and (mp[2].x + mp[2].w) or visR
+		local botLimit = bodyBot - 4
+		if not onPage then
+			local picOk = true
+			for _, r in ipairs(msh) do
+				if not within(r) or r.y + r.h > bodyBot - 4 or r.w < D.min.shelves[1] or r.h < D.min.shelves[2] or r.y < mp[1].y + mp[1].h + 4 then picOk = false end
+			end
+			if picOk then out.shelves = msh
+			else
+				local gap = 8
+				local span = rowR - rowL
+				local rows, cols, pw = 3, 2, 0
+				for r = 1, 3 do
+					local cc = math.ceil(6 / r)
+					local p0 = math.floor((span - (cc - 1) * gap) / cc)
+					if p0 >= M.SHELF_MIN_W or r == 3 then rows, cols, pw = r, cc, p0; break end
+				end
+				local top = bodyBot - 4 - (rows * M.SHELF_PLATE_H + (rows - 1) * gap)
+				for i = 1, 6 do
+					local ci, ri = (i - 1) % cols, math.floor((i - 1) / cols)
+					out.shelves[i] = { x = rowL + ci * (pw + gap), y = top + ri * (M.SHELF_PLATE_H + gap), w = pw, h = M.SHELF_PLATE_H }
+				end
+				out.shelfPlates = true
+				botLimit = top - 6
+			end
+		end
+
+		-- the pages: the picture's paper, kept inside the visible width, under the plaques and above the cubbies
+		out.ok = true
+		local ids = mode == "spread" and { c, c + 1 } or { c }
+		for k, id in ipairs(ids) do
+			local r = mp[mode == "spread" and k or (left and 1 or 2)]
+			if mode == "spread" and not within(r) then out.ok = false end
+			local x0, x1 = math.max(r.x, visL), math.min(r.x + r.w, visR)
+			local y0, y1 = math.max(r.y, topLimit), math.min(r.y + r.h, botLimit)
+			out.pages[k] = { x = x0, y = y0, w = math.max(0, x1 - x0), h = math.max(0, y1 - y0), id = id }
+			if out.pages[k].w < M.PAGE_MIN[1] or out.pages[k].h < M.PAGE_MIN[2] then out.ok = false end
+		end
+		out.quality = math.min(out.pages[1].h, out.pages[#out.pages].h)
+
+		-- the ribbon at the foot of the page(s): previous, a "n of N" label, next; every button 44 px
+		local nb = M.NAV_H
+		if mode == "spread" then
+			local a, b = out.pages[1], out.pages[2]
+			local cx = math.floor((a.x + a.w + b.x) / 2)
+			local y = math.min(a.y + a.h, b.y + b.h) - nb - 2
+			out.nav = { prev = { x = cx - 100, y = y, w = nb, h = nb }, label = { x = cx - 52, y = y, w = 104, h = nb }, next = { x = cx + 56, y = y, w = nb, h = nb } }
+		else
+			local a = out.pages[1]
+			local y = a.y + a.h - nb - 2
+			out.nav = { prev = { x = a.x + 4, y = y, w = nb, h = nb }, next = { x = a.x + a.w - 4 - nb, y = y, w = nb, h = nb } }
+			local lw = a.w - 8 - 2 * nb - 8
+			if lw >= 40 then out.nav.label = { x = a.x + 4 + nb + 4, y = y, w = lw, h = nb } end
+		end
+		return out
+	end
+
+	local want = math.max(1, math.floor(opts.page or 1))
+	local function attempt(mode, onPage)
+		local n = onPage and 5 or 4
+		local c = math.min(want, n)
+		if mode == "spread" then c = c - ((c + 1) % 2) end -- a spread starts on an odd page
+		local a, b = build(mode, c, false, onPage), build(mode, c, true, onPage)
+		local best = a
+		if (not a.ok and b.ok) or (a.ok == b.ok and b.quality > a.quality + 4) then best = b end
+		best.page = c
+		return best
+	end
+	local best = attempt("spread", false)
+	if not best.ok then best = attempt("single", false) end
+	if not best.ok then
+		local alt = attempt("single", true)
+		if alt.ok or alt.quality > best.quality then best = alt end
+	end
+	if not best.ok then best.page = math.min(want, best.pageCount) end
+	return best
+end
+
+-- the words on one book page: a heading, then a scrolling list clipped to the page (rows that do not fit scroll, none is cut or left out)
+-- pageText(pg) -> { inset, head = rect, scroll = rect } in panel px; the scroll stops above the ribbon
+function M.pageText(pg)
+	local inset = M.inset(pg.w)
+	local top = M.HEAD_H
+	return {
+		inset = inset,
+		head = { x = pg.x + inset, y = pg.y + 4, w = pg.w - 2 * inset, h = 24 },
+		scroll = { x = pg.x + inset, y = pg.y + top, w = pg.w - 2 * inset, h = math.max(0, pg.h - top - M.NAV_BLOCK) },
+	}
+end
+
+
 -- The desk: the picture is square, so the panel is only as wide as it needs (about 1.3 times the body height) and sits centred in the
 -- space right of the HUD sidebar (Engine/LedgerPages.panelRect); the dim backdrop shows at the sides.
 function M.panel(vpX, vpY)

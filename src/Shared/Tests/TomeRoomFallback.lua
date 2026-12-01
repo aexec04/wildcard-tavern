@@ -115,7 +115,7 @@ M.PAGES = PAGES
 
 -- the layout function whose answer decides painted room or fallback: a test can force "the props do not fit" at any window size, so the
 -- fallback is read at 1920x1080 and on a 4:3 tablet as well as on the phones that reach it for real
-local DECIDER = { legend = { "LegendSceneLayout", "place" }, flair = { "FlairSceneLayout", "place" }, stats = { "StatsSceneLayout", "place" }, cardsets = { "CardSetsSceneLayout", "room" } }
+local DECIDER = { legend = { "LegendSceneLayout", "place" }, flair = { "FlairSceneLayout", "place" }, stats = { "StatsSceneLayout", "book" }, cardsets = { "CardSetsSceneLayout", "room" } }
 function M.forced(page, fn)
 	local mod = require(Engine[DECIDER[page][1]])
 	local name = DECIDER[page][2]
