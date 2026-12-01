@@ -460,9 +460,9 @@ function LegendPanel.init(deps)
 		scenePlaced = sceneOn and placed or nil
 		-- the frame, header and footer are the dark wood of the other Tome panels while the room is up (maroon only in the plain layout)
 		local C = Scene.COLORS
-		panel.BackgroundColor3 = sceneOn and Color3.fromRGB(C.frame[1], C.frame[2], C.frame[3]) or BURGUNDY
-		innerStroke.Color = sceneOn and Color3.fromRGB(C.frameLine[1], C.frameLine[2], C.frameLine[3]) or Color3.fromRGB(150, 112, 60)
-		closeButton.BackgroundColor3 = sceneOn and Color3.fromRGB(C.closeButton[1], C.closeButton[2], C.closeButton[3]) or Color3.fromRGB(110, 40, 52)
+		panel.BackgroundColor3 = Color3.fromRGB(C.frame[1], C.frame[2], C.frame[3])
+		innerStroke.Color = Color3.fromRGB(C.frameLine[1], C.frameLine[2], C.frameLine[3])
+		closeButton.BackgroundColor3 = Color3.fromRGB(C.closeButton[1], C.closeButton[2], C.closeButton[3])
 		if sceneOn then
 			panelLimit.MaxSize = Vector2.new(Scene.PANEL_MAX[1], Scene.PANEL_MAX[2])
 			FullScreen.setRect(panel, UDim2.fromOffset(pw, ph))
@@ -473,17 +473,19 @@ function LegendPanel.init(deps)
 		else
 			panelLimit.MaxSize = Vector2.new(980, 640)
 			FullScreen.setRect(panel, UDim2.fromScale(0.8, 0.88))
-			scene.hide()
 		end
 		local full = PanelLayout.fullScreenRect(screen.X, screen.Y)
-		compactOn = not sceneOn and CompactRules.isCompact(full.w, full.h)
+		-- EVERY window shape the painted hall does not fit gets the same room picture behind the column (cover fitted, dimmed), the crown
+		-- medal, the Show off plate and the ten rewards on painted plates, clear of the Go tab (Engine/LegendCompactLayout, Client/LegendCompact)
+		compactOn = not sceneOn
 		compactSize = compactOn and full or nil
+		if compactOn then scene.showBackdrop({ x = 0, y = 0, w = full.w, h = full.h }) end
 		if not compactOn then CompactCol.release() end
 		hintLabel.Visible = not compactOn -- the column carries the info line itself: the header plate has room for one short line
 		local subPlate = panel:FindFirstChild("TomeSubPlate")
 		if subPlate then subPlate.Visible = not compactOn end
 		sceneLayer.Visible = sceneOn
-		innerFrame.Visible = not sceneOn -- the boxed gold rule read as pasted over the wall; the room has plain text on the wood header like the Collection
+		innerFrame.Visible = false -- the boxed gold rule read as pasted over the wall; the room has plain text on the wood header like the Collection
 		do local sh = panel.Parent and panel.Parent:FindFirstChild("Shadow"); if sh then sh.Visible = not sceneOn end -- the sibling drop shadow keeps the plain size and showed as a stray lighter rectangle behind the room
 		end
 		crestHolder.Visible = not sceneOn and not compactOn

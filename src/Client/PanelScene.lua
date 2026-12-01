@@ -6,6 +6,8 @@
 	PanelScene.new(panel, { artKey, def, z }) -> scene
 	scene.id           the recorded Image id or nil (nil: the caller keeps its plain layout)
 	scene.show(areaRect, placed)   areaRect = { x, y, w, h } in the panel; placed = PanelSceneLayout.place result; draws picture and edges
+	scene.showBackdrop(areaRect)   the fallback for a window the room's props do not fit: the SAME room picture cover fitted (Crop, dimmed) over the whole
+	                               area on the painted wall, no props and no vignette; the page lays its content over it on painted plates
 	scene.hide()
 ]]
 
@@ -119,6 +121,7 @@ function PanelScene.new(panel, opts)
 		end
 		local fullH = area.h + OVERSHOOT
 		holder.Position, holder.Size = UDim2.fromOffset(area.x, area.y), UDim2.fromOffset(area.w, fullH)
+		picture.Image = id or ""
 		picture.Position, picture.Size = UDim2.fromOffset(placed.image.x, placed.image.y), UDim2.fromOffset(placed.image.w, placed.image.h)
 		for _, ch in ipairs(holder:GetChildren()) do
 			if ch ~= picture and ch ~= wall and ch ~= surround and not ch:IsA("UICorner") then ch:Destroy() end -- (the side feather is rebuilt below)
@@ -207,6 +210,18 @@ function PanelScene.new(panel, opts)
 				end
 			end
 		end
+		picture.Visible = true
+		holder.Visible = true
+	end
+
+	function scene.showBackdrop(area)
+		holder.Position, holder.Size = UDim2.fromOffset(area.x, area.y), UDim2.fromOffset(area.w, area.h + OVERSHOOT)
+		for _, ch in ipairs(holder:GetChildren()) do
+			if ch ~= picture and ch ~= wall and ch ~= surround then ch:Destroy() end
+		end
+		picture.Visible = false
+		picture.Image = ""
+		surround.Visible = id ~= nil
 		holder.Visible = true
 	end
 

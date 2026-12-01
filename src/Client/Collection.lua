@@ -321,8 +321,8 @@ return function(deps)
 
 	-- Overall completion bar + next milestone.
 	local overallBar = Instance.new("Frame")
-	overallBar.Size = UDim2.new(1, -(15 + 56), 0, RoomLayout.BAR.h) -- 56 px on the right stay clear of the round close X
-	overallBar.Position = UDim2.fromOffset(15, RoomLayout.BAR.y)
+	overallBar.Size = UDim2.new(1, -(15 + 56) - 45, 0, RoomLayout.BAR.h) -- 56 px on the right stay clear of the round close X
+	overallBar.Position = UDim2.fromOffset(60, RoomLayout.BAR.y) -- the left 60 px stay clear of the Go tab
 	overallBar.BackgroundColor3 = Color3.fromRGB(35, 26, 18)
 	overallBar.ZIndex = 21
 	overallBar.Parent = panel

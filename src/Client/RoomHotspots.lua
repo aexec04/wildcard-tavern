@@ -271,22 +271,47 @@ function RoomHotspots.new(opts)
 				painting.Size = UDim2.fromOffset(math.ceil(R.image.w), math.ceil(R.image.h))
 			end
 		end
-		floor.Visible = R == nil
-		gradient.Enabled = R == nil
+		floor.Visible = R == nil and not backdrop
+		gradient.Enabled = R == nil and not backdrop
 		-- a contain-fit picture leaves bars at the sides: a dimmed cover-fit copy of the same picture fills them (never black)
+		local goClear = 0
 		if backdrop then
 			backdrop.Visible = R ~= nil and R.backdrop ~= nil
 			if backdrop.Visible then
 				backdrop.Position = UDim2.fromOffset(math.floor(R.backdrop.x), math.floor(R.backdrop.y))
 				backdrop.Size = UDim2.fromOffset(math.ceil(R.backdrop.w), math.ceil(R.backdrop.h))
+			elseif R == nil then
+				-- no placement fits (a phone, a tablet): the SAME room picture still fills the page, cover fitted and dimmed, under the drawn
+				-- hotspots, which keep the left 60 px (the Go tab) clear
+				local aspect = Layout.PAINTED and Layout.PAINTED.aspect or 1.5
+				local iw, ih = math.max(w, h * aspect), math.max(h, w / aspect)
+				backdrop.Position = UDim2.fromOffset(math.floor((w - iw) / 2), math.floor((h - ih) / 2))
+				backdrop.Size = UDim2.fromOffset(math.ceil(iw), math.ceil(ih))
+				backdrop.ImageColor3 = Color3.fromRGB(184, 176, 168)
+				backdrop.Visible = true
+				goClear = 60
 			end
 		end
 		frame.BackgroundColor3 = wall.bottom
 		frame.BackgroundTransparency = R and 1 or 0
 		if not R then -- the drawn room fits the band between the header and footer
 			R = Layout.rects(w, h - top - bottom)
+			if goClear > 0 then
+				local left, right = math.huge, 0
+				for _, sp in pairs(R.spots) do
+					left = math.min(left, sp.hit.x, sp.plate.x, sp.object.x)
+					right = math.max(right, sp.hit.x + sp.hit.w, sp.plate.x + sp.plate.w)
+				end
+				if left >= goClear then goClear = 0
+				elseif right + (goClear - left) <= w then goClear = goClear - left -- the same grid, nudged right of the Go tab
+				else
+					local narrow, ok = Layout.rects(w - goClear, h - top - bottom), true
+					for _, sp in pairs(narrow.spots) do if sp.hit.h < 44 then ok = false end end
+					if ok then R = narrow else goClear = 0 end -- a tiny window keeps the full width so every tap stays 44 px
+				end
+			end
 			for _, sp in pairs(R.spots) do
-				for _, r in pairs({ sp.object, sp.plate, sp.hit }) do r.y = r.y + top end
+				for _, r in pairs({ sp.object, sp.plate, sp.hit }) do r.y = r.y + top; r.x = r.x + goClear end
 			end
 		end
 		for _, id in ipairs(R.order) do

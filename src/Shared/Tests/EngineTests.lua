@@ -24036,7 +24036,7 @@ tests[#tests + 1] = ({ name = "CardSetsSceneLayout.room: hero left about 40 perc
 		for _, n in ipairs({ 1, 16, 40 }) do
 			local g = L.room(W, H, n, 1)
 			expectTrue(g.ok, "room fits at " .. sz[1] .. "x" .. sz[2])
-			expectEqual(g.cols, 5, "5 tiles per row")
+			expectTrue(g.cols >= 3 and g.cols <= 5, "3 to 5 tiles per row (5 on a wide window, fewer where a tile would drop under " .. L.TILE_MIN .. " px)")
 			local frac = (g.hero.x + g.hero.w) / W
 			expectTrue(frac > 0.3 and frac < 0.46, "hero is about 40 percent of the width")
 			expectFalse(hit(g.hero, g.shelf), "hero and shelf do not overlap")
@@ -45660,7 +45660,7 @@ table.insert(tests, { name = "Card Sets room tiles: each set's own Counter room,
 	for _, sz in ipairs(sizes) do
 		local pw, ph = L.roomPanel(sz[1], sz[2])
 		local g = L.room(pw, ph - L.TOP - L.BOTTOM, #CS.Definitions, 1)
-		expectTrue(g.ok and #g.cells >= 5, "room fits with a full row at " .. sz[1] .. "x" .. sz[2])
+		expectTrue(g.ok and #g.cells >= 3, "room fits with a full row at " .. sz[1] .. "x" .. sz[2])
 		for i, c in ipairs(g.cells) do
 			expectTrue(c.tile.w >= 44 and c.tile.h >= 44, "tile is a 44 px target at " .. sz[1] .. "x" .. sz[2])
 			expectTrue(inside(c.pic, c.tile) and inside(c.name, c.tile) and inside(c.state, c.tile), "tile parts inside the tile (" .. i .. ")")
@@ -56905,10 +56905,13 @@ table.insert(tests, { name = "Hotspot fit: every painted rect lies inside its pi
 	local function checkRoom(label, room, L, rw, rh, scene)
 		local R = L.paintedRects(rw, rh)
 		if not R.ok then R = L.rects(rw, rh) end
+		local shift
 		for _, id in ipairs(R.order) do
 			local hot, want = scene.hotspot(id), R.spots[id]
 			local glow = hot:FindFirstChild("Glow")
-			expectEqual(hot.Position.X.Offset + glow.Position.X.Offset, want.object.x, label .. " " .. id .. " highlight x")
+			local dx = hot.Position.X.Offset + glow.Position.X.Offset - want.object.x -- a drawn grid may be nudged right, clear of the Go tab (RoomHotspots)
+			if shift == nil then shift = dx end
+			expectTrue(dx == shift and dx >= 0 and dx <= 60, label .. " " .. id .. " highlight x (the whole grid moves by the same 0 to 60 px)")
 			expectEqual(hot.Position.Y.Offset + glow.Position.Y.Offset, want.object.y, label .. " " .. id .. " highlight y")
 			expectEqual(glow.Size.X.Offset, want.object.w, label .. " " .. id .. " highlight width")
 			expectEqual(glow.Size.Y.Offset, want.object.h, label .. " " .. id .. " highlight height")
@@ -58239,4 +58242,5 @@ table.insert(tests, { name = "Tome rooms: Collection and Badges name plates stay
 end })
 
 return tests
+
 

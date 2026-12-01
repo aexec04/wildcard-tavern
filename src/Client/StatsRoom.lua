@@ -89,6 +89,109 @@ function StatsRoom.new(ctx)
 		end)
 	end
 
+	-- ===== the column: the ledger as one scrolling page over the room picture, for every window the painted desk does not fit =====
+	-- (a phone, a short window, a tablet whose picture cannot keep the props under the pages); painted plates, clear of the Go tab, 15 px words
+	local function plate(parent, rect, kind)
+		local f = Instance.new("Frame")
+		f.Name = "Plate_" .. kind
+		f.Position, f.Size = UDim2.fromOffset(rect.x, rect.y), UDim2.fromOffset(rect.w, rect.h)
+		f.BorderSizePixel = 0
+		f.Active = false
+		f.ZIndex = 43
+		if kind == "parchment" then
+			f.BackgroundColor3 = Color3.fromRGB(238, 222, 186) -- neutral parchment: the room's warm paper, not the Card Set's hue
+			f:SetAttribute("NeutralTint", Color3.fromRGB(238, 222, 186))
+		else
+			f.BackgroundColor3 = Color3.fromRGB(46, 32, 22)
+		end
+		f.BackgroundTransparency = 0.08
+		f.Parent = parent
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 10)
+		corner.Parent = f
+		pcall(function() require(script.Parent.TavernKit).painted(f, kind == "parchment" and "parchment" or "wood_plate") end)
+		return f
+	end
+	room.column = false
+	room.scrollY = 0
+	function room.paintColumn(state, stats, titleDef, patron)
+		local Pages = require(Engine:WaitForChild("LedgerPages"))
+		local compact = placed.areaW < 480
+		local c = Layout.content(stats, state.login, titleDef and titleDef.title or nil, patron and patron.name or nil, compact)
+		local hall = Pages.hall(stats, titleDef and titleDef.title or nil)
+		local hallRows = {}
+		for _, l in ipairs(hall.life) do hallRows[#hallRows + 1] = { label = l.label, value = l.value } end
+		hallRows[#hallRows + 1] = { label = "Most played", value = patron and patron.name or "None yet" }
+		local bests = {}
+		for _, e in ipairs(hall.bests) do
+			bests[#bests + 1] = { text = string.format("%s  Night %d  %s", e.won and "Won" or "Lost", math.max(0, math.floor(tonumber(e.night) or 0)), Pages.fmt(e.score)), won = e.won == true }
+		end
+		local emptyRuns = require(Engine:WaitForChild("EmptyStates")).screenLine("ledgerRuns")
+		local emptyBests = "Finish a run and your best ones are kept here."
+		local counts = { ledger = #c.rows, runs = #c.runs > 0 and #c.runs or 2, hall = #hallRows, bests = #bests > 0 and #bests or 2 }
+		local L = Layout.column(placed.areaW, placed.areaH + Layout.TOP + Layout.BOTTOM, counts) -- the whole panel height: the scroll runs from under the title strip to above the footer
+		placed.column = L
+		local scroll = Instance.new("ScrollingFrame")
+		scroll.Name = "StatsColumn"
+		scroll.BackgroundTransparency = 1
+		scroll.BorderSizePixel = 0
+		scroll.ScrollBarThickness = 6
+		scroll.ScrollBarImageColor3 = GOLD
+		scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+		scroll.Position, scroll.Size = UDim2.fromOffset(L.scroll.x, L.scroll.y), UDim2.fromOffset(L.scroll.w, L.scroll.h)
+		scroll.CanvasSize = UDim2.fromOffset(0, L.canvasH)
+		scroll.ZIndex = 43
+		scroll.Parent = layer
+		scroll.CanvasPosition = Vector2.new(0, math.min(room.scrollY, math.max(0, L.canvasH - L.scroll.h)))
+		scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function() room.scrollY = scroll.CanvasPosition.Y end)
+		local C = Layout.COLORS
+		local plaqueInk = Color3.fromRGB(C.plaqueInk[1], C.plaqueInk[2], C.plaqueInk[3])
+		for i, h in ipairs(c.headline) do
+			local r = L.plaques[i]
+			plate(scroll, r, "wood")
+			text(scroll, { x = r.x + 6, y = r.y + 8, w = r.w - 12, h = 40 }, { Text = h.value, TextSize = 28, TextColor3 = plaqueInk, TextWrapped = false })
+			text(scroll, { x = r.x + 6, y = r.y + 50, w = r.w - 12, h = 24 }, { Text = h.caption, TextColor3 = GOLD, TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
+		end
+		local function head(sec, name)
+			local r = Layout.columnHead(sec)
+			text(scroll, r, { Text = name, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false })
+		end
+		local function rows(name, title, list)
+			local sec = L.sections[name]
+			plate(scroll, sec, "parchment")
+			head(sec, title)
+			for i, row in ipairs(list) do
+				local r = Layout.columnRow(sec, i)
+				local cols = Layout.rowCols(r.w)
+				text(scroll, { x = r.x, y = r.y, w = cols.labelW, h = r.h }, { Text = row.label, Font = Enum.Font.GothamMedium, TextColor3 = INK_DIM, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
+				text(scroll, { x = r.x + cols.valueX, y = r.y, w = cols.valueW, h = r.h }, { Text = row.value, TextXAlignment = Enum.TextXAlignment.Right, TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
+			end
+		end
+		local function lines(name, title, list, empty)
+			local sec = L.sections[name]
+			plate(scroll, sec, "parchment")
+			head(sec, title)
+			if #list == 0 then
+				local r = Layout.columnRow(sec, 1)
+				text(scroll, { x = r.x, y = r.y, w = r.w, h = r.h * 2 }, { Text = empty, Font = Enum.Font.GothamMedium, TextColor3 = INK_DIM, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top })
+			end
+			for i, line in ipairs(list) do
+				local r = Layout.columnRow(sec, i)
+				text(scroll, r, { Text = line.text, TextColor3 = line.won and WIN_INK or LOSS_INK, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
+			end
+		end
+		rows("ledger", "The Ledger", c.rows)
+		lines("runs", "Recent Runs", c.runs, emptyRuns)
+		rows("hall", "Hall of Fame", hallRows)
+		lines("bests", "Best Runs", bests, emptyBests)
+		for i, sh in ipairs(c.shelves) do
+			local r = L.shelves[i]
+			plate(scroll, r, "wood")
+			text(scroll, { x = r.x + 8, y = r.y + 6, w = r.w - 16, h = 22 }, { Text = sh.title, TextSize = 17, TextColor3 = GOLD, TextWrapped = false, TextYAlignment = Enum.TextYAlignment.Top })
+			text(scroll, { x = r.x + 8, y = r.y + 30, w = r.w - 16, h = r.h - 36 }, { Text = sh.value, Font = Enum.Font.GothamMedium, TextColor3 = CREAM, TextYAlignment = Enum.TextYAlignment.Top })
+		end
+	end
+
 	function room.paint()
 		for _, ch in ipairs(layer:GetChildren()) do ch:Destroy() end
 		if not room.on or not placed then return end
@@ -98,6 +201,7 @@ function StatsRoom.new(ctx)
 		local titleDef = state.equippedTitleId and Achievements.getById(state.equippedTitleId)
 		local fav = stats.favoritePatron
 		local patron = fav and Patrons.getById(fav.id)
+		if room.column then return room.paintColumn(state, stats, titleDef, patron) end
 		local c = Layout.content(stats, state.login, titleDef and titleDef.title or nil, patron and patron.name or nil, placed.pages[1].w < Layout.COMPACT_PAGE_W)
 
 		-- brass plaques: the number big, its caption under it, cream with a soft dark shadow (dark ink on the brass was brown on brown)
@@ -129,8 +233,9 @@ function StatsRoom.new(ctx)
 			text(layer, { x = page.x + inset, y = page.y + 4, w = innerW, h = 24 }, { Text = heading, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false })
 			for i = 1, math.min(fit, #rows) do
 				local y = page.y + 30 + (i - 1) * Layout.ROW_H
-				text(layer, { x = page.x + inset, y = y, w = math.floor(innerW * 0.62), h = Layout.ROW_H }, { Text = rows[i].label, Font = Enum.Font.GothamMedium, TextColor3 = INK_DIM, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false })
-				text(layer, { x = page.x + inset + math.floor(innerW * 0.5), y = y, w = innerW - math.floor(innerW * 0.5), h = Layout.ROW_H }, { Text = rows[i].value, TextXAlignment = Enum.TextXAlignment.Right, TextWrapped = false })
+				local cols = Layout.rowCols(innerW) -- label and value never share area
+				text(layer, { x = page.x + inset, y = y, w = cols.labelW, h = Layout.ROW_H }, { Text = rows[i].label, Font = Enum.Font.GothamMedium, TextColor3 = INK_DIM, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false })
+				text(layer, { x = page.x + inset + cols.valueX, y = y, w = cols.valueW, h = Layout.ROW_H }, { Text = rows[i].value, TextXAlignment = Enum.TextXAlignment.Right, TextWrapped = false })
 			end
 		end
 		local function pageLines(page, heading, lines, emptyText)
@@ -188,9 +293,10 @@ function StatsRoom.new(ctx)
 		for i, sh in ipairs(c.shelves) do
 			local r = placed.shelves[i]
 			if r then
-				local titleSize = r.w >= 110 and 17 or 14 -- slightly larger titles where the niche is wide enough, 14 in the narrowest
+				local titleSize = r.w >= 110 and 17 or 15 -- slightly larger titles where the niche is wide enough, 15 in the narrowest
 				local titleH = titleSize + 4 -- titles are one short line; the value takes up to three
-				text(layer, { x = r.x + 6, y = r.y + 6, w = r.w - 12, h = titleH }, { Text = sh.title, TextSize = titleSize, TextColor3 = GOLD, TextWrapped = false, TextYAlignment = Enum.TextYAlignment.Top })
+				local titleText = (r.w < 110 and sh.short) or sh.title -- a narrow niche takes the one-word title (it must fit at 15 px)
+				text(layer, { x = r.x + 6, y = r.y + 6, w = r.w - 12, h = titleH }, { Text = titleText, TextSize = titleSize, TextColor3 = GOLD, TextWrapped = false, TextYAlignment = Enum.TextYAlignment.Top })
 				text(layer, { x = r.x + 6, y = r.y + 8 + titleH, w = r.w - 12, h = math.max(52, r.h - titleH - 12) }, { Text = sh.value, Font = Enum.Font.GothamMedium, TextColor3 = CREAM, TextYAlignment = Enum.TextYAlignment.Top })
 			end
 		end
@@ -205,41 +311,43 @@ function StatsRoom.new(ctx)
 		end
 		local area = { x = 0, y = Layout.TOP, w = rect.w, h = rect.h - Layout.TOP - Layout.BOTTOM }
 		local p = scene.id and Layout.place(area.w, area.h + Layout.BOTTOM) or nil -- the painting fills the footer strip too
-		room.on = p ~= nil and p.ok
+		local desk = p ~= nil and p.ok
+		-- the page is ALWAYS the painted room: the desk where the picture keeps its props under the pages, else the same picture cover fitted
+		-- behind a scrolling column of painted plates (Layout.column), so a phone or a tablet never gets a flat page
+		room.column = not desk
+		room.on = true
 		placed = nil
-		if room.on then
+		if desk then
 			placed = p
 			for _, group in ipairs({ p.plaques, p.pages, p.shelves }) do
 				for _, r in ipairs(group) do r.y = r.y + Layout.TOP end
 			end
 			FullScreen.setRect(ctx.panel, UDim2.new(0, rect.w, 0, rect.h), UDim2.new(0, rect.x, 0.5, 0))
 			scene.show({ x = area.x, y = area.y, w = area.w, h = area.h + Layout.BOTTOM }, p, area.y) -- the painting runs up to the panel top and runs under the footer to the panel bottom
-			-- header and footer are solid dark wood (the world no longer shows through them) and the backdrop is darker behind the room
-			local fc = Layout.COLORS.frame
-			ctx.panel.BackgroundColor3 = Color3.fromRGB(fc[1], fc[2], fc[3])
-			ctx.panel.BackgroundTransparency = 0
-			if ctx.backdrop then ctx.backdrop.BackgroundTransparency = 0.2 end
 		else
-			ctx.panel.BackgroundTransparency = 1
-			if ctx.backdrop then ctx.backdrop.BackgroundTransparency = 0.4 end
-			local r = ctx.plainRect()
-			FullScreen.setRect(ctx.panel, UDim2.new(0, r.w, 0, r.h), UDim2.new(0, r.x, 0.5, 0))
-			scene.hide()
+			placed = { areaW = area.w, areaH = area.h }
+			FullScreen.setRect(ctx.panel, UDim2.new(0, rect.w, 0, rect.h), UDim2.new(0, rect.x, 0.5, 0))
+			scene.showBackdrop({ x = 0, y = 0, w = rect.w, h = rect.h })
 		end
+		-- header and footer are solid dark wood (the world no longer shows through them) and the backdrop is darker behind the room
+		local fc = Layout.COLORS.frame
+		ctx.panel.BackgroundColor3 = Color3.fromRGB(fc[1], fc[2], fc[3])
+		ctx.panel.BackgroundTransparency = 0
+		if ctx.backdrop then ctx.backdrop.BackgroundTransparency = 0.2 end
 		layer.Visible = room.on
-		lights.place(room.on and { x = p.image.x, y = p.image.y + Layout.TOP, w = p.image.w, h = p.image.h } or nil)
+		lights.place(desk and { x = p.image.x, y = p.image.y + Layout.TOP, w = p.image.w, h = p.image.h } or nil)
 		do local sh = ctx.panel.Parent and ctx.panel.Parent:FindFirstChild("Shadow"); if sh then sh.Visible = not room.on end -- the sibling drop shadow keeps the plain size and showed as a stray lighter rectangle behind the room
 		end
 		if ctx.onMode then ctx.onMode(room.on) end
 		for _, g in ipairs(ctx.hide) do g.Visible = not room.on end
 		if RunService:IsStudio() then
-			local key = rect.w .. "x" .. rect.h .. (room.on and "on" or "off")
+			local key = rect.w .. "x" .. rect.h .. (desk and "on" or "off")
 			if key ~= lastKey then
 				lastKey = key
 				local fit = require(Engine:WaitForChild("PanelLayout")).fitFullScreen(vp.Y, rect.h)
 				print(string.format("[PanelFit] stats screen=%dx%d panel=%dx%d top=%d bottom=%d fits=%s", vp.X, vp.Y, rect.w, rect.h, fit.top, fit.bottom, tostring(fit.fits)))
-				print(string.format("[StatsRoom] %s slots=%d (plaques %d, pages %d, shelves %d) panel %dx%d", room.on and "painted" or "plain",
-					room.on and (#p.plaques + #p.pages + #p.shelves) or 0, room.on and #p.plaques or 0, room.on and #p.pages or 0, room.on and #p.shelves or 0, rect.w, rect.h))
+				print(string.format("[StatsRoom] %s slots=%d (plaques %d, pages %d, shelves %d) panel %dx%d", desk and "painted" or "column",
+					desk and (#p.plaques + #p.pages + #p.shelves) or 0, desk and #p.plaques or 0, desk and #p.pages or 0, desk and #p.shelves or 0, rect.w, rect.h))
 			end
 		end
 		return room.on

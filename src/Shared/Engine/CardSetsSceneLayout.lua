@@ -145,6 +145,7 @@ M.ROOM = { side = 24, gap = 16, tileGap = 10, nameH = 30, stateH = 22, boardH = 
 M.ROOM_PANEL_FRAC = { 0.94, 0.94 }
 M.ROOM_PANEL_MAX = { 1500, 900 }
 M.ROOM_MIN = { w = 640, h = 400 }
+M.TILE_MIN = 130
 
 function M.roomPanel(screenW, screenH)
 	return PS.panelSize(screenW, screenH, M.ROOM_PANEL_FRAC[1], M.ROOM_PANEL_FRAC[2], M.ROOM_PANEL_MAX[1], M.ROOM_PANEL_MAX[2])
@@ -258,7 +259,8 @@ function M.room(areaW, areaH, n, page)
 	local top = R.barTop + R.barH + 8
 	local hero = { x = R.side, y = top, w = math.floor(areaW * R.heroFrac) - R.side, h = areaH - top - 10 }
 	local shelf = { x = hero.x + hero.w + R.gap, y = top, w = areaW - R.side - (hero.x + hero.w + R.gap), h = hero.h - R.barH - 8 } -- the page plates take the foot
-	local cols = R.cols
+	-- up to 5 tiles a row, each at least TILE_MIN wide so the longest Card Set name ("Winter Welcome Table") keeps two 15 px lines (a 1024 px tablet gets 4)
+	local cols = math.max(3, math.min(R.cols, math.floor((shelf.w + R.tileGap) / (M.TILE_MIN + R.tileGap))))
 	local tileW = math.floor((shelf.w - (cols - 1) * R.tileGap) / cols)
 	local picH = math.floor(tileW * 0.8)
 	local fixed = R.nameH + R.stateH + 6 + R.boardH + 8 -- name, state line, padding and the shelf board under every tile

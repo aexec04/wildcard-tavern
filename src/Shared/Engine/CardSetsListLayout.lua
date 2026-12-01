@@ -6,7 +6,7 @@
 	Pure numbers, tested by Tests/LayoutSweep.lua and read back from the real page.
 
 	isCompact(screenW)            -> true on a phone
-	scrollRect(compact)           -> { x, y, w, h } as pixel offsets from the panel: w and h are what is taken away from the panel size
+	scrollRect(compact, goClear)  -> { x, y, w, h } as pixel offsets from the panel: w and h are what is taken away from the panel size
 	setRow(rowW, compact)         -> { h, preview = { x, y, w, h } (the 330 x 126 picture strip), name, desc, unlock, action, previewBtn } (px in the row)
 	backTile()                    -> { w, h, thumbY, name, action, preview } (a 132 px tile, the buttons 44 px tall)
 	backColumns(rowW)             -> how many tiles fit a row
@@ -23,9 +23,15 @@ function M.isCompact(screenW)
 end
 
 -- The list sits right under the tab strip. Wide: 96 px kept free on the right for the round close X. Phone: the list starts below the X.
-function M.scrollRect(compact)
-	if compact then return { x = 8, y = 56, w = -16, h = -64 } end
-	return { x = 15, y = 12, w = -96, h = -54 }
+-- goClear (px, optional): the list keeps this much of the panel's left edge free (the Studio Go tab covers it over the window's middle).
+function M.scrollRect(compact, goClear)
+	local g = goClear or 0
+	if compact then
+		local x = math.max(8, g)
+		return { x = x, y = 56, w = -(x + 8), h = -64 }
+	end
+	local x = math.max(15, g)
+	return { x = x, y = 12, w = -(x + 81), h = -54 }
 end
 
 function M.setRow(rowW, compact)

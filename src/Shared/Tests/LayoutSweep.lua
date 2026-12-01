@@ -857,6 +857,8 @@ end })
 
 tests.audit = M.audit
 tests.SIZES = M.SIZES
+tests.realRect = M.realRect -- the Tome fallback tests (Tests/TomeRoomFallback.lua) read the same rects
+tests.tomeHeaderStub = M.tomeHeaderStub
 table.insert(tests, { name = "Run Over on a phone: below 480 px wide the More buttons are two per row, 44 px tall, every label fits its plate, nothing overlaps or leaves the panel", fn = function()
 	local L = require(Engine.RunOverLayout)
 	local labels = { "Share", "Challenge", "Invite", "Save Badge", "Win Card" }

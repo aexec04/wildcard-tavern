@@ -6,6 +6,9 @@
 
 	place(areaW, areaH) -> { ok, scale, image, plaques = { rect x3 }, pages = { rect x2 } (left, right), shelves = { rect x6 } }
 	panel(vpX, vpY) -> { x, y, w, h } of the desk in the scene (centred in the space right of the HUD sidebar, as wide as the picture needs)
+	column(w, h, counts, inset) -> the page as ONE scrolling column over the room picture, for every window the painted desk does not fit
+	                          (a phone, a short window): { scroll, left, inner, cols, plaques = { rect x3 }, sections = { ledger, runs, hall, bests },
+	                          shelves = { rect x6 }, canvasH }, every rect in the scroll canvas' pixels, clear of the left GO_CLEAR px
 	content(stats, login, titleName, patronName) -> {
 	    headline = { { value, caption } x3 },        the three brass plaques
 	    rows     = { { label, value } ... },          the left page: lifetime ledger lines
@@ -125,10 +128,73 @@ function M.content(stats, login, titleName, patronName, compact)
 		out.shelves[1 + i] = { title = names[i], value = e and runShelf(e) or "None yet" }
 	end
 	local fav = Pages.hall(stats, titleName).favorite
-	out.shelves[5] = { title = "Top Patron", value = fav and string.format("%s\n%d win%s", patronName or fav.id, fav.wins, fav.wins == 1 and "" or "s") or "None yet" }
+	out.shelves[5] = { title = "Top Patron", short = "Patron", value = fav and string.format("%s\n%d win%s", patronName or fav.id, fav.wins, fav.wins == 1 and "" or "s") or "None yet" }
 	local q = stats.quickBest
-	out.shelves[6] = { title = "Quick best", value = q and string.format("%s, Night %d", q.won and "Won" or "Lost", whole(q.night)) or "Not played" }
+	out.shelves[6] = { title = "Quick best", short = "Quick", value = q and string.format("%s, Night %d", q.won and "Won" or "Lost", whole(q.night)) or "Not played" }
 	return out
+end
+
+
+-- ===== the column (fallback): the same ledger over the same room picture, on painted plates, in a scrolling column =====
+M.COLUMN = { PAD = 12, GAP = 10, HEAD = 30, PLATE_PAD = 12, PLAQUE_H = 84, SHELF_H = 84, ROW_H = 28, TWO_COL_W = 640 }
+M.COLUMN_ORDER = { "ledger", "runs", "hall", "bests" }
+local function colWidth(inner, cols, gap) return math.floor((inner - (cols - 1) * gap) / cols) end
+
+-- counts = { ledger = n, runs = n, hall = n, bests = n } rows each section holds (an empty section counts 2 rows for its one wrapped line)
+function M.column(w, h, counts, inset)
+	local C = M.COLUMN
+	local left = math.min(inset or require(script.Parent.TomeFallback).GO_CLEAR, math.max(0, w - 200))
+	local inner = w - left - C.PAD
+	local out = { left = left, inner = inner, plaques = {}, sections = {}, shelves = {} }
+	out.scroll = { x = 0, y = M.TOP, w = w, h = math.max(60, h - M.TOP - M.BOTTOM) }
+	local y = 8
+	local pw = colWidth(inner, 3, C.GAP)
+	for i = 1, 3 do out.plaques[i] = { x = left + (i - 1) * (pw + C.GAP), y = y, w = pw, h = C.PLAQUE_H } end
+	y = y + C.PLAQUE_H + C.GAP
+	local two = inner >= C.TWO_COL_W
+	out.cols = two and 2 or 1
+	local function height(n) return C.PLATE_PAD + C.HEAD + math.max(1, n) * C.ROW_H + C.PLATE_PAD end
+	local function put(name, x, yy, ww) out.sections[name] = { x = x, y = yy, w = ww, h = height(counts[name]) } end
+	if two then
+		local cw = colWidth(inner, 2, C.GAP)
+		for k = 1, 4, 2 do
+			local a, b = M.COLUMN_ORDER[k], M.COLUMN_ORDER[k + 1]
+			put(a, left, y, cw)
+			put(b, left + cw + C.GAP, y, cw)
+			local hh = math.max(out.sections[a].h, out.sections[b].h) -- the pair shares one height: two plates of one row
+			out.sections[a].h, out.sections[b].h = hh, hh
+			y = y + hh + C.GAP
+		end
+	else
+		for _, name in ipairs(M.COLUMN_ORDER) do
+			put(name, left, y, inner)
+			y = y + out.sections[name].h + C.GAP
+		end
+	end
+	local scols = two and 3 or 2
+	local sw = colWidth(inner, scols, C.GAP)
+	for i = 1, 6 do
+		local c, r = (i - 1) % scols, math.floor((i - 1) / scols)
+		out.shelves[i] = { x = left + c * (sw + C.GAP), y = y + r * (C.SHELF_H + C.GAP), w = sw, h = C.SHELF_H }
+	end
+	out.canvasH = y + math.ceil(6 / scols) * (C.SHELF_H + C.GAP) + 6
+	return out
+end
+
+-- row i (1 based) of a column section: the words sit inside the plate's padding
+function M.columnRow(sec, i)
+	local C = M.COLUMN
+	return { x = sec.x + C.PLATE_PAD, y = sec.y + C.PLATE_PAD + C.HEAD + (i - 1) * C.ROW_H, w = sec.w - 2 * C.PLATE_PAD, h = C.ROW_H }
+end
+function M.columnHead(sec)
+	local C = M.COLUMN
+	return { x = sec.x + C.PLATE_PAD, y = sec.y + 8, w = sec.w - 2 * C.PLATE_PAD, h = C.HEAD - 4 }
+end
+
+-- the ledger's two columns on a painted page: label on the left (60 percent), value right aligned, a 4 px gap between
+function M.rowCols(innerW)
+	local labelW = math.floor(innerW * 0.6)
+	return { labelW = labelW, valueX = labelW + 4, valueW = innerW - labelW - 4 }
 end
 
 return M

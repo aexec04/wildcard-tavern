@@ -514,5 +514,7 @@ table.insert(tests, { name = "Layout sizes: Tavern Map nodes, labels and both Me
 	end
 end })
 
+for _, t in ipairs(require(script.Parent.TomeRoomFallback)) do table.insert(tests, t) end -- the Tome pages keep their room at every window shape (Tests/TomeRoomFallback)
+
 M.tests = tests
 return tests

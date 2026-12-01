@@ -262,10 +262,12 @@ return function(deps)
 		local tile = Instance.new("Frame")
 		tile.Size = UDim2.fromOffset(TL.w, TL.h)
 		tile.BackgroundColor3 = Color3.fromRGB(35, 26, 18)
+		tile.BackgroundTransparency = 0.12
 		tile.LayoutOrder = order
 		tile.ZIndex = 41
 		tile.Parent = grid
 		roundCorner(tile, 8)
+		pcall(function() require(script.Parent.TavernKit).painted(tile, "wood_plate") end)
 
 		local isOwned = back == nil or backsUnlocked[back.id] == true
 		local isEquipped
@@ -451,7 +453,7 @@ return function(deps)
 		-- a phone stacks each row and starts the list under the close X (Engine/CardSetsListLayout)
 		local sw = backdrop.AbsoluteSize.X > 0 and backdrop.AbsoluteSize.X or deps.screenGui.AbsoluteSize.X
 		listCompact = ListLayout.isCompact(sw)
-		local sr = ListLayout.scrollRect(listCompact)
+		local sr = ListLayout.scrollRect(listCompact, require(Engine:WaitForChild("TomeFallback")).GO_CLEAR) -- clear of the Go tab
 		scroll.Position, scroll.Size = UDim2.fromOffset(sr.x, sr.y), UDim2.new(1, sr.w, 1, sr.h)
 		local rowW = sw + sr.w - 8
 		local RL = ListLayout.setRow(rowW, listCompact)
@@ -469,10 +471,12 @@ return function(deps)
 			local row = Instance.new("Frame")
 			row.Size = UDim2.new(1, -8, 0, RL.h)
 			row.BackgroundColor3 = Color3.fromRGB(35, 26, 18)
+			row.BackgroundTransparency = 0.12 -- over the room's wall: a wood plate, not a flat box
 			row.LayoutOrder = order
 			row.ZIndex = 41
 			row.Parent = scroll
 			roundCorner(row, 8)
+			pcall(function() require(script.Parent.TavernKit).painted(row, "wood_plate") end)
 
 			local isOwned = unlocked[set.id] == true
 			local isEquipped = cosmetics.equippedSetId == set.id and table.find(cosmetics.unlockedSetIds or {}, set.id) ~= nil

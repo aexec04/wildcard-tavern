@@ -595,7 +595,19 @@ function CardSetsRoom.new(ctx)
 		else
 			FullScreen.setRect(ctx.panel, UDim2.fromScale(0.64, 0.84))
 		end
-		wall.Visible = room.on
+		-- the shared Collection wall stays up behind the plain list too (a list needs the room as much as the shelf does): above the panel
+		-- while the shelf is drawn, one layer lower in the plain list so the rows and tiles (ZIndex 41) draw over it
+		wall.Visible = true
+		do
+			local z = room.on and 41 or 40
+			if wall:GetAttribute("Z") ~= z then
+				wall:SetAttribute("Z", z)
+				wall.ZIndex = z
+				for _, d in ipairs(wall:GetDescendants()) do if d:IsA("GuiObject") then d.ZIndex = z end end
+			end
+			if ctx.panel:GetAttribute("RoomBaseT") == nil then ctx.panel:SetAttribute("RoomBaseT", ctx.panel.BackgroundTransparency) end
+			ctx.panel.BackgroundTransparency = room.on and ctx.panel:GetAttribute("RoomBaseT") or 1
+		end
 		layer.Visible = room.on
 		do local sh = ctx.panel.Parent and ctx.panel.Parent:FindFirstChild("Shadow"); if sh then sh.Visible = not room.on end -- the sibling drop shadow keeps the plain size and showed as a stray lighter rectangle behind the room
 		end

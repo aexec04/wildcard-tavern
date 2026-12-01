@@ -26,6 +26,7 @@ function FlairDressingRoom.build(deps, panel)
 	local Engine = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine")
 	local Layout = require(Engine:WaitForChild("FlairRoomLayout"))
 	local Scene = require(Engine:WaitForChild("FlairSceneLayout"))
+	local TomeFallback = require(Engine:WaitForChild("TomeFallback"))
 	local ContentArt = require(Engine:WaitForChild("ContentArt"))
 	local ArtIcon = require(script.Parent.ArtIcon)
 	local FlairFX = require(script.Parent.FlairFX)
@@ -140,7 +141,8 @@ function FlairDressingRoom.build(deps, panel)
 	local roomLights = require(script.Parent.RoomLights).attach(sceneHolder, { room = "flair", zIndex = Z, visible = function() return sceneHolder.Visible and panel.Visible and (panel.Parent == nil or not panel.Parent:IsA("GuiObject") or panel.Parent.Visible) end })
 	local sceneOn = false
 	local sceneUp = 0 -- how far the painted room runs up under the header
-	local cardPaint = nil -- the painted parchment under the detail card while the room is on
+	local cardPaint = nil -- the painted parchment under the detail card (on the room and on the plain layout)
+	local platePaint = nil -- the painted wood under the plain layout's preview plate
 	local sceneS = nil -- the last Scene.place result while the painted room is on
 	local truncatedLabels = 0 -- cubby names that do not fit their two lines (reset on every relayout)
 	-- the dark vignette: strips in the holder colour, opaque at the picture's uncovered edge and fading inward (no stretched picture pixels)
@@ -257,7 +259,7 @@ function FlairDressingRoom.build(deps, panel)
 	local stageScore = make("TextLabel", mirror, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromScale(1, 0.3),
 		Text = "12,480", ZIndex = Z + 3 })
 	local stageScoreStroke = stroke(stageScore, CREAM, 0)
-	local stageName = make("TextLabel", mirror, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.74), Size = UDim2.new(0.5, 0, 0.14, 0),
+	local stageName = make("TextLabel", mirror, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.74), Size = UDim2.new(0.8, 0, 0.14, 0),
 		Text = "You", ZIndex = Z + 3, BackgroundColor3 = Color3.fromRGB(18, 14, 12), BackgroundTransparency = 0.25 })
 	round(stageName, 8) -- "You" sits on a small plaque under the sample number
 	local auraRing = make("Frame", mirror, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.74), Size = UDim2.fromOffset(90, 30),
@@ -278,11 +280,11 @@ function FlairDressingRoom.build(deps, panel)
 		local mp = Layout.mirrorParts(mw, mh)
 		if mp.short then
 			stageScore.AnchorPoint, stageScore.Position, stageScore.Size = Vector2.new(0, 0), UDim2.fromOffset(0, mp.score.y), UDim2.new(1, 0, 0, mp.score.h)
-			stageName.AnchorPoint, stageName.Position, stageName.Size = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, mp.name.y), UDim2.new(0.5, 0, 0, mp.name.h)
+			stageName.AnchorPoint, stageName.Position, stageName.Size = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, mp.name.y), UDim2.new(0.8, 0, 0, mp.name.h)
 			scoreBase = math.max(15, math.min(scoreBase, math.floor(mp.scoreMax)))
 		else
 			stageScore.AnchorPoint, stageScore.Position, stageScore.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.4), UDim2.fromScale(1, 0.3)
-			stageName.AnchorPoint, stageName.Position, stageName.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.74), UDim2.new(0.5, 0, 0.14, 0)
+			stageName.AnchorPoint, stageName.Position, stageName.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.74), UDim2.new(0.8, 0, 0.14, 0)
 		end
 		stageScore.TextSize = scoreBase
 		stageName.TextSize = nameBase
@@ -397,7 +399,7 @@ function FlairDressingRoom.build(deps, panel)
 		cardName.Text = d.title
 		cardHow.Text = d.how
 		local nButtons = (d.status ~= nil and 1 or 0) + (d.canEquip and 1 or 0) + (d.canUnequip and 1 or 0) + (d.canBuy and 1 or 0)
-		local parts = Layout.detailParts({ w = R.detail.w, h = R.detail.h }, sceneOn, nButtons)
+		local parts = Layout.detailParts({ w = R.detail.w, h = R.detail.h }, true, nButtons) -- always the parchment's safe area
 		setRect(cardName, parts.name)
 		setRect(cardHow, parts.how)
 		cardHow.Visible = parts.how.h >= 16
@@ -480,7 +482,7 @@ function FlairDressingRoom.build(deps, panel)
 				t.name.Size = R.narrow and UDim2.new(1, -8, 1, 0) or UDim2.new(1, -16, 0, 22)
 				t.name.Position = R.narrow and UDim2.fromOffset(4, 0) or UDim2.fromOffset(10, 8)
 				t.name.TextXAlignment = R.narrow and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
-				t.name.TextSize = R.narrow and 14 or 16
+				t.name.TextSize = R.narrow and 15 or 16
 			end
 		end
 	end
@@ -652,7 +654,8 @@ function FlairDressingRoom.build(deps, panel)
 		local key = w .. "x" .. h
 		if key == lastKey and not force then return end
 		lastKey = key
-		R = Layout.rects(w, h)
+		local nTabs = math.max(#drawers, 4)
+		R = Layout.rects(w, h, nil, nTabs)
 		local S = nil
 		if sceneId and not R.narrow then
 			local areaY = R.topH
@@ -660,6 +663,7 @@ function FlairDressingRoom.build(deps, panel)
 			S = Scene.place(w, areaH)
 			if S.ok then S.areaY = areaY else S = nil end
 		end
+		if not S then R = Layout.rects(w, h, TomeFallback.GO_CLEAR, nTabs) end -- the plain layout keeps the Go tab's strip clear
 		sceneOn = S ~= nil
 		R.sceneOn = sceneOn
 		if S then
@@ -703,15 +707,28 @@ function FlairDressingRoom.build(deps, panel)
 			sceneS = S
 			paintPatches()
 		end
-		if not S then sceneS = nil; paintPatches() end
-		sceneHolder.Visible = sceneOn
+		if not S then
+			-- every window the painted room's props do not fit still shows the room: the SAME picture cover fitted (Crop) and dimmed full-bleed
+			-- behind the plain layout, which lays its plates over it (the old flat dark panel looked like another game)
+			sceneS = nil
+			paintPatches()
+			sceneHolder.Position, sceneHolder.Size = UDim2.fromOffset(0, 0), UDim2.fromOffset(w, h)
+			sceneBack.ScaleType, sceneBack.Size, sceneBack.Position = Enum.ScaleType.Crop, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0)
+			local ic = TomeFallback.IMAGE_COLOR
+			sceneBack.ImageColor3 = Color3.fromRGB(ic[1], ic[2], ic[3])
+			sceneBack.Visible, sceneWash.Visible = sceneId ~= nil, false
+			paintVignette({}, w, h)
+		end
+		sceneImage.Visible = sceneOn
+		sceneHolder.Visible = true
 		roomLights.place(sceneOn and sceneS and { x = sceneS.image.x, y = sceneS.image.y + sceneUp, w = sceneS.image.w, h = sceneS.image.h } or nil)
 		plaque.Visible = sceneOn
 		-- panels drawn by hand give way to the painting
-		plate.BackgroundTransparency = sceneOn and 1 or 0
+		plate.BackgroundTransparency = sceneOn and 1 or 0.12 -- plain: a dark wood plate over the room, never a flat box
 		plateStroke.Enabled = not sceneOn
+		if not sceneOn and not platePaint then pcall(function() platePaint = require(script.Parent.TavernKit).painted(plate, "wood_plate") end) end
 		if stageArt then stageArt.Visible = not sceneOn end
-		gridFrame.BackgroundTransparency = sceneOn and 1 or 0
+		gridFrame.BackgroundTransparency = sceneOn and 1 or 0.2
 		gridFrame.ScrollBarThickness = sceneOn and 0 or 8
 		gridFrame.ScrollingEnabled = not sceneOn
 		mirror.BackgroundTransparency = sceneOn and 1 or 0
@@ -724,21 +741,16 @@ function FlairDressingRoom.build(deps, panel)
 		end
 		mirrorStroke.Enabled = not sceneOn
 		gridStroke.Enabled = not sceneOn
-		-- the detail card is a parchment plate with a brass edge on the painted room (not a black box); ink text at 9:1
-		card.BackgroundColor3 = sceneOn and PARCHMENT or TILE
-		card.BackgroundTransparency = sceneOn and 0.06 or 0
+		-- the detail card is a parchment plate with a brass edge on the painted room AND on the plain layout (never a black box); ink text at 9:1
+		card.BackgroundColor3 = PARCHMENT
+		card.BackgroundTransparency = 0.06
 		cardStroke.Enabled = sceneOn
-		cardName.TextColor3 = sceneOn and INK or CREAM
-		cardHow.TextColor3 = sceneOn and INK or CREAM
-		-- on the painted room the detail card is the painted parchment (the Tome's own plate), not a flat cream rectangle
-		if sceneOn then
-			if not (cardPaint and cardPaint.Parent) then
-				card:SetAttribute("NeutralTint", Color3.fromRGB(238, 222, 186)) -- warm room parchment, not the Card Set's hue
-				pcall(function() cardPaint = require(script.Parent.TavernKit).painted(card, "parchment") end)
-			end
-		elseif cardPaint then
-			cardPaint:Destroy()
-			cardPaint = nil
+		cardName.TextColor3 = INK
+		cardHow.TextColor3 = INK
+		-- the detail card is the painted parchment (the Tome's own plate), not a flat cream rectangle
+		if not (cardPaint and cardPaint.Parent) then
+			card:SetAttribute("NeutralTint", Color3.fromRGB(238, 222, 186)) -- warm room parchment, not the Card Set's hue
+			pcall(function() cardPaint = require(script.Parent.TavernKit).painted(card, "parchment") end)
 		end
 		if sceneOn then
 			-- both labels live on the brass plaque under the mirror, so nothing floats over the sample number

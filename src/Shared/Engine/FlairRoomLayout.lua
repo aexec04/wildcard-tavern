@@ -120,10 +120,26 @@ function FlairRoomLayout.isNarrow(W)
 	return W < NARROW_W
 end
 
-function FlairRoomLayout.rects(W, H)
+-- The category tabs on a narrow panel: one row when every tab keeps TAB_MIN_W px, else two rows (a phone's four tabs are 150 px each, not 48).
+FlairRoomLayout.TAB_MIN_W = 110
+FlairRoomLayout.TAB_H = 44
+function FlairRoomLayout.tabGrid(w, n, narrow)
+	n = math.max(1, n or 1)
+	if not narrow then return { cols = 1, rows = n } end
+	local g = 6
+	local one = (w - (n - 1) * g) / n
+	if one >= FlairRoomLayout.TAB_MIN_W or n < 3 then return { cols = n, rows = 1 } end
+	local cols = math.ceil(n / 2)
+	return { cols = cols, rows = math.ceil(n / cols) }
+end
+
+-- goClear (px, optional): the plain layout keeps this much of the panel's left edge free (the Studio Go tab covers it over the window's middle),
+-- so the tabs, grid and preview plate start right of it. nTabs: how many category tabs there are (a narrow panel stacks them in rows).
+function FlairRoomLayout.rects(W, H, goClear, nTabs)
 	local compact = FlairRoomLayout.isCompact(W, H)
 	local narrow = FlairRoomLayout.isNarrow(W)
 	local m = compact and 10 or 16
+	local left = math.max(m, goClear or 0)
 	local gap = compact and 8 or 12
 	-- a portrait phone stacks the header: the title, the info line wrapped under it, then the Flair Bundle plate (the title had 90 px beside the plate)
 	local stacked = narrow and W < 500
@@ -133,25 +149,31 @@ function FlairRoomLayout.rects(W, H)
 	local subWraps = not stacked and (W - 2 * m - xClear - btnW - 10) < #FlairRoomLayout.SUB_TEXT * 0.58 * 15
 	local topH = stacked and 120 or (subWraps and 66 or (compact and 58 or 68))
 	local bottomH = compact and 46 or 54
-	local cy, ch, cw = topH, H - topH - bottomH, W - 2 * m
+	local cy, ch, cw = topH, H - topH - bottomH, W - left - m
 	local pad = compact and 8 or 10
 	local tabs, grid, plate
 	if narrow then
-		local tabsH = 44
+		local tg = FlairRoomLayout.tabGrid(cw, nTabs or 4, true)
+		local tabsH = tg.rows * FlairRoomLayout.TAB_H + (tg.rows - 1) * 6
 		local plateH = math.max(200, math.floor(ch * 0.42))
-		tabs = { x = m, y = cy, w = cw, h = tabsH }
-		plate = { x = m, y = cy + ch - plateH, w = cw, h = plateH }
-		grid = { x = m, y = cy + tabsH + gap, w = cw, h = math.max(40, plate.y - gap - (cy + tabsH + gap)) }
+		tabs = { x = left, y = cy, w = cw, h = tabsH }
+		plate = { x = left, y = cy + ch - plateH, w = cw, h = plateH }
+		grid = { x = left, y = cy + tabsH + gap, w = cw, h = math.max(40, plate.y - gap - (cy + tabsH + gap)) }
 	else
 		local tabsW = compact and 140 or 190
 		local plateW = math.max(260, math.min(460, math.floor(cw * 0.34)))
-		tabs = { x = m, y = cy, w = tabsW, h = ch }
+		tabs = { x = left, y = cy, w = tabsW, h = ch }
 		plate = { x = W - m - plateW, y = cy, w = plateW, h = ch }
-		grid = { x = m + tabsW + gap, y = cy, w = plate.x - gap - (m + tabsW + gap), h = ch }
+		grid = { x = left + tabsW + gap, y = cy, w = plate.x - gap - (left + tabsW + gap), h = ch }
 	end
-	-- preview plate: live preview on top, detail card below it
-	local detailH = narrow and 108 or (compact and 124 or 140)
-	local mirrorH = math.max(narrow and 70 or 120, plate.h - 2 * pad - gap - detailH)
+	-- preview plate: live preview on top, detail card below it. A short plate (a landscape phone) shrinks the card to 108 px and the glass to
+	-- 70 px so both stay inside it (the card used to run past the plate and the bottom of the window).
+	local avail = plate.h - 2 * pad - gap
+	local detailH = narrow and 108 or (compact and 150 or 160)
+	local mirrorFloor = narrow and 70 or 120
+	if avail < detailH + mirrorFloor then detailH, mirrorFloor = math.min(detailH, 108), 70 end
+	local mirrorH = math.max(mirrorFloor, avail - detailH)
+	if mirrorH + detailH > avail then detailH = math.max(60, avail - mirrorH) end
 	local mirror = { x = plate.x + pad, y = plate.y + pad, w = plate.w - 2 * pad, h = mirrorH }
 	local detail = { x = plate.x + pad, y = mirror.y + mirror.h + gap, w = plate.w - 2 * pad, h = plate.y + plate.h - pad - (mirror.y + mirror.h + gap) }
 	-- the Flair Bundle button ends left of the round Close X (44 px disc, 8 px in from the corner) and is wide enough for "Flair Bundle: Free in Studio"
@@ -163,7 +185,7 @@ function FlairRoomLayout.rects(W, H)
 		bundleR = { x = m, y = 72, w = btnW, h = btnH }
 	end
 	return {
-		compact = compact, narrow = narrow, stacked = stacked, margin = m, gap = gap, pad = pad, topH = topH, bottomH = bottomH,
+		compact = compact, narrow = narrow, stacked = stacked, margin = m, left = left, gap = gap, pad = pad, topH = topH, bottomH = bottomH,
 		title = titleR,
 		bundle = bundleR,
 		tabs = tabs, grid = grid, plate = plate, mirror = mirror, detail = detail,
@@ -195,14 +217,19 @@ function FlairRoomLayout.mirrorParts(w, h)
 	return { short = true, score = { y = capH, h = scoreH }, name = { y = capH + scoreH + 2, h = nameH }, scoreMax = scoreH - 2 }
 end
 
--- n category tabs inside the tabs rect: stacked in a column, or side by side in a row when narrow.
+-- n category tabs inside the tabs rect: stacked in a column, or side by side in a row (two rows on a phone, see tabGrid) when narrow.
 function FlairRoomLayout.tabRects(tabs, n, narrow)
 	local out = {}
 	if n < 1 then return out end
 	local g = 6
 	if narrow then
-		local w = math.floor((tabs.w - (n - 1) * g) / n)
-		for i = 1, n do out[i] = { x = tabs.x + (i - 1) * (w + g), y = tabs.y, w = w, h = tabs.h } end
+		local tg = FlairRoomLayout.tabGrid(tabs.w, n, true)
+		local w = math.floor((tabs.w - (tg.cols - 1) * g) / tg.cols)
+		local h = tg.rows == 1 and tabs.h or FlairRoomLayout.TAB_H
+		for i = 1, n do
+			local c, r = (i - 1) % tg.cols, math.floor((i - 1) / tg.cols)
+			out[i] = { x = tabs.x + c * (w + g), y = tabs.y + r * (h + g), w = w, h = h }
+		end
 	else
 		local h = math.min(64, math.floor((tabs.h - (n - 1) * g) / n))
 		for i = 1, n do out[i] = { x = tabs.x, y = tabs.y + (i - 1) * (h + g), w = tabs.w, h = h } end
@@ -221,7 +248,7 @@ function FlairRoomLayout.detailParts(card, safe, count)
 	local top = safe and math.floor(card.h * 0.2) or 6
 	local bottom = safe and math.max(6, math.floor(card.h * 0.08)) or 8
 	local innerW = card.w - 2 * sx
-	local btnH = math.min(safe and 44 or 34, math.max(30, card.h - top - bottom - 24))
+	local btnH = math.min(44, math.max(30, card.h - top - bottom - 24)) -- every button is a 44 px tap when the card has the room
 	local by = card.h - btnH - bottom
 	local howY = top + 24
 	local howH = by - howY - 4
@@ -229,7 +256,7 @@ function FlairRoomLayout.detailParts(card, safe, count)
 	local bw = math.min(190, math.floor((innerW - (count - 1) * bgap) / count))
 	local buttons = {}
 	for i = 1, 3 do buttons[i] = { x = sx + (i - 1) * (bw + bgap), y = by, w = bw, h = btnH } end
-	local how = howH >= 18 and { x = sx, y = howY, w = innerW, h = howH } or { x = sx, y = howY, w = innerW, h = 0 } -- no room for the line: it is hidden, never under a button
+	local how = howH >= 34 and { x = sx, y = howY, w = innerW, h = howH } or { x = sx, y = howY, w = innerW, h = 0 } -- no room for two lines: it is hidden, never under a button
 	return { name = { x = sx, y = top, w = innerW, h = 24 }, how = how, buttons = buttons }
 end
 

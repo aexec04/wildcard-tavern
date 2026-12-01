@@ -1,8 +1,10 @@
 --[[
 	Client/LegendCompact.lua
 	The Legend page on a phone (Engine/LegendCompactLayout): one scrolling column under the title with the info line, the Legend level, the
-	Show off card and the ten rewards as rows. LegendPanel hands over its own Show off card and card back preview, so the column reuses the
-	live labels; release() puts them back for the wide plain hall. No tweens at all (the next reward gets a thicker ring instead of a pulse).
+	Show off card and the ten rewards as rows (two columns of five on a wide window, always clear of the left GO_CLEAR px). It is the
+	page's fallback at EVERY window shape the painted trophy hall does not fit, drawn over the same room picture (PanelScene.showBackdrop)
+	with the crown medal, the Show off card and every reward on painted wood plates. LegendPanel hands over its own Show off card and card
+	back preview, so the column reuses the live labels; release() puts them back. No tweens at all (the next reward gets a thicker ring).
 
 	LegendCompact.new({ panel, deps, label, colors, show, showParts = { heading, title, aura, back }, showBack, ArtIcon })
 	  -> { frame, apply(view, w, h, hintText), release(), layout = last layout }
@@ -12,7 +14,7 @@ local Layout = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared
 
 local M = {}
 
-local KEEP = { "Position", "Size", "TextSize", "TextWrapped", "TextTruncate", "AnchorPoint" }
+local KEEP = { "Position", "Size", "TextSize", "TextWrapped", "TextTruncate", "AnchorPoint", "BackgroundTransparency" }
 
 function M.new(env)
 	local deps, panel, label, C = env.deps, env.panel, env.label, env.colors
@@ -29,6 +31,13 @@ function M.new(env)
 	frame.Parent = panel
 	self.frame = frame
 
+	local showPlate = nil
+	local paintedOn = {} -- plates the column painted on the live Show off card: taken off again by release()
+	local function wood(host)
+		local ok, img = pcall(function() return require(script.Parent.TavernKit).painted(host, "wood_plate") end)
+		if ok and img then paintedOn[#paintedOn + 1] = img end
+		return ok and img or nil
+	end
 	local saved = {}
 	local function save(inst)
 		if saved[inst] then return end
@@ -45,6 +54,9 @@ function M.new(env)
 	local parts = env.showParts
 
 	function self.release()
+		for _, img in ipairs(paintedOn) do pcall(function() img:Destroy() end) end
+		paintedOn = {}
+		showPlate = nil
 		frame.Visible = false
 		env.show.Parent = panel
 		for inst, s in pairs(saved) do
@@ -69,13 +81,41 @@ function M.new(env)
 			label(frame, { Name = "Hint", Position = UDim2.fromOffset(L.hint.x, L.hint.y), Size = UDim2.fromOffset(L.hint.w, L.hint.h), TextSize = Layout.TEXT,
 				Font = Enum.Font.GothamMedium, TextWrapped = true, TextColor3 = C.CREAM_DIM, Text = hintText })
 		end
-		label(frame, { Name = "LevelBanner", Position = UDim2.fromOffset(L.banner.x, L.banner.y), Size = UDim2.fromOffset(L.banner.w, L.banner.h), TextSize = 22,
-			TextColor3 = C.BRIGHT, Text = "👑 Legend level " .. tostring(view.level) })
+		do -- the crown medal and the level on a carved wood plate
+			local plate = Instance.new("Frame")
+			plate.Name = "LevelPlate"
+			rect(plate, L.banner)
+			plate.BackgroundColor3 = C.BURGUNDY_DEEP
+			plate.BackgroundTransparency = 0.15
+			plate.BorderSizePixel = 0
+			plate.Active = false
+			plate.ZIndex = 42
+			plate.Parent = frame
+			deps.roundCorner(plate, 10)
+			wood(plate)
+			local crown = Instance.new("Frame")
+			crown.Name = "CrownMedal"
+			rect(crown, L.crown)
+			crown.BackgroundColor3 = C.BURGUNDY_DEEP
+			crown.BorderSizePixel = 0
+			crown.ZIndex = 44
+			crown.Parent = frame
+			deps.roundCorner(crown, L.crown.w / 2)
+			local ring = Instance.new("UIStroke")
+			ring.Color = C.BRIGHT
+			ring.Thickness = 3
+			ring.Parent = crown
+			label(crown, { Size = UDim2.fromScale(1, 1), TextSize = 26, Text = "👑", TextColor3 = C.BRIGHT, ZIndex = 45 })
+			label(frame, { Name = "LevelBanner", Position = UDim2.fromOffset(L.bannerText.x, L.bannerText.y), Size = UDim2.fromOffset(L.bannerText.w, L.bannerText.h), TextSize = 20,
+				TextColor3 = C.BRIGHT, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 45, Text = (L.bannerText.w < 200 and "Level " or "Legend level ") .. tostring(view.level) })
+		end
 		-- the live Show off card, restyled for the column
 		for _, inst in ipairs({ env.show, parts.heading, parts.title, parts.aura, parts.back, env.showBack }) do save(inst) end
 		local S = L.showParts
 		env.show.Parent = frame
 		rect(env.show, L.show)
+		env.show.BackgroundTransparency = 0.15
+		if not (showPlate and showPlate.Parent) then showPlate = wood(env.show) end -- the Show off card is a carved wood plate over the room
 		rect(parts.heading, S.heading)
 		for _, k in ipairs({ "title", "aura", "back" }) do
 			local lab = parts[k]
@@ -89,6 +129,19 @@ function M.new(env)
 		for i, row in ipairs(view.rewards) do
 			local R = L.rows[i]
 			local isNext = row.level == nextLevel
+			do -- the row sits on its own painted wood plate
+				local rp = Instance.new("Frame")
+				rp.Name = "RowPlate" .. row.level
+				rect(rp, R.row)
+				rp.BackgroundColor3 = C.BURGUNDY_DEEP
+				rp.BackgroundTransparency = 0.25
+				rp.BorderSizePixel = 0
+				rp.Active = false
+				rp.ZIndex = 42
+				rp.Parent = frame
+				deps.roundCorner(rp, 10)
+				pcall(function() require(script.Parent.TavernKit).painted(rp, "wood_plate") end)
+			end
 			local m = Instance.new("Frame")
 			m.Name = "Level_" .. row.level
 			rect(m, R.medal)
