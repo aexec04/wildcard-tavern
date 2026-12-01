@@ -55578,6 +55578,7 @@ table.insert(tests, { name = "Round Select live readability: the three cards at 
 		FakeGui.layout(gui, size[1], size[2])
 		local res = Audit.audit(rs.roundSelectFrame, size[1], size[2], { paintedOk = function(l) return l.TextStrokeTransparency ~= nil and l.TextStrokeTransparency <= 0.5 end })
 		expectTrue(res.seen >= 6 and res.buttons >= 2, "Round Select " .. size[1] .. ": the audit read " .. tostring(res.seen) .. " labels and " .. tostring(res.buttons) .. " buttons")
+	stubs.RoundSelectSkipReason = FakeGui.load("src/Client/RoundSelectSkipReason.lua", env) -- the line that stands in for a missing Skip
 		for _, f in ipairs(res) do found[#found + 1] = size[1] .. "x" .. size[2] .. " " .. f end
 	end
 	if #found > 0 then print(table.concat(found, "\n")) end
@@ -57895,6 +57896,7 @@ return tests
 
 
 
+for _, t in ipairs(require(script.Parent.SkipVisibleTests)) do table.insert(tests, t) end -- the current Round Select card always shows Skip or a reason (Tests/SkipVisibleTests)
 
 
 

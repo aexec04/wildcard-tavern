@@ -6,6 +6,7 @@
 	text(tag)         -> rich text, "Skip for <Tag name>" over the Tag's short line (a plain "Skip" when there is no Tag yet)
 	needsConfirm(tag) -> true only for a rare Tag (Tags.rare), so a common skip stays one tap
 	confirmCopy(tag)  -> the ConfirmCopy.skip options for the dialog
+	status(state)     -> allowed, reason   the current card always shows ONE of the two: the Skip plate (allowed) or this one short reason line
 	HEIGHT            44 px plate, INK on FILL keeps SkipPlate.MIN_CONTRAST (7:1)
 ]]
 
@@ -56,6 +57,26 @@ end
 function M.confirmCopy(tag)
 	local d = def(tag) or {}
 	return ConfirmCopy.skip(d.name or "this Tag", M.line(tag))
+end
+
+M.REASON_BOSS = "Boss rounds cannot be skipped"
+M.REASON_STARTED = "Already started, play it out"
+M.REASON_CHOICE = "Make your choice first"
+M.REASON_NO_TAG = "No Tag to take on this round"
+M.REASON_OTHER = "Skipping is not open right now"
+
+-- The server stays the judge (state.canSkipRound is RunState.canSkipRound, and the SkipRound handler re-checks it); this only decides what the card SAYS.
+function M.status(state)
+	if type(state) ~= "table" then return false, M.REASON_OTHER end
+	if state.choice ~= nil then return false, M.REASON_CHOICE end -- the road or event choice is open: the server ignores a skip until it is answered
+	if state.canSkipRound == true then return true, nil end -- the server said yes: show Skip (a plain "Skip" until the Tag arrives)
+	local per = tonumber(state.roundsPerNight) or tonumber(type(state.config) == "table" and state.config.roundsPerNight or nil)
+	if state.isBossRound == true or (per and tonumber(state.round) and state.round >= per) then return false, M.REASON_BOSS end
+	if type(state.currentRoundSkipTag) ~= "table" then
+		if (tonumber(state.roundScore) or 0) > 0 or state.roundActed == true then return false, M.REASON_STARTED end
+		return false, M.REASON_NO_TAG
+	end
+	return false, M.REASON_STARTED
 end
 
 return M

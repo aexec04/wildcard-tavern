@@ -739,6 +739,7 @@ local function serializeState(session, player)
 		end)(),
 		welcomeEase = state.welcomeEase == true and state.night <= 2 or nil, -- Round Select shows the honest Welcome line
 		canSkipRound = RunState.canSkipRound(state),
+		roundActed = state.roundActed, -- Engine/SkipPlate.status: why a round cannot be skipped
 		currentRoundSkipTag = currentRoundSkipTag,
 		handStats = state.handStats,
 		handLevels = state.handLevels,

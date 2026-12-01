@@ -635,6 +635,7 @@ return function(deps)
 		waitPlate.Visible = false
 		waitPlate.Parent = panel
 		plateOn(waitPlate)
+		local skipReason = require(script.Parent.RoundSelectSkipReason).build(panel, plateOn) -- says WHY when the current card has no Skip button
 		-- Clean button faces: the deferred inner rim read as a dark arc under the label, and any stray thin bar
 		-- (a bracket, rim or leftover strip) is removed so only the label, stroke and gradient remain.
 		for _, b in ipairs({ selectButton, skipButton }) do
@@ -728,6 +729,7 @@ return function(deps)
 			selectButton = selectButton,
 			waitPlate = waitPlate,
 			skipButton = skipButton,
+			skipReason = skipReason,
 			-- Bottom-anchored text that moves down (with a shorter card) on cards that have no buttons.
 			shiftables = { roomLabel, bossNameLabel, bossLabel, tagLabel, targetLabel },
 			shiftBase = {
@@ -1043,8 +1045,9 @@ return function(deps)
 			entry.selectButton.Visible = isCurrent
 			entry.waitPlate.Visible = not isCurrent
 			entry.waitPlate.Text = isPast and "Cleared. Well played." or "Play the earlier rounds first"
-			entry.skipButton.Visible = isCurrent and state.canSkipRound == true
+			entry.skipButton.Visible = isCurrent and (SkipPlate.status(state))
 			entry.skipButton.Text = isCurrent and SkipPlate.text(state.currentRoundSkipTag) or "Skip" -- the Tag and its kind line, before you tap
+			require(script.Parent.RoundSelectSkipReason).apply(entry, state, isCurrent)
 
 			-- Cleared / Up next cards have no buttons: drop the text block by NO_BUTTON_DROP
 			-- and make the card that much shorter so it ends just under the Target plaque

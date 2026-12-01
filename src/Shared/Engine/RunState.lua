@@ -560,6 +560,7 @@ function RunState.startRound(state)
 	-- against.
 	state.roundStartHands = handsPerRound
 	state.roundStartDiscards = discards
+	state.roundActed = false -- true once a hand is played or a Discard is used: THE test for "this round has started" (canSkipRound)
 	state.roundScore = 0
 	state.handTypesPlayedThisRound = {}
 	state.brittleShieldRound = false -- "Sugar Shield" only protects for the round it was used in
@@ -916,6 +917,7 @@ local function playHandNow(state, cardIndices)
 		state.tips = 0
 	end
 
+	state.roundActed = true
 	state.handsRemaining = state.handsRemaining - 1
 	local isLastHand = state.handsRemaining == 0
 
@@ -1158,6 +1160,7 @@ local function discardNow(state, cardIndices)
 	assert(state.discardsRemaining > 0, "No discards remaining this round")
 
 	local discarded = removeIndicesFromHand(state, cardIndices)
+	state.roundActed = true
 	state.discardsRemaining = state.discardsRemaining - 1
 	state.discardsUsedTotal = state.discardsUsedTotal + 1
 	state.cardsDiscarded = (state.cardsDiscarded or 0) + #cardIndices -- daily quest: discard 10 cards
@@ -2034,9 +2037,14 @@ function RunState.canSkipRound(state)
 	-- Falls back to the static config for a state that predates this field
 	-- (shouldn't happen in practice -- startRound always sets it -- but
 	-- keeps this from hard-erroring on an old/malformed state table).
+	-- BUGFIX (player report "I can't skip the current blind"): this used to compare hands and discards with the round's starting numbers.
+	-- A Night event (+1 Discard from the Wandering Tailor or the cat, "Trade a Discard", Comp'd Discard) changes handsRemaining or
+	-- discardsRemaining WITHOUT touching roundStartDiscards, so the untouched first round of a Night looked "started" and Skip vanished.
+	-- Now a round has started only when a hand was played or a Discard used (state.roundActed); an old state without the flag keeps the old compare.
+	if state.roundScore ~= 0 then return false end
+	if state.roundActed ~= nil then return state.roundActed == false end
 	return state.handsRemaining == (state.roundStartHands or state.config.handsPerRound)
 		and state.discardsRemaining == (state.roundStartDiscards or state.config.discardsPerRound)
-		and state.roundScore == 0
 end
 
 -- Returns tag, result -- the Tag that was applied (Tags.Definitions entry,
