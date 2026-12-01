@@ -18198,11 +18198,11 @@ table.insert(tests, { name = "Vignette: smooth curve, one gradient frame per edg
 	local sv = read("src/Client/SmoothVignette.lua")
 	if sv then
 		expectTrue(sv:find("UIGradient", 1, true) ~= nil and sv:find("g.Parent = f", 1, true) ~= nil, "every vignette frame gets a UIGradient")
-		for _, file in ipairs({ "BossFight", "BackdropStyles", "ShopBackdrop", "TableLook", "PanelArt", "TravelTransition" }) do
+		for _, file in ipairs({ "BossFight", "BackdropStyles", "ShopBackdrop", "TableLook", "PanelArt", "TravelTransition", "Gameplay2" }) do
 			local src = read("src/Client/" .. file .. ".lua")
 			expectTrue(src ~= nil and src:find("SmoothVignette", 1, true) ~= nil, file .. " builds its vignette with SmoothVignette")
 			expectTrue(src:find("VIGNETTE_STEPS", 1, true) == nil, file .. " has no stepped vignette constant")
-			expectTrue(src:find("\"Vignette\" .. i", 1, true) == nil and src:find("strip(Vector2", 1, true) == nil, file .. " stacks no strips")
+			expectTrue(src:find("\"Vignette\" .. i", 1, true) == nil and src:find("strip(Vector2", 1, true) == nil and src:find("VigBand", 1, true) == nil, file .. " stacks no strips")
 		end
 	end
 end })
@@ -58021,3 +58021,4 @@ table.insert(tests, { name = "Shop: the tab click only calls ShopTabs.switch, an
 end })
 
 return tests
+
