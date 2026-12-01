@@ -443,10 +443,10 @@ function ShopStage.new(deps)
 				local tl = Layout.tableLabelRect(r, W, H) -- the same spot the overlap test checks: clear of every card, prop and control
 				parts.tableLabel.Visible = tl ~= nil
 				if tl then place(parts.tableLabel, tl) end
-				parts.tableLabel.TextSize = 14
+				parts.tableLabel.TextSize = 15
 				parts.tableLabel.TextXAlignment = Enum.TextXAlignment.Left
 				parts.tableLabel.TextStrokeTransparency = 1
-				parts.tableLabel.TextWrapped = false
+				parts.tableLabel.TextWrapped = true -- two short lines fit the 44 px plate on a phone
 			end
 		end
 

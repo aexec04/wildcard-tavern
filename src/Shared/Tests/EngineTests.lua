@@ -651,7 +651,7 @@ table.insert(tests, { name = "Sell audit: refund once, count text matches, the e
 	local shop = g:read("*a")
 	g:close()
 	expectTrue(shop:find('"Patron seats: %d of %d filled%s"', 1, true) ~= nil, "table count text format")
-	expectTrue(shop:find('setShopTab("mypatrons")', 1, true) ~= nil and shop:find("PatronSeatsPlate", 1, true) ~= nil, "the seats plate opens My Patrons")
+	expectTrue(shop:find('openShopTab("mypatrons")', 1, true) ~= nil and shop:find("PatronSeatsPlate", 1, true) ~= nil, "the seats plate opens My Patrons")
 end })
 
 table.insert(tests, { name = "RunState.movePatron swaps neighbours, stops at both ends, ignores unknown ids and bad dirs", fn = function()

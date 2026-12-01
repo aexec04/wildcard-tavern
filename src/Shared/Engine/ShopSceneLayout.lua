@@ -991,10 +991,10 @@ function ShopSceneLayout.rows(r, hP, hK)
 	return out
 end
 
--- The "Your table: n/5 Patrons" plate (Client/ShopStage places it, the overlap test reads the same function): 28 px tall, left on the
+-- The "Patron seats: n of 5 filled" plate (tap opens My Patrons) (Client/ShopStage places it, the overlap test reads the same function): 44 px tall (touch target), left on the
 -- counter front under Marlo. It goes to the first spot that touches no card (a card's footprint is its rect plus 16 px of headroom and the
 -- 30 px price plate under it), no prop with its name plate, no control; nil when no spot is clear (the plate is then hidden).
-ShopSceneLayout.TABLE_LABEL_H = 28
+ShopSceneLayout.TABLE_LABEL_H = 44
 function ShopSceneLayout.tableLabelRect(r, W, H)
 	local w, h = math.min(420, math.floor(W * 0.4)), ShopSceneLayout.TABLE_LABEL_H
 	local avoid = {}

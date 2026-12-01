@@ -53,7 +53,7 @@ table.insert(tests, { name = "Counter: no card overlaps another in any Card Set,
 	end
 end })
 
-table.insert(tests, { name = "Counter: the Your table plate touches no card, or is hidden", fn = function()
+table.insert(tests, { name = "Counter: the Patron seats plate touches no card, or is hidden", fn = function()
 	local TS, SL = require(ENGINE.ThemeScenes), require(ENGINE.ShopSceneLayout)
 	for _, setId in ipairs(TS.ORDER) do
 		for _, s in ipairs(SIZES) do
@@ -63,7 +63,7 @@ table.insert(tests, { name = "Counter: the Your table plate touches no card, or 
 				local box = { X = tl.x, Y = tl.y, W = tl.w, H = tl.h }
 				for _, list in ipairs({ offers, packs }) do
 					for i, c in ipairs(list) do
-						expectTrue(not overlap(box, c), string.format("%s %dx%d: the Your table plate sits over card %d", setId, s[1], s[2], i))
+						expectTrue(not overlap(box, c), string.format("%s %dx%d: the Patron seats plate sits over card %d", setId, s[1], s[2], i))
 					end
 				end
 			end

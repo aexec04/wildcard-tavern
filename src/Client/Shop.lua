@@ -210,6 +210,7 @@ return function(deps)
 	local shopFrame
 	local firstBuyHintSaid = false -- reset when the Counter hides
 	local shopScene -- ShopScene instance (nil if it failed to build)
+	local openShopTab -- set once the tab bar is built: opens a tab by key (the seats plate opens My Patrons)
 	local shopBackdrop, shopStage -- Counter v2 painted scene and its stage director (nil until the art is recorded)
 	local shopHaggle -- Haggle button, timing bar and Stranger card (Client/ShopHaggle.lua)
 	local lastNoticeSeq -- the last server notice shown on the Counter (state.shopNotice.seq): each refusal is said once
@@ -536,6 +537,7 @@ return function(deps)
 			end)
 		end
 
+		openShopTab = setShopTab
 		setShopTab("buy")
 
 		nextRoundButton = Instance.new("TextButton")
@@ -1505,7 +1507,9 @@ return function(deps)
 		pcall(function() require(script.Parent.TavernScreens).skin(rerollRow, "counter") end) -- brown secondary
 		pcall(function() require(script.Parent.TavernKit).paintedButton(rerollButton, "secondary") end) -- painted dark button, flat brown if it does not load
 
-		local tableLabel = Instance.new("TextLabel")
+		local tableLabel = Instance.new("TextButton") -- tappable: opens the My Patrons tab
+		tableLabel.AutoButtonColor = false
+		tableLabel.Name = "PatronSeatsPlate"
 		tableLabel.Size = UDim2.new(1, -240, 0, 38)
 		tableLabel.Position = UDim2.new(0, 226, 0, 3)
 		tableLabel.BackgroundTransparency = 1
@@ -1519,8 +1523,12 @@ return function(deps)
 		tableLabel.BackgroundColor3 = Color3.fromRGB(118, 82, 48) -- wooden plate, like Reroll and Haggle
 		tableLabel.BackgroundTransparency = 0.05
 		tableLabel.TextColor3 = Color3.fromRGB(250, 235, 200)
-		tableLabel.Text = string.format("Your table: %d/%d Patrons%s", ownedCount, slotLimit,
-			tableIsFull and " is full! Sell one in My Patrons to make room." or "")
+		tableLabel.Text = string.format("Patron seats: %d of %d filled%s", ownedCount, slotLimit,
+			tableIsFull and " (full)" or "")
+		tableLabel.MouseButton1Click:Connect(function()
+			playClickSfx(0.4)
+			if openShopTab then openShopTab("mypatrons") end
+		end)
 		tableLabel.ZIndex = 6
 		tableLabel.Parent = rerollRow
 		do -- same plate as the other labels: rounded, brass edge, padded
