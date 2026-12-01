@@ -33,7 +33,7 @@ local EVENTS = {
 	MouseLeave = true, MouseMoved = true, InputBegan = true, InputEnded = true, InputChanged = true, Activated = true,
 	TouchTap = true, ChildAdded = true, ChildRemoved = true, DescendantAdded = true, DescendantRemoving = true,
 	AncestryChanged = true, Changed = true, Destroying = true, FocusLost = true, Focused = true,
-	MouseWheelForward = true, MouseWheelBackward = true,
+	MouseWheelForward = true, MouseWheelBackward = true, SelectionGained = true, SelectionLost = true,
 }
 
 local function newSignal()

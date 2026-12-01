@@ -57920,6 +57920,7 @@ for _, t in ipairs(require(script.Parent.RecipeShelfTests)) do table.insert(test
 for _, t in ipairs(require(script.Parent.ShopPropsTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ShopBellCardsTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ShopCardCleanTests)) do table.insert(tests, t) end -- one border, one tag per shop card (Tests/ShopCardCleanTests)
+for _, t in ipairs(require(script.Parent.ButtonLiftTests)) do table.insert(tests, t) end -- painted buttons lift as one piece with a silhouette glow (Tests/ButtonLiftTests)
 for _, t in ipairs(require(script.Parent.ArtPreloadTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ServerSafetyTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.RecipeShelfArtTests)) do table.insert(tests, t) end

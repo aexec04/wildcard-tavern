@@ -92,14 +92,14 @@ function TavernKit.feel(button)
 		hovering = false
 	end
 	button.MouseEnter:Connect(function()
-		if still() then return end
+		if still() or button:GetAttribute("LiftHooked") then return end -- a painted button lifts through Client/ButtonLift
 		restPos = ButtonFeel.restFor(hovering, restPos, button.Position)
 		hovering = true
 		posTween = TweenService:Create(button, info, { Position = restPos - UDim2.fromOffset(0, f.lift) })
 		posTween:Play()
 	end)
 	button.MouseLeave:Connect(function()
-		if still() then return end
+		if still() or button:GetAttribute("LiftHooked") then return end -- a painted button lifts through Client/ButtonLift
 		if hovering and restPos then
 			posTween = TweenService:Create(button, info, { Position = restPos })
 			posTween:Play()
@@ -111,11 +111,11 @@ function TavernKit.feel(button)
 		if not button.Visible then settle() end
 	end)
 	button.MouseButton1Down:Connect(function()
-		if still() then return end
+		if still() or button:GetAttribute("LiftHooked") then return end -- a painted button lifts through Client/ButtonLift
 		TweenService:Create(scale, info, { Scale = f.press }):Play()
 	end)
 	button.MouseButton1Up:Connect(function()
-		if still() then return end
+		if still() or button:GetAttribute("LiftHooked") then return end -- a painted button lifts through Client/ButtonLift
 		TweenService:Create(scale, info, { Scale = 1 }):Play()
 	end)
 end
@@ -315,6 +315,9 @@ function TavernKit.painted(host, piece)
 		end
 	end)
 	host.Destroying:Connect(function() img:Destroy() end)
+	if host:IsA("TextButton") or host:IsA("ImageButton") then -- every painted button lifts as one piece with a silhouette glow (Client/ButtonLift)
+		pcall(function() require(script.Parent.ButtonLift).attach(host, { frame = function() return paintOf[host] end }) end)
+	end
 	return img
 end
 

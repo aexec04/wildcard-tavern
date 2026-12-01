@@ -10,7 +10,7 @@
 	             (cream flecks) on click. Dim and still when nothing is selected.
 	  Rank/Suit  small brass tags: they swivel with a short squash when toggled and the active one keeps a lit
 	             gold edge.
-	  All        hover swell (1.05), press squash (0.94, a 6 percent squash) with a springy release, a rate
+	  All        hover, press and focus lift through Client/ButtonLift (1.06 and 3 px up, press 0.96, silhouette glow), a rate
 	             limited hover cue (Cue "hover", skipped silently when no sound exists). Hit areas are
 	             unchanged (large for phones). "Reduce screen shake" skips every motion and particle, keeping
 	             only the dim/lit states.
@@ -109,6 +109,7 @@ local function setDim(entry, dim)
 end
 
 local function updateScale(entry)
+	if entry.lift then return end -- Client/ButtonLift owns hover, press and focus: the whole button lifts, the frame and label together
 	if calm() then
 		entry.scale.Scale = 1
 		return
@@ -124,6 +125,11 @@ end
 
 local function wire(entry)
 	local btn = entry.button
+	pcall(function() -- one lift for every painted button: scale, rise and a silhouette glow of the button's own picture
+		entry.lift = require(script.Parent.ButtonLift).attach(btn, { frame = function()
+			return btn:FindFirstChild("PlatePaint") or btn:FindFirstChild("SkinArt") or btn:FindFirstChild("HudKitBtn")
+		end })
+	end)
 	btn.MouseEnter:Connect(function()
 		entry.hover = true
 		updateScale(entry)

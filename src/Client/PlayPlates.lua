@@ -3,8 +3,7 @@
 	Paints Sort, Play Hand and Discard as the three plates of play_plates_b (one Image id, one ImageRectOffset and
 	ImageRectSize per plate, boxes in Engine/PlayTableLayout). The real controls stay: same buttons, same hit areas, same
 	Active and keyboard logic, same enabled state (Client/ActionButtonFX dims the hidden HudFace, which this follows).
-	Only the look changes: a PlatePaint image under the text, a white 12 percent hover overlay with a 2 px lift, a 4 px press,
-	50 percent when dim, and a cream label with a dark stroke on the plate face below its top bar.
+	Only the look changes: a PlatePaint image under the text, hover, press and focus through Client/ButtonLift (the whole plate lifts, a silhouette rim glows), and a cream label with a dark stroke on the plate face below its top bar.
 
 	PlayPlates.apply(actionFrame, placement)   placement from PlayTableLayout.placement; nil puts the old buttons back
 	Called by Client/PlayScenePaint. Everything is a child of the control it decorates, so Clone() keeps it.
@@ -30,7 +29,6 @@ local DIM_LABEL = Color3.fromRGB(226, 214, 190)
 local GOLD = Color3.fromRGB(222, 182, 104)
 local PRIMARY_LABEL = Color3.fromRGB(255, 232, 170)
 local SECONDARY_IMAGE = Color3.fromRGB(226, 214, 200)
-PlayPlates.PRIMARY_RIM = 2 -- px
 
 -- biggest label size (LABEL_MIN to LABEL_MAX) whose text fits the face width
 local function labelSize(text, font, width)
@@ -123,24 +121,15 @@ local function paintButton(btn, imageId, box, rect, primary)
 	ts.Color, ts.Thickness, ts.Transparency = INK, 2, 0
 	btn.TextTransparency, btn.TextStrokeTransparency = 1, 1
 
-	local hover = ensure(btn, "Frame", "PlateHover", 2)
-	hover.BackgroundColor3 = Color3.new(1, 1, 1)
-	hover.BackgroundTransparency = 1
-	hover.Position = UDim2.fromOffset(side, top)
-	hover.Size = UDim2.new(1, -2 * side, 1, -(top + bottom))
-
-	local oldRim = btn:FindFirstChild("PlateGold")
-	if oldRim and not primary then oldRim:Destroy() end
-	if primary then -- the brass rim that marks the primary action
-		local gold = ensure(btn, "Frame", "PlateGold", 2)
-		gold.BackgroundTransparency = 1
-		gold.Position = UDim2.fromOffset(side - 4, top - 2)
-		gold.Size = UDim2.new(1, -2 * side + 8, 1, -(top + bottom) + 4)
-		local gc = ensure(gold, "UICorner", "Corner", 1)
-		gc.CornerRadius = UDim.new(0, 6)
-		local gs = ensure(gold, "UIStroke", "Rim", 1)
-		gs.Color, gs.Thickness = GOLD, PlayPlates.PRIMARY_RIM
+	-- No rectangle highlight and no resting gold rectangle: hover, press and focus belong to Client/ButtonLift, which lifts the whole
+	-- button (plate picture and label together) and lights a rim copy of this same plate picture, so the glow has the plate's own shape.
+	for _, n in ipairs({ "PlateHover", "PlateGold" }) do
+		local old = btn:FindFirstChild(n)
+		if old then old:Destroy() end
 	end
+	pcall(function()
+		require(script.Parent.ButtonLift).attach(btn, { frame = function() return btn:FindFirstChild("PlatePaint") end })
+	end)
 
 	if btn:GetAttribute("PlateHooked") then return end
 	btn:SetAttribute("PlateHooked", true)
@@ -152,43 +141,24 @@ local function paintButton(btn, imageId, box, rect, primary)
 	end
 	btn:GetPropertyChangedSignal("TextTransparency"):Connect(hideOwnText)
 	btn:GetPropertyChangedSignal("TextStrokeTransparency"):Connect(hideOwnText)
-	local state = { hover = false, pressed = false }
 	local function look()
 		if not btn:GetAttribute("PlatePainted") then return end
-		local dy = state.pressed and 4 or (state.hover and -2 or 0)
 		local face = btn:FindFirstChild("HudFace")
 		local dim = face ~= nil and face.BackgroundTransparency > 0.3
 		local image = btn:FindFirstChild("PlatePaint")
 		if image then
 			image.ImageTransparency = 0 -- dim is a darker plate, not a ghost
-			image.Position = UDim2.fromOffset(0, dy)
 			local roomTint = btn.Parent and btn.Parent:GetAttribute("RoomTint") or Color3.new(1, 1, 1) -- the Card Set room's hint of its accent
 			local isPrimary = btn:GetAttribute("PlatePrimary") == true
-			local base = state.pressed and Color3.fromRGB(190, 190, 190) or (dim and DIM_IMAGE or (isPrimary and Color3.new(1, 1, 1) or SECONDARY_IMAGE))
+			local base = dim and DIM_IMAGE or (isPrimary and Color3.new(1, 1, 1) or SECONDARY_IMAGE)
 			image.ImageColor3 = Color3.new(base.R * roomTint.R, base.G * roomTint.G, base.B * roomTint.B)
 		end
 		local lb = btn:FindFirstChild("PlateLabel")
 		if lb then
-			lb.Position = UDim2.fromOffset(side, top + dy)
 			lb.TextTransparency = 0
 			lb.TextColor3 = dim and DIM_LABEL or (btn:GetAttribute("PlatePrimary") and PRIMARY_LABEL or CREAM)
 		end
-		local g = btn:FindFirstChild("PlateGold")
-		if g then
-			g.Position = UDim2.fromOffset(side - 4, top - 2 + dy)
-			local rimStroke = g:FindFirstChild("Rim")
-			if rimStroke then rimStroke.Transparency = dim and 0.6 or (state.hover and 0 or 0.1) end
-		end
-		local h = btn:FindFirstChild("PlateHover")
-		if h then
-			h.Position = UDim2.fromOffset(side, top + dy)
-			h.BackgroundTransparency = (state.hover and not dim) and 0.88 or 1
-		end
 	end
-	btn.MouseEnter:Connect(function() state.hover = true look() end)
-	btn.MouseLeave:Connect(function() state.hover, state.pressed = false, false look() end)
-	btn.MouseButton1Down:Connect(function() state.pressed = true look() end)
-	btn.MouseButton1Up:Connect(function() state.pressed = false look() end)
 	local face = btn:FindFirstChild("HudFace")
 	if face then face:GetPropertyChangedSignal("BackgroundTransparency"):Connect(look) end
 	if btn.Parent then btn.Parent:GetAttributeChangedSignal("RoomTint"):Connect(look) end
