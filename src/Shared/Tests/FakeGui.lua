@@ -136,6 +136,23 @@ function Methods.Destroy(inst)
 	rawset(inst, "_destroyed", true)
 end
 
+-- a deep copy (properties, attributes, children), unparented, like Instance:Clone; FakeGui.cloneCount counts every instance it makes
+FakeGui.cloneCount = 0
+function Methods.Clone(inst)
+	local copy = FakeGui.new(rawget(inst, "_class"))
+	FakeGui.cloneCount = FakeGui.cloneCount + 1
+	for k, v in pairs(rawget(inst, "_props")) do rawget(copy, "_props")[k] = v end
+	for k, v in pairs(rawget(inst, "_attrs")) do rawget(copy, "_attrs")[k] = v end
+	for _, kid in ipairs(rawget(inst, "_kids")) do
+		if rawget(kid, "_props").Archivable ~= false then -- like Roblox, a non-Archivable child is not copied
+			local c = Methods.Clone(kid)
+			rawset(c, "_parent", copy)
+			table.insert(rawget(copy, "_kids"), c)
+		end
+	end
+	return copy
+end
+
 function Methods.ClearAllChildren(inst)
 	for _, kid in ipairs(Methods.GetChildren(inst)) do Methods.Destroy(kid) end
 end
