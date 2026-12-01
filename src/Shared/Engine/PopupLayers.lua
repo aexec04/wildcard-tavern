@@ -17,7 +17,7 @@ PopupLayers.NAMES = {
 	BossCard = true, BossSeatCard = true, BossHealth = true, BossPresencePlate = true, BossBanner = true,
 	BossScoutBanner = true, BossEnrageBanner = true, BossBubble = true, BossAttackBand = true,
 	TargetBox = true, TipsPill = true, GearMenu = true, SortToggle = true,
-	BossRuleHit = true, BossRuleTip = true, -- the rule chip tap target and its line
+	BossPortraitHit = true, -- the Boss portrait tap target (the tooltip plate and its dismiss layer match Boss...Tooltip)
 }
 
 -- Full screen pages (the Tome pages, the Store, the Season and the reward boards) draw their own room. While one is open the WHOLE

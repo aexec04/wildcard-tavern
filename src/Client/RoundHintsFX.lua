@@ -132,11 +132,9 @@ function M.update(layer, state, selectedCount, rects, viewW, viewH)
 		entry = Rules.next(state, seen, opts)
 		if not entry or Rules.satisfied(entry.id, selectedCount) then return M.hide() end
 	end
-	-- a hint never shares the screen with the boss intro, and never covers the boss rule plate
+	-- a hint never shares the screen with the boss intro, 
 	if layer:FindFirstChild("BossIntro") then M.hide(); return end
 	local avoid = {}
-	local bp = layer:FindFirstChild("BossRulePlate")
-	if bp and bp.Visible then avoid[1] = { x = bp.Position.X.Offset, y = bp.Position.Y.Offset, w = bp.Size.X.Offset, h = bp.Size.Y.Offset } end
 	local PPFX = require(script.Parent.PatronPowerPanelFX)
 	local panelRect = PPFX.liveRect()
 	local spot

@@ -338,7 +338,7 @@ M.INTRO_DIM = 0.5 -- background transparency of the dim (0.5 = half dark)
 function M.bossIntro(calm, fast)
 	if calm then return nil end
 	local k = 1 / require(script.Parent.GameSpeed).factor(fast) -- Fast Forward: the one 1.5 factor
-	return { slide = 0.3 * k, hold = 0.9 * k, fade = 0.3 * k, dim = M.INTRO_DIM } -- 1.5 s on screen (name, portrait, reward; no rule sentence), then the one chip is the only boss rule text
+	return { slide = 0.3 * k, hold = 0.9 * k, fade = 0.3 * k, dim = M.INTRO_DIM } -- 1.5 s on screen (portrait, name, rule, reward), then the Boss portrait tooltip is the only boss rule text on the table
 end
 
 -- the victory plate's reward line: "+12 Tips" from the Tips this win paid, nil when nothing was paid

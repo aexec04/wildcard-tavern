@@ -2,7 +2,9 @@
 	Client/BossCardFX.lua
 	Gameplay2 boss round presentation (rules in Engine/BossCard, tested): the Boss card at the left (portrait, name, rule), the boss name
 	with a red health bar in the top scroll, a pulsing gold glow and crown on the Boss card and a soft gold edge on every Patron card.
-	Health = Target minus Score, floored at 0, tweened 0.3 s (instant in Calm mode). Display only, nothing takes input.
+	Health = Target minus Score, floored at 0, tweened 0.3 s (instant in Calm mode). Display only, except the Boss portrait: hover it (mouse) or tap it
+	(touch) to open the boss tooltip (name, rule, "Beat it" reward; rules and rects in Engine/BossTooltipLayout). It is the one persistent place the
+	boss rule is read on the table; a tap elsewhere closes it. The portrait wears a tiny "i" badge and a hover glow (no glow in Calm mode).
 
 	update(layer, state, rects, viewW, viewH)   called from Gameplay2.update; hides everything when this is not a boss round
 	hide()
@@ -16,13 +18,17 @@ local Rules = require(Engine:WaitForChild("BossCard"))
 local Moments = require(Engine:WaitForChild("Gameplay2Moments"))
 local ContentArt = require(Engine:WaitForChild("ContentArt"))
 local ClientSettings = require(script.Parent.ClientSettings)
+local TipLayout = require(Engine:WaitForChild("BossTooltipLayout"))
+local UserInputService = game:GetService("UserInputService")
 
 local M = {}
 local GOLD = Color3.fromRGB(246, 196, 70)
 local CREAM = Color3.fromRGB(250, 240, 220)
 local card, seatCard, top, glowFrames, lastFill, lastBossId, seatBossId, pulseTweens, bannedKey
+local tipGroup, tipHit, tipDismiss, tipGlow, tipHover, tipPinned, tipShown, tipTween
 
 local function calm() return ClientSettings.get("reduceShake") == true end
+local function fast() return ClientSettings.get("animSpeed") == "fast" end
 
 -- The emblem for a boss with no portrait art: its painted rule glyph (Engine/BossRuleGlyphs) on a dark plate, else the serif letter icon.
 local function setFace(face, hasArt, boss)
@@ -167,6 +173,86 @@ local function buildTop(layer)
 	return f
 end
 
+-- The portrait tooltip: boss name (gold), the rule (cream, 15 px) and "Beat it: ..." on a dark plate under the portrait. Shown by mouse hover or a
+-- touch tap (pinned), hidden by leaving it or tapping anywhere else; fades 0.1 s (Engine/GameSpeed), no tween in Calm mode.
+local function applyTip()
+	if not tipGroup then return end
+	local want = TipLayout.visible(tipHover, tipPinned)
+	if tipGlow then pcall(function() tipGlow.setHover(tipHover == true and not calm()) end) end -- no glow in Calm mode
+	if tipDismiss then tipDismiss.Visible = tipPinned == true and want end
+	if want == tipShown then return end
+	tipShown = want
+	if tipTween then tipTween:Cancel(); tipTween = nil end
+	local d = TipLayout.fade(calm(), fast())
+	if want then
+		tipGroup.Visible = true
+		if d <= 0 then tipGroup.GroupTransparency = 0
+		else
+			tipGroup.GroupTransparency = 1
+			tipTween = TweenService:Create(tipGroup, TweenInfo.new(d), { GroupTransparency = 0 }); tipTween:Play()
+		end
+	elseif d <= 0 then
+		tipGroup.GroupTransparency = 1; tipGroup.Visible = false
+	else
+		local tw = TweenService:Create(tipGroup, TweenInfo.new(d), { GroupTransparency = 1 })
+		tipTween = tw
+		tw.Completed:Connect(function() if tipTween == tw and not tipShown then tipGroup.Visible = false end end)
+		tw:Play()
+	end
+end
+
+local function buildTip(layer)
+	tipHover, tipPinned, tipShown, tipTween = false, false, false, nil
+	local dismiss = Instance.new("TextButton") -- full screen, behind the plate: a touch tap anywhere else closes a pinned tooltip
+	dismiss.Name = "BossPortraitDismissTooltip"
+	dismiss.Text = ""; dismiss.AutoButtonColor = false; dismiss.BackgroundTransparency = 1; dismiss.BorderSizePixel = 0
+	dismiss.Size = UDim2.fromScale(1, 1); dismiss.ZIndex = TipLayout.DISMISS_Z; dismiss.Visible = false
+	dismiss.Parent = layer
+	dismiss.Activated:Connect(function() tipPinned = false; applyTip() end)
+	tipDismiss = dismiss
+	local g = Instance.new("CanvasGroup")
+	g.Name = "BossPortraitTooltip" -- Boss...Tooltip: the popup rules hide it while any popup is open (Engine/PopupLayers)
+	g.BackgroundColor3 = Color3.fromRGB(34, 22, 14); g.BackgroundTransparency = 0.04
+	g.BorderSizePixel = 0; g.Active = false; g.ZIndex = TipLayout.Z; g.Visible = false; g.GroupTransparency = 1
+	g.Parent = layer
+	local gc = Instance.new("UICorner"); gc.CornerRadius = UDim.new(0, 8); gc.Parent = g
+	local gs = Instance.new("UIStroke"); gs.Color = GOLD; gs.Thickness = 2; gs.Parent = g
+	local function lbl(nm, font, size, color)
+		local t = label(g, nm, font, color, TipLayout.Z + 1)
+		t.TextSize = size; t.TextXAlignment = Enum.TextXAlignment.Left; t.TextYAlignment = Enum.TextYAlignment.Top
+		t.TextWrapped = true
+		return t
+	end
+	local n = lbl("TipName", Enum.Font.Merriweather, TipLayout.NAME_SIZE, GOLD); n.TextWrapped = false; n.TextTruncate = Enum.TextTruncate.AtEnd
+	lbl("TipRule", Enum.Font.Gotham, TipLayout.RULE_SIZE, CREAM)
+	lbl("TipReward", Enum.Font.GothamBold, TipLayout.REWARD_SIZE, GOLD)
+	tipGroup = g
+	local hit = Instance.new("TextButton") -- invisible tap target, at least 44 px even when the portrait is small
+	hit.Name = "BossPortraitHit"
+	hit.Text = ""; hit.AutoButtonColor = false; hit.BackgroundTransparency = 1; hit.BorderSizePixel = 0
+	hit.Active = true; hit.ZIndex = TipLayout.HIT_Z; hit.Visible = false
+	hit.Parent = layer
+	hit.MouseEnter:Connect(function() tipHover = true; applyTip() end)
+	hit.MouseLeave:Connect(function() tipHover = false; applyTip() end)
+	hit.Activated:Connect(function()
+		tipPinned = TipLayout.tap(tipPinned, UserInputService:GetLastInputType() == Enum.UserInputType.Touch)
+		applyTip()
+	end)
+	tipHit = hit
+end
+
+local function hideTip()
+	tipHover, tipPinned = false, false
+	if tipHit then tipHit.Visible = false end
+	if tipDismiss then tipDismiss.Visible = false end
+	if tipGroup then
+		if tipTween then tipTween:Cancel(); tipTween = nil end
+		tipGroup.Visible = false; tipGroup.GroupTransparency = 1
+	end
+	tipShown = false
+	if tipGlow then pcall(function() tipGlow.setHover(false) end) end
+end
+
 local function clearGlow()
 	for _, g in ipairs(glowFrames or {}) do g:Destroy() end
 	glowFrames = nil
@@ -176,6 +262,7 @@ function M.hide(keepRoom)
 	if not keepRoom then pcall(function() require(script.Parent.BossRoomFX).set(nil, false) end) end
 	if card then card.Visible = false end
 	if seatCard then seatCard.Visible = false end
+	hideTip()
 	seatBossId = nil
 	if top then top.Visible = false end
 	clearGlow()
@@ -294,11 +381,43 @@ function M.update(layer, state, rects, viewW, viewH)
 		stopPulse()
 		for i = 1, 3 do seatCard["OuterGlow" .. i].Visible = false end
 		if not seatCard:FindFirstChild("HoverGlowScale") then
-			seatCard.Active = true -- so MouseEnter fires; the seat has no click action
-			pcall(function() require(script.Parent.HoverGlowFX).attach(seatCard, { radius = 8, zIndex = 40 }) end)
+			seatCard.Active = false -- the invisible 44 px hit frame above it takes the mouse and the tap
+			local okG, h = pcall(function() return require(script.Parent.HoverGlowFX).attach(seatCard, { radius = 8, zIndex = 40, manual = true }) end)
+			tipGlow = okG and h or nil
+		end
+		do -- the tiny "i" badge in the portrait's top right corner: it reads as something to hover or tap
+			local bd = TipLayout.badge(seat)
+			local b = seatCard:FindFirstChild("InfoBadge")
+			if not b then
+				b = label(seatCard, "InfoBadge", Enum.Font.GothamBold, CREAM, 36)
+				b.BackgroundTransparency = 0; b.BackgroundColor3 = Color3.fromRGB(34, 22, 14); b.Text = "i"; b.TextScaled = false
+				local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(1, 0); bc.Parent = b
+				local bs = Instance.new("UIStroke"); bs.Color = GOLD; bs.Thickness = 1.5; bs.Parent = b
+			end
+			b.Position = UDim2.fromOffset(bd.x, bd.y); b.Size = UDim2.fromOffset(bd.w, bd.h)
+			b.TextSize = math.max(10, bd.h - 6); b.TextColor3 = GOLD
+		end
+		do -- the tooltip plate and its hit frame
+			if not tipGroup or tipGroup.Parent ~= layer then buildTip(layer) end
+			local banned = state.bossModifier == nil
+			local tips = (state.config and tonumber(state.config.tipsPerRoundWin)) or require(Engine:WaitForChild("RunState")).DefaultConfig.tipsPerRoundWin or 0
+			local lines = TipLayout.lines(name, rule, tips * 2, banned) -- a Boss round pays double, like the intro plate says
+			local hr, tr = TipLayout.hitRect(seat, viewW, viewH), TipLayout.rect(seat, viewW, viewH, lines)
+			tipHit.Visible = true
+			place(tipHit, hr)
+			place(tipGroup, tr)
+			for _, part in ipairs({ "Name", "Rule", "Reward" }) do
+				local r, lbl = tr[part:lower()], tipGroup:FindFirstChild("Tip" .. part)
+				lbl.Visible = r ~= nil
+				if r then place(lbl, r) end
+			end
+			tipGroup.TipName.Text = lines.name
+			tipGroup.TipRule.Text = lines.rule
+			tipGroup.TipReward.Text = lines.reward or ""
 		end
 	else
 		seatCard.Visible = false
+		hideTip()
 	end
 	-- top: the name large, the red health bar under it, Night and Round small
 	local tp = Rules.topParts(rects)

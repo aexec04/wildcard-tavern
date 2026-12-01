@@ -5212,7 +5212,7 @@ table.insert(tests, { name = "Boss rule intro line: shows once per boss round, n
 	expectFalse(GM.introShouldShow(nil, key, 1, false), "never over a popup")
 	expectFalse(GM.introShouldShow(nil, key, 0, true), "never over the intro cinematic")
 	expectFalse(GM.introShouldShow(nil, nil, 0, false), "no boss, no line")
-	expectTrue(PL.shouldHide("BossRuleTip") and PL.shouldHide("BossRuleHit"), "popups hide the rule line and its tap target")
+	expectTrue(PL.shouldHide("BossPortraitTooltip") and PL.shouldHide("BossPortraitHit") and PL.shouldHide("BossPortraitDismissTooltip"), "popups hide the portrait tooltip, its tap target and its dismiss layer")
 	expectTrue(#GM.tapLine("Deals you one fewer card every hand you play after the first") <= 60)
 end })
 
@@ -34266,7 +34266,7 @@ table.insert(tests, { name = "Boss round table: one boss plate after the intro, 
 	expectTrue(fx:find('Instance.new("Frame")\n\t\tbanner.Name = "BossBanner"', 1, true) == nil and fx:find("banner:Destroy()", 1, true), "the BossBanner strip is never built, an old one is removed")
 	expectTrue(read("src/Client/BossFight.lua"):find('root:FindFirstChild("Gameplay2")', 1, true), "the old top bar boss plate and medallion stay hidden on the v2 table")
 	local hints = read("src/Client/RoundHintsFX.lua")
-	expectTrue(hints:find('FindFirstChild("BossIntro")', 1, true) and hints:find('FindFirstChild("BossRulePlate")', 1, true), "hints wait for the boss intro and dodge the rule plate")
+	expectTrue(hints:find('FindFirstChild("BossIntro")', 1, true) and not hints:find('FindFirstChild("BossRulePlate")', 1, true), "hints wait for the boss intro (no rule chip is left to dodge)")
 end })
 
 table.insert(tests, { name = "Night map: the daily strip never covers the room cards and draws its words above its plate, the ban button draws its word once on one line", fn = function()
@@ -34415,7 +34415,7 @@ table.insert(tests, { name = "Painted frames: border about 10 to 14 px on every 
 	if not io then return end
 	local function read(path) local f = assert(io.open(path, "r")); local c = f:read("a"); f:close(); return c end
 	local fx = read("src/Client/Gameplay2MomentsFX.lua")
-	expectTrue(fx:find("parts.icon.x - parts.textX", 1, true), "the chip is shifted back by the text padding so it never covers the first letters")
+	expectTrue(not fx:find("parts.icon.x - parts.textX", 1, true) and not fx:find("rulePlate", 1, true), "the left rule chip is gone from the table (the portrait tooltip carries the rule)")
 	expectTrue(not fx:find('"parchment"', 1, true), "the boss plate is a dark tinted plate, not the cream scroll")
 	local kit = read("src/Client/TavernKit.lua")
 	expectTrue(kit:find("(flatBg >= 1) and 0 or flatBg", 1, true), "a failed picture never leaves a see-through plate with bare text")
@@ -35352,7 +35352,7 @@ table.insert(tests, { name = "Gameplay v2 Night 2 and 3 tables: boss rule plate 
 	if not io then return end
 	local function read(path) local f = assert(io.open(path, "r")); local c = f:read("a"); f:close(); return c end
 	local fx = read("src/Client/Gameplay2MomentsFX.lua")
-	assert(fx:find("BossRulePlate", 1, true) and fx:find("Rules.rulePlate", 1, true) and fx:find("Rules.bossTint", 1, true), "rule plate wired")
+	assert(not fx:find("Rules.rulePlate", 1, true) and fx:find("Rules.bossTint", 1, true), "the left rule plate is no longer drawn; the tint stays")
 	assert(read("src/Client/Gameplay2.lua"):find("Layout.deckHit", 1, true), "deck hit wired")
 	local dt = read("src/Client/DeckTracker.lua")
 	assert(not dt:find("fromOffset(150, 34)", 1, true) and not dt:find("fromOffset(140, 34)", 1, true) and not dt:find("or 96, 34)", 1, true), "deck viewer controls are 44 px")
@@ -36889,9 +36889,9 @@ table.insert(tests, { name = "Boss round: the scroll is the one rule element, th
 	if not io then return end
 	local function read(path) local f = assert(io.open(path, "r")); local c = f:read("a"); f:close(); return c end
 	local g2 = read("src/Client/Gameplay2.lua")
-	expectTrue(g2:find('roundLabel:SetAttribute("RuleInScroll", inScroll)', 1, true) ~= nil, "the table says whether the scroll carries the rule")
+	expectTrue(g2:find('roundLabel:SetAttribute("RuleInScroll", false)', 1, true) ~= nil, "the table says the scroll carries no boss rule on a boss round")
 	local fx = read("src/Client/Gameplay2MomentsFX.lua")
-	expectTrue(fx:find('nameSlot:GetAttribute("RuleInScroll") == true', 1, true) ~= nil, "the separate rule plate hides when the scroll carries the rule")
+	expectTrue(fx:find("nameSlot:GetAttribute", 1, true) == nil, "there is no separate rule plate left to hide")
 	expectTrue(fx:find('Kit.painted(plate, "orn_wide")', 1, true) ~= nil, "the boss intro plate is ornate")
 	local jr = read("src/Client/Journey.lua")
 	expectTrue(jr:find('painted(journeyInfoBar, "orn_wide")', 1, true) ~= nil, "the Night map info bar is ornate")
@@ -47770,7 +47770,11 @@ table.insert(tests, { name = "Boss rule chip: Frozen Hand, Quiet Tavern and Shor
 	if not f then return end
 	local src = f:read("*a")
 	f:close()
-	expectTrue(src:find("BossGlyph", 1, true) ~= nil and src:find("bdef and bdef.id", 1, true) ~= nil, "the rule chip draws the glyph for the boss id")
+	expectTrue(src:find("BossGlyph", 1, true) == nil, "the left rule chip no longer draws a glyph; the portrait (BossCardFX) carries it")
+	local bcfx = io.open("src/Client/BossCardFX.lua", "r")
+	local bsrc = bcfx and bcfx:read("*a") or ""
+	if bcfx then bcfx:close() end
+	expectTrue(bsrc:find("BossGlyph", 1, true) ~= nil, "the Boss portrait draws the glyph for the boss id")
 	local g = io.open("src/Client/Gameplay2.lua", "r")
 	if g then
 		local hub = g:read("*a")
@@ -55751,7 +55755,7 @@ tests[#tests + 1] = ({ name = "BossCardFX LIVE: frozen_hand, quiet_tavern and sh
 		HoverGlowFX = { attach = function() end },
 	}
 	local env, state = FakeGui.env({ stubs = stubs })
-	local map = { BossCard = require(Engine.BossCard), Gameplay2Moments = require(Engine.Gameplay2Moments), ContentArt = { getImageId = function() return nil end }, BossRuleGlyphs = require(Engine.BossRuleGlyphs), BossRuleIcons = require(Engine.BossRuleIcons) }
+	local map = { BossCard = require(Engine.BossCard), Gameplay2Moments = require(Engine.Gameplay2Moments), ContentArt = { getImageId = function() return nil end }, BossRuleGlyphs = require(Engine.BossRuleGlyphs), BossRuleIcons = require(Engine.BossRuleIcons), BossTooltipLayout = require(Engine.BossTooltipLayout), RunState = require(Engine.RunState) }
 	env.game = { GetService = function(_, name)
 		if name == "ReplicatedStorage" then return { WaitForChild = function() return { WaitForChild = function() return FakeGui.folder(map) end } end } end
 		return state.services[name] or {}
@@ -57423,7 +57427,10 @@ table.insert(tests, { name = "Banned boss rule in the round: the Boss card and p
 		expectTrue(card:find("banFade(calm())", 1, true) ~= nil and card:find("not banned", 1, true) ~= nil, "the Boss card fades its rule text in and keeps the room plain")
 	end
 	if plate then
-		expectTrue(plate:find("BanKey", 1, true) ~= nil and plate:find("banFade(calm())", 1, true) ~= nil, "the rule plate fades in once per banned round")
+		expectTrue(plate:find("BanKey", 1, true) == nil, "there is no rule plate left to fade in; the portrait tooltip says Rule banned")
+		local TL = require(script.Parent.Parent.Engine.BossTooltipLayout)
+		local tl = TL.lines(name, rule, 8, true)
+		expectTrue(tl.name == "Boss Round" and tl.rule == "Rule banned" and tl.reward == nil, "the portrait tooltip says Rule banned and has no Beat it line")
 	end
 end })
 
@@ -57907,6 +57914,7 @@ for _, t in ipairs(require(script.Parent.UiLeftoverTests)) do table.insert(tests
 for _, t in ipairs(require(script.Parent.ShopkeeperActsTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.BannedWordTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.BossRuleIconTests)) do table.insert(tests, t) end
+for _, t in ipairs(require(script.Parent.BossTooltipTests)) do table.insert(tests, t) end -- the Boss portrait tooltip (Engine/BossTooltipLayout)
 for _, t in ipairs(require(script.Parent.BalanceRulesTests)) do table.insert(tests, t) end -- boss rules, Tags and extreme stack checks (Tests/BalanceRulesTests)
 for _, t in ipairs(require(script.Parent.RecipeShelfTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.ShopPropsTests)) do table.insert(tests, t) end

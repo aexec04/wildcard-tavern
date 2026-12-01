@@ -24,7 +24,7 @@ table.insert(tests, { name = "GameSpeed: base pace is relaxed (0.45 s beat, 0.4 
 		eq(n[name], base, name .. " normal is the base")
 		near(f[name] * G.FAST_FACTOR, n[name], name .. " fast is base / 1.5 exactly")
 		near(f[name], base / 1.5, name .. " fast value")
-		local floorS = (name == "guideTurn") and 0.1 or 0.15 -- the How to Play page turn is a short slide, 0.18 s normal and 0.12 s fast
+		local floorS = (name == "guideTurn") and 0.1 or (name == "tipFade") and 0.06 or 0.15 -- the Boss tooltip fade is 0.1 s normal and 0.067 s fast; the How to Play page turn is a short slide, 0.18 s normal and 0.12 s fast
 		ok(n[name] >= floorS and f[name] >= floorS, name .. " is never under " .. floorS .. " s (normal " .. n[name] .. ", fast " .. f[name] .. ")")
 		eq(c[name], 0, name .. " calm is instant")
 	end

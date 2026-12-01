@@ -3,9 +3,9 @@
 	Draws Engine/Gameplay2Moments on the Gameplay v2 table.
 
 	clear(root, lines)               centred "Target cleared" plate: slides in, tips count up, fades out. Takes no input.
-	boss(layer, rects, state, w, h)  the boss rule banner under the top bar (rule icon, name, rule) plus a static red candle tint; hides when
-	                                 not a boss round. The first time a boss round shows, the banner slides down from the top, holds 1.2 s and
-	                                 settles to its resting look. Calm mode and Reduce motion: no slide, resting look at once.
+	boss(layer, rects, state, w, h)  a static red candle tint and the 1.5 s boss intro popup (portrait, name, rule, reward) once per boss round;
+	                                 hides when not a boss round. There is NO persistent rule chip on the table: the rule is read in the Boss
+	                                 portrait tooltip (Client/BossCardFX, Engine/BossTooltipLayout). Calm mode and Reduce motion: no intro.
 	Calm mode and Reduce motion: the plate just shows, then goes; no tween, no count, no slide. Fast speed halves the times.
 ]]
 
@@ -23,8 +23,6 @@ local BossRounds = require(Engine:WaitForChild("BossRounds"))
 local M = {}
 
 local function calm() return ClientSettings.get("reduceShake") == true end
--- a text fades in over `seconds` (only called with seconds above 0, which Calm mode never gives: BossRoom.banFade)
-local function fadeTextIn(label, seconds) TweenService:Create(label, TweenInfo.new(seconds), { TextTransparency = 0 }):Play() end
 local function fast() return ClientSettings.get("animSpeed") == "fast" end
 local function color(name) local c = Style.rgb(name); return Color3.fromRGB(c[1], c[2], c[3]) end
 
@@ -285,13 +283,15 @@ local function introCinematic(layer, bdef, name, rule, tint, w, h, rects)
 		t.Parent = plate
 		return t
 	end
-	local nameRow, ruleRow = Rules.bossIntroRows(textRect) -- ruleRow now holds the one reward line (the rule sentence is on the table chip only)
+	local nameRow, ruleRow, rewardRow = Rules.bossIntroRows(textRect) -- name, the rule sentence (this 1.5 s popup and the portrait tooltip are the only places on the table), the reward line
 	local nameL = line("Name", name, 28, "gold", Style.FONTS.title, nameRow.y, nameRow.h)
+	local ruleL
+	if rule and rule ~= "" then ruleL = line("Rule", rule, 17, "cream", Style.FONTS.ui, ruleRow.y, ruleRow.h) end
 	local rewardL
 	do -- the reward mirrors the payout of a Boss round (the Sidebar shows the same number)
 		local cfg = require(Engine:WaitForChild("RunState")).DefaultConfig
 		local rewardText = Rules.bossRewardLine((cfg.tipsPerRoundWin or 0) * 2)
-		if rewardText then rewardL = line("Reward", rewardText, 16, "gold", Style.FONTS.ui, ruleRow.y, Rules.INTRO_REWARD_H) end
+		if rewardText then rewardL = line("Reward", rewardText, 16, "gold", Style.FONTS.ui, rewardRow.y, rewardRow.h) end
 	end
 	-- the intro plate wears the equipped Card Set plate, accent edge and ink at 7:1 (CosmeticSets.hintStyleOf); classic keeps the boss rule tint
 	pcall(function()
@@ -301,7 +301,7 @@ local function introCinematic(layer, bdef, name, rule, tint, w, h, rects)
 		plate.BackgroundColor3 = Color3.fromRGB(style.plate[1], style.plate[2], style.plate[3])
 		st.Color = Color3.fromRGB(style.edge[1], style.edge[2], style.edge[3])
 		chip.BackgroundColor3 = st.Color
-		for _, l in ipairs({ nameL, rewardL }) do if l then l.TextColor3 = ink end end
+		for _, l in ipairs({ nameL, ruleL, rewardL }) do if l then l.TextColor3 = ink end end
 	end)
 	TweenService:Create(dim, TweenInfo.new(timing.slide), { BackgroundTransparency = timing.dim }):Play()
 	TweenService:Create(plate, TweenInfo.new(timing.slide, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = rest }):Play()
@@ -327,121 +327,18 @@ function M.boss(layer, rects, state, w, h)
 	local tint = layer:FindFirstChild("BossTint")
 	local banner = layer:FindFirstChild("BossBanner")
 	local name, rule = Rules.bossText(state)
-	local rulePlate = layer:FindFirstChild("BossRulePlate")
+	-- the persistent left rule chip (BossRulePlate, its tap target and tap line) is gone: the Boss portrait tooltip (BossCardFX) is the one
+	-- place the rule is read while you play. Remove one an older build left in the layer.
+	for _, n in ipairs({ "BossRulePlate", "BossRuleHit", "BossRuleTip" }) do local o = layer:FindFirstChild(n); if o then o:Destroy() end end
 	if not name then
 		if tint then tint.Visible = false end
 		local lift0 = layer:FindFirstChild("BossFeltLift")
 		if lift0 then lift0.Visible = false end
 		if banner then banner.Visible = false end
-		if rulePlate then rulePlate.Visible = false end
-		for _, n in ipairs({ "BossRuleHit", "BossRuleTip" }) do local o = layer:FindFirstChild(n); if o then o.Visible = false end end
 		return
 	end
 	local bdef = state.bossModifier and state.bossModifier.id and BossRounds.getById(state.bossModifier.id)
 	local tintSet = Rules.bossTint(bdef and bdef.rules)
-	-- one line rule plate under the Patron row, tinted by the boss rule family (static, no tween)
-	local chip = Rules.ruleChip(rects, w, h, name, rule)
-	local pr = chip and chip.rect
-	-- the one rule chip carries the boss name and its rule: BossCardFX no longer shows the rule a second time
-	local nameSlot = layer:FindFirstChild("RoundName")
-	if not pr or rule == "" or (nameSlot and nameSlot:GetAttribute("RuleInScroll") == true) then -- the scroll carries the rule: one rule element only
-		if rulePlate then rulePlate.Visible = false end
-		for _, n in ipairs({ "BossRuleHit", "BossRuleTip" }) do local o = layer:FindFirstChild(n); if o then o.Visible = false end end
-	else
-		if not rulePlate then
-			rulePlate = Instance.new("TextLabel")
-			rulePlate.Name = "BossRulePlate"
-			rulePlate.BorderSizePixel = 0
-			rulePlate.BackgroundTransparency = 0.1
-			rulePlate.Font = Enum.Font[Style.FONTS.ui]
-			rulePlate.TextColor3 = color("cream")
-			rulePlate.TextTransparency = 0
-			rulePlate.TextStrokeTransparency = 0.5
-			rulePlate.TextStrokeColor3 = color("outline")
-			rulePlate.TextTruncate = Enum.TextTruncate.AtEnd
-			rulePlate.TextXAlignment = Enum.TextXAlignment.Left
-			rulePlate.Active = false
-			rulePlate.ZIndex = 4
-			local ic = Instance.new("TextLabel"); ic.Name = "BossIcon"; ic.BackgroundColor3 = Color3.fromRGB(150, 38, 30); ic.BackgroundTransparency = 0
-			ic.Active = false
-			ic.Font = Enum.Font[Style.FONTS.title]; ic.TextColor3 = color("cream"); ic.TextStrokeTransparency = 0.4; ic.TextStrokeColor3 = color("outline"); ic.ZIndex = 5
-			local icc = Instance.new("UICorner"); icc.CornerRadius = UDim.new(0, 5); icc.Parent = ic
-			ic.Parent = rulePlate
-			local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 6); c.Parent = rulePlate
-			local pd = Instance.new("UIPadding"); pd.Name = "TextPad"; pd.PaddingLeft = UDim.new(0, 30); pd.PaddingRight = UDim.new(0, 8); pd.Parent = rulePlate
-			local st = Instance.new("UIStroke"); st.Name = "Edge"; st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; st.Thickness = 2; st.Parent = rulePlate
-			rulePlate.Parent = layer
-			-- the slim boss plate stays a dark tinted plate with cream text (4.5:1); the cream parchment frame made the text pale
-		end
-		rulePlate.Visible = true
-		rulePlate.Position = UDim2.fromOffset(pr.x, pr.y)
-		rulePlate.Size = UDim2.fromOffset(pr.w, pr.h)
-		rulePlate.TextSize = chip.size -- 18 px words on a 30 px plate; 15 px on the short compact chip
-		rulePlate.Text = chip.text
-		do -- a banned rule: the plate says "Rule banned" and fades in over BossRoom.banFade seconds (no tween in Calm mode)
-			local banKey = state.bossModifier == nil and (tostring(state.night) .. "-" .. tostring(state.round)) or nil
-			if banKey == nil then
-				rulePlate:SetAttribute("BanKey", nil)
-				rulePlate.TextTransparency = 0
-			elseif rulePlate:GetAttribute("BanKey") ~= banKey then
-				rulePlate:SetAttribute("BanKey", banKey)
-				local fade = require(Engine:WaitForChild("BossRoom")).banFade(calm())
-				if fade > 0 then
-					rulePlate.TextTransparency = 1
-					fadeTextIn(rulePlate, fade)
-				else
-					rulePlate.TextTransparency = 0
-				end
-			end
-		end
-		rulePlate.TextTruncate = Enum.TextTruncate.AtEnd -- one line, never wrapped; the tap line carries the whole sentence
-		local parts = Rules.rulePlateParts(pr)
-		local side = parts.icon.w
-		-- children of a UIPadding parent start after its left padding: shift the chip back by textX so it lands at icon.x (it sat ON the first letters)
-			rulePlate.BossIcon.Position = UDim2.fromOffset(parts.icon.x - parts.textX, parts.icon.y)
-		rulePlate.BossIcon.Size = UDim2.fromOffset(side, side)
-		rulePlate.TextPad.PaddingLeft = UDim.new(0, parts.textX)
-		rulePlate.BossIcon.Text = Rules.bossIcon(bdef and bdef.rules)
-		rulePlate.BossIcon.TextSize = math.max(12, math.min(16, side - 6))
-		do -- tap the chip: a 44 px hit target shows one kind line of the rule, tap again to close; static, so Calm is the same
-			local tr = Rules.tapRects(pr, w, h, Rules.tapLine(rule))
-			local hit = layer:FindFirstChild("BossRuleHit")
-			local tip = layer:FindFirstChild("BossRuleTip")
-			if not hit then
-				hit = Instance.new("TextButton"); hit.Name = "BossRuleHit"; hit.Text = ""; hit.BackgroundTransparency = 1
-				hit.AutoButtonColor = false; hit.BorderSizePixel = 0; hit.ZIndex = 8; hit.Parent = layer
-				tip = Instance.new("TextLabel"); tip.Name = "BossRuleTip"; tip.Visible = false; tip.Active = false
-				tip.BorderSizePixel = 0; tip.BackgroundColor3 = Color3.fromRGB(30, 22, 18); tip.BackgroundTransparency = 0.05
-				tip.Font = Enum.Font[Style.FONTS.ui]; tip.TextSize = 16; tip.TextWrapped = true; tip.TextColor3 = color("cream")
-				tip.TextTransparency = 0; tip.TextStrokeTransparency = 1; tip.ZIndex = 9
-				local tc = Instance.new("UICorner"); tc.CornerRadius = UDim.new(0, 6); tc.Parent = tip
-				tip.Parent = layer
-				hit.Activated:Connect(function() tip.Visible = not tip.Visible end)
-			end
-			hit.Visible = true
-			hit.Position = UDim2.fromOffset(tr.hit.x, tr.hit.y); hit.Size = UDim2.fromOffset(tr.hit.w, tr.hit.h)
-			tip.Position = UDim2.fromOffset(tr.tip.x, tr.tip.y); tip.Size = UDim2.fromOffset(tr.tip.w, tr.tip.h)
-			tip.Text = Rules.tapLine(rule)
-			pcall(function() -- the line wears the Card Set's plate and ink (7:1)
-				local st = require(Engine:WaitForChild("BossRuleIcons")).lineStyle(Kit.plateSetId())
-				tip.BackgroundColor3 = Color3.fromRGB(st.plate[1], st.plate[2], st.plate[3]); tip.BackgroundTransparency = 0
-				tip.TextColor3 = Color3.fromRGB(st.ink[1], st.ink[2], st.ink[3])
-			end)
-		end
-		local icf = Rules.iconFill(bdef and bdef.rules); rulePlate.BossIcon.BackgroundColor3 = Color3.fromRGB(icf[1], icf[2], icf[3])
-			pcall(function() require(script.Parent.BossGlyph).apply(rulePlate.BossIcon, bdef and bdef.id, tintSet.edge) end) -- drawn icon for the Nights 7 to 12 rules, letter icon for the rest
-		rulePlate.BackgroundColor3 = Color3.fromRGB(tintSet.fill[1], tintSet.fill[2], tintSet.fill[3])
-		rulePlate.Edge.Color = Color3.fromRGB(tintSet.edge[1], tintSet.edge[2], tintSet.edge[3])
-		-- the slim rule chip wears the Card Set plate, edge and ink at 7:1 (CosmeticSets.hintStyleOf); classic keeps the boss rule tint
-		rulePlate.TextColor3 = color("cream")
-		pcall(function()
-			local style = require(Engine:WaitForChild("CosmeticSets")).hintStyleOf(Kit.plateSetId())
-			if not style then return end
-			rulePlate.BackgroundColor3 = Color3.fromRGB(style.plate[1], style.plate[2], style.plate[3])
-			rulePlate.Edge.Color = Color3.fromRGB(style.edge[1], style.edge[2], style.edge[3])
-			rulePlate.TextColor3 = Color3.fromRGB(style.ink[1], style.ink[2], style.ink[3])
-		end)
-	end
 	if state.bossModifier == nil then -- a banned rule: only the "Rule banned" card and plate, no crimson tint and no intro (Engine/BossRoom.bannedCard)
 		if tint then tint.Visible = false end
 		if banner then banner:Destroy() end
