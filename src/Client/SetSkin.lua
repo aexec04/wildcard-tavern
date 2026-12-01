@@ -334,6 +334,12 @@ function SetSkin.set(skin)
 			pcall(function() require(script.Parent.HudTheme).setSkin(mine) end)
 		end)
 	end)
+	pcall(function() -- illustrated card faces: load the set's pictures once, then redraw the live cards (no art recorded: nothing happens)
+		require(script.Parent.SetCardFaceLayers).whenReady(mine.id, function()
+			if current ~= mine then return end
+			pcall(function() require(script.Parent.CardFace).refresh() end)
+		end)
+	end)
 	for inst, kind in pairs(registry) do
 		if inst.Parent then style(inst, kind) else registry[inst] = nil end
 	end

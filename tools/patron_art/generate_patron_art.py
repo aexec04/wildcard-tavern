@@ -111,6 +111,8 @@ CATEGORIES = {
     "concept_t_cards": ("ctc_subjects", "concept_t_cards", "ConceptTCardArt.lua", "Concept T court face"),
     "painted_kit": ("pk_subjects", "painted_kit", "PaintedKitArt.lua", "Painted UI kit"),
     "runover_skin": ("runover_skin_subjects", "runover_skin", "RunOverSkinArt.lua", "Run Over skin"),
+    # illustrated Card Set faces: 12 pieces per set ("<setId>__frame|ace_<suit>|court_<j|q|k>|pip_<suit>"), pilot meadow_picnic, the other 13 sets held
+    "card_faces": ("card_face_subjects", "card_faces", "SetCardFaceArt.lua", "Card Face"),
     "concept_t_faces": ("ctf_subjects", "concept_t_faces", "ConceptTCardFaces.lua", "Concept T card face"),
     # fx = procedural textures (tools/patron_art/make_fog_puff.py); upload/record/lua only, never `generate`.
     "fx": ("fx_subjects", "fx", "FxArt.lua", "FX"),
@@ -413,6 +415,36 @@ except (OSError, ValueError):
     pass
 
 
+# card_faces: frames are opaque 2:3 faces, aces and pips square, courts portrait; the pieces are cut out from magenta. Pips are simple, so they run at medium.
+CARD_FACE_SETS = ['winter_evening', 'festival_night', 'closing_time', 'golden_gala', 'meadow_picnic', 'riverside_evening', 'summit_camp', 'dune_market', 'marsh_lanterns', 'snowy_hearth', 'harbor_lights', 'tavern_feast', 'harvest_table', 'winter_table']
+CATEGORY_OPTS["card_faces"] = {"quality": "high", "style_key": "card_face_style", "transparent": True, "opaque": [], "sizes": {}, "qualities": {}}
+for _sid in CARD_FACE_SETS:
+    _o = CATEGORY_OPTS["card_faces"]
+    _o["opaque"].append(_sid + "__frame")
+    _o["sizes"][_sid + "__frame"] = "1024x1536"
+    for _c in "jqk":
+        _o["sizes"]["%s__court_%s" % (_sid, _c)] = "1024x1536"
+    for _suit in ("spades", "hearts", "diamonds", "clubs"):
+        _o["qualities"]["%s__pip_%s" % (_sid, _suit)] = "medium"
+CARD_FACE_PRICE = {  # rough USD per image by (quality, size); check platform.openai.com/pricing
+    ("medium", "1024x1024"): 0.042, ("medium", "1024x1536"): 0.063, ("high", "1024x1024"): 0.167, ("high", "1024x1536"): 0.25}
+SET_FILTER = None       # --set a,b (explicit sets, held or not), or None
+INCLUDE_HELD = False    # --include-held: also the held sets
+
+
+def card_face_set(pid):
+    return pid.split("__")[0]
+
+
+def card_face_cost(data, ids):
+    o = CATEGORY_OPTS["card_faces"]
+    total = 0.0
+    for pid in ids:
+        q = os.environ.get("IMAGE_QUALITY_OVERRIDE") or o["qualities"].get(pid, o["quality"])
+        total += CARD_FACE_PRICE.get((q, o["sizes"].get(pid, "1024x1024")), 0.167)
+    return total
+
+
 def wants_alpha(pid):
     """True when this category asks for a transparent background for pid."""
     opts = CATEGORY_OPTS.get(CATEGORY, {})
@@ -470,7 +502,14 @@ set_category("patrons")
 
 
 def subjects(data):
-    return data.get(SUBJECTS_KEY, {})
+    subs = data.get(SUBJECTS_KEY, {})
+    if CATEGORY == "card_faces":  # the held sets are not generated, uploaded or priced unless asked for (--set <id> or --include-held)
+        held = set(data.get("card_face_held_sets", []))
+        if SET_FILTER:
+            return {k: v for k, v in subs.items() if card_face_set(k) in SET_FILTER}
+        if not INCLUDE_HELD:
+            return {k: v for k, v in subs.items() if card_face_set(k) not in held}
+    return subs
 
 
 def load_env():
@@ -582,7 +621,7 @@ def _generate_one(pid, data, key, model, quality, args):
     opts = CATEGORY_OPTS.get(CATEGORY, {})
     style_key = getattr(args, "style", None) or opts.get("style_key", "style")
     prompt = f"{data[style_key]}. Subject: {subjects(data)[pid]}."
-    quality = os.environ.get("IMAGE_QUALITY_OVERRIDE") or opts.get("quality", quality)  # override beats the category value (one command only)
+    quality = os.environ.get("IMAGE_QUALITY_OVERRIDE") or opts.get("qualities", {}).get(pid) or opts.get("quality", quality)  # override beats the category value (one command only)
     ref = getattr(args, "reference", None) or opts.get("references", {}).get(pid)  # per-piece reference (pairs, same character)
     if ref and not pathlib.Path(ref).exists():
         raise Stop(f"--reference file not found: {ref}")
@@ -771,7 +810,7 @@ def cmd_status(_args):
     print("  ".join(f"{k}: {v}" for k, v in sorted(counts.items())))
     for pid, st in todo:
         print(f"  {st:13} {pid}")
-    extra = [p for p in ids if p not in subjects(data)]
+    extra = [p for p in ids if p not in data.get(SUBJECTS_KEY, {})]
     if extra:
         print(f"ids for {CATEGORY} no longer in prompts.json:", extra)
 
@@ -864,6 +903,18 @@ def cmd_estimate(_args):
         set_category(name)
         ids, state = load_ids(), load_state()
         subs = subjects(data)
+        if name == "card_faces":  # pilot (default filter) and everything, priced by image size; only the pilot joins TOTAL
+            global INCLUDE_HELD
+            pilot = [p for p in subs if not (OUT / f"{p}.png").exists()]
+            INCLUDE_HELD = True
+            every = [p for p in subjects(data) if not (OUT / f"{p}.png").exists()]
+            INCLUDE_HELD = False
+            pc, ec = card_face_cost(data, pilot), card_face_cost(data, every)
+            print(f"  {name:12} {len(subs):3} pilot prompts, {len(pilot):3} to generate (~${pc:.2f}); all sets incl. held: {len(every)} images (~${ec:.2f})")
+            total_all += len(subs)
+            todo_all += len(pilot)
+            cost_all += pc
+            continue
         per = COST_PER_IMAGE.get(CATEGORY_OPTS.get(name, {}).get("quality", quality), base_per)
         todo = sum(1 for pid in subs if not (OUT / f"{pid}.png").exists())
         stale = sum(1 for pid in subs if (OUT / f"{pid}.png").exists()
@@ -1012,6 +1063,8 @@ def main():
     ap.add_argument("--workers", type=int, default=4, help="parallel requests for generate/upload (default 4)")
     ap.add_argument("--stale", action="store_true", help="also regenerate images whose prompt changed")
     ap.add_argument("--only")
+    ap.add_argument("--set", dest="card_set", help="card_faces only: Card Set id(s), comma separated (held sets too), e.g. --set meadow_picnic")
+    ap.add_argument("--include-held", dest="include_held", action="store_true", help="card_faces only: also the held sets (every set)")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--decal", action="store_true", help="upload as Decals (old route: ids need resolving to Image ids in Studio); default uploads Images and records them")
@@ -1025,6 +1078,15 @@ def main():
     if a.style and a.style not in load_prompts():
         sys.exit(f"Unknown style key {a.style!r} in prompts.json")
     set_category(a.category)
+    global SET_FILTER, INCLUDE_HELD
+    if a.card_set:
+        if a.category != "card_faces":
+            sys.exit("--set only applies to -c card_faces")
+        SET_FILTER = {x.strip() for x in a.card_set.split(",") if x.strip()}
+        bad = SET_FILTER - set(CARD_FACE_SETS)
+        if bad:
+            sys.exit(f"Unknown Card Set ids {sorted(bad)}. Choose from: {', '.join(CARD_FACE_SETS)}")
+    INCLUDE_HELD = bool(a.include_held)
     if a.cmd == "generate":
         cmd_generate(a)
     elif a.cmd == "upload":

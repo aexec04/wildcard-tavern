@@ -37,6 +37,7 @@ local ContentArt = {
 	packs        = require(Engine:WaitForChild("PackArt")),
 	biome_backdrops = require(Engine:WaitForChild("BiomeBackdropArt")),
 	set_backdrops = require(Engine:WaitForChild("SetBackdropArt")),
+	set_card_faces = require(Engine:WaitForChild("SetCardFaceArt")),   -- "<setId>__frame|ace_<suit>|court_<j|q|k>|pip_<suit>": illustrated card faces per Card Set (loaded when the set is equipped through Client/SetCardFaceLayers, never in the preload plan; the tinted face is the fallback)
 	set_skins    = require(Engine:WaitForChild("SetSkinArt")),        -- "<setId>_face_frame" ... (set UI skin slots, empty until recorded)
 	badges       = require(Engine:WaitForChild("BadgeArt")),
 	stakes       = require(Engine:WaitForChild("StakeArt")),          -- keyed by Stakes id
@@ -123,7 +124,7 @@ ContentArt.PreloadPlan = {
 }
 -- Categories left out of the plan on purpose: scenes (39 large images), map_* and fx
 -- (Journey map), rooms. They load on demand through ContentArt.preload.
-ContentArt.LazyCategories = { "scenes", "map_nodes", "map_regions", "map_decor", "map_paint", "fx", "rooms", "biome_backdrops", "set_backdrops", "badges" }
+ContentArt.LazyCategories = { "scenes", "map_nodes", "map_regions", "map_decor", "map_paint", "fx", "rooms", "biome_backdrops", "set_backdrops", "badges", "set_card_faces" }
 
 -- Urls for a list of items, skipping missing/zero ids. Pure (tested).
 function ContentArt.collectUrls(items)

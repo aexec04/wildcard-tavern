@@ -57960,6 +57960,7 @@ for _, t in ipairs(require(script.Parent.ShopCardCleanTests)) do table.insert(te
 for _, t in ipairs(require(script.Parent.ButtonLiftTests)) do table.insert(tests, t) end -- painted buttons lift as one piece with a silhouette glow (Tests/ButtonLiftTests)
 for _, t in ipairs(require(script.Parent.SortPlateTests)) do table.insert(tests, t) end -- Rank and Suit: one clean plate, no divider bar, loading and loaded (Tests/SortPlateTests)
 for _, t in ipairs(require(script.Parent.ArtPreloadTests)) do table.insert(tests, t) end
+for _, t in ipairs(require(script.Parent.SetCardFaceTests)) do table.insert(tests, t) end -- illustrated Card Set card faces: art present and absent paths, index, pips, instance budget (Tests/SetCardFaceTests)
 for _, t in ipairs(require(script.Parent.ServerSafetyTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.TavernRoadTests)) do table.insert(tests, t) end -- the kid-first Tavern Road: layout, labels, card (Tests/TavernRoadTests)
 for _, t in ipairs(require(script.Parent.RecipeShelfArtTests)) do table.insert(tests, t) end
@@ -58242,5 +58243,8 @@ table.insert(tests, { name = "Tome rooms: Collection and Badges name plates stay
 end })
 
 return tests
+
+
+
 
 

@@ -305,9 +305,8 @@ local function addSpecialLayers(face, card, zIndex)
 	end
 end
 
-function CardFace.setStyle(face, set)
-	setFace = face
-	setDef = set
+-- Redraw every live face (the equipped set's illustrated pictures finished loading).
+function CardFace.refresh()
 	for button, args in pairs(builtFaces) do
 		if button.Parent then
 			CardFace.build(button, args[1], args[2], args[3], args[4], false, args[5])
@@ -315,6 +314,12 @@ function CardFace.setStyle(face, set)
 			builtFaces[button] = nil
 		end
 	end
+end
+
+function CardFace.setStyle(face, set)
+	setFace = face
+	setDef = set
+	CardFace.refresh()
 end
 
 function CardFace.build(button, rankText, suitText, isRed, zIndex, hiddenWildcard, card)
@@ -365,6 +370,29 @@ function CardFace.build(button, rankText, suitText, isRed, zIndex, hiddenWildcar
 	end
 
 	builtFaces[button] = { rankText, suitText, isRed, zIndex, card }
+	do -- an illustrated Card Set face (Client/SetCardFaceLayers) replaces the tinted look once its pictures are loaded
+		local okArt, drawn = pcall(function()
+			local SCFL = require(script.Parent.SetCardFaceLayers)
+			local setId = require(script.Parent.SetSkin).get().id
+			if not SCFL.active(setId) then return false end
+			local cb = ClientSettings.get("colorblindSuits") and COLORBLIND_INK[suitText] ~= nil
+			local theme = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("SetFaceTheme")).of(setId)
+			local t = theme and (isRed and theme.ink.red or theme.ink.black) or (isRed and { 122, 14, 24 } or { 40, 40, 30 })
+			local artInk = rgb(t)
+			if cb then
+				local c = CosmeticSets.colorblindInkOf(setDef, Accessibility.suitMarkByGlyph(suitText).ink)
+				artInk = rgb(c)
+			end
+			SCFL.build(face, { setId = setId, rankText = rankText, suitText = suitText, zIndex = zIndex, ink = artInk, indexInk = artInk,
+				colorblind = cb, suitLetter = SUIT_LETTER[suitText], mk = makeLabel })
+			return true
+		end)
+		if okArt and drawn then
+			addSpecialLayers(face, card, zIndex)
+			return face
+		end
+		if not okArt then face:ClearAllChildren() end -- a failed draw never leaves half a face: fall through to the tinted look
+	end
 	addSetLayers(face, zIndex, rankText)
 	local colorblind = ClientSettings.get("colorblindSuits") and COLORBLIND_INK[suitText] ~= nil
 	local ink = colorblind and COLORBLIND_INK[suitText] or (isRed and RED_INK or BLACK_INK)
