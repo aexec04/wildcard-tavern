@@ -57891,6 +57891,7 @@ for _, t in ipairs(require(script.Parent.FirstFiveTests)) do table.insert(tests,
 
 for _, t in ipairs(require(script.Parent.ShopPhoneCounterTests)) do table.insert(tests, t) end -- Counter on phones: no overlap at four phone windows
 for _, t in ipairs(require(script.Parent.ConfettiCleanupTests)) do table.insert(tests, t) end -- confetti never survives a screen change
+for _, t in ipairs(require(script.Parent.GuideTests)) do table.insert(tests, t) end -- How to Play guide: topics, pictures, layout at four sizes
 return tests
 
 

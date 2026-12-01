@@ -14,6 +14,8 @@
 
 	nextHighlight(current, dir, count) -> the new highlighted position (1..count), nil when the hand is empty.
 	hintLines() -> the lines How to play and Settings show.
+	guideRows(device) -> the key cap rows the How to Play Controls page draws: { caps = {"Space","Enter"}, keys = {"Space","Return"}, label }.
+	  Every entry in keys is a real mapped key (a test asks M.action about each), so the page cannot drift from the map.
 ]]
 
 local M = {}
@@ -74,6 +76,27 @@ function M.hintLines()
 		"Keys: 1 to 8 pick a card, Space or Enter plays, D or X discards, R sorts by rank, S by suit, Q shows the Patron Power tip, Esc closes a popup.",
 		"Gamepad: D-pad moves, A picks, X plays, Y discards, B goes back.",
 	}
+end
+
+local GUIDE_KEYBOARD = {
+	{ caps = { "1 to 8" }, keys = { "One", "Eight" }, label = "Pick a card" },
+	{ caps = { "Space", "Enter" }, keys = { "Space", "Return" }, label = "Play hand" },
+	{ caps = { "D", "X" }, keys = { "D", "X" }, label = "Discard" },
+	{ caps = { "R" }, keys = { "R" }, label = "Sort by rank" },
+	{ caps = { "S" }, keys = { "S" }, label = "Sort by suit" },
+	{ caps = { "Q" }, keys = { "Q" }, label = "Patron Power tip" },
+	{ caps = { "Esc" }, keys = {}, label = "Close a popup" }, -- Esc belongs to PopupDismiss, not this map
+}
+local GUIDE_GAMEPAD = {
+	{ caps = { "D-pad" }, keys = { "DPadLeft", "DPadRight" }, label = "Move" },
+	{ caps = { "A" }, keys = { "ButtonA" }, label = "Pick a card" },
+	{ caps = { "X" }, keys = { "ButtonX" }, label = "Play hand" },
+	{ caps = { "Y" }, keys = { "ButtonY" }, label = "Discard" },
+	{ caps = { "B" }, keys = { "ButtonB" }, label = "Go back" },
+}
+
+function M.guideRows(device)
+	return device == "gamepad" and GUIDE_GAMEPAD or GUIDE_KEYBOARD
 end
 
 return M
