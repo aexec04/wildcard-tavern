@@ -135,4 +135,127 @@ table.insert(tests, { name = "Badges scenes at every board shape: Roads, Masters
 	end
 end })
 
+local BADGE_SIZES = { { 1920, 1080 }, { 2370, 1120 }, { 1880, 889 }, { 1404, 1080 }, { 1280, 720 }, { 844, 390 }, { 390, 844 } }
+
+local function badgeScene(opts)
+	local BS = require(script.Parent.BadgeScene)
+	local art = {}
+	for k, v in pairs(require(Engine.BadgeWallArt)) do art[k] = v end
+	opts.wallArt = art
+	return BS.build(opts)
+end
+
+table.insert(tests, { name = "Badges Night sky at 1920x1080, 2370x1120, 1880x889, 1404x1080, 1280x720, 844x390 and 390x844 (the live panel): no sky id keeps today's look; with the id the picture is drawn, four nodes rise left to right on the slot transform, 0.14 of the picture height across, three star lines and six star dots, labels 15 px or more, taps 44 px, locked nodes dimmed with a padlock, Next up gold halo and ribbon, Calm makes no tween and no twinkle", fn = function()
+	if not (io and io.open and load) then return end
+	local probe = io.open("src/Client/BadgesPanel.lua", "r")
+	if not probe then return end
+	probe:close()
+	local W = require(Engine.BadgeWallLayout)
+	local function descendants(root, out)
+		out = out or {}
+		for _, c in ipairs(root:GetChildren()) do out[#out + 1] = c; descendants(c, out) end
+		return out
+	end
+	local function count(root, name)
+		local n = 0
+		for _, d in ipairs(descendants(root)) do if d.Name == name then n = n + 1 end end
+		return n
+	end
+	-- no sky id: the current Night look (no Halo, no star lines)
+	local plain = badgeScene({ badgeIds = { "wins_1" } })
+	plain.open(); plain.resize(1920, 1080); plain.pick("Night")
+	expectEqual(count(plain.board, "StarLine") + count(plain.board, "Halo") + count(plain.board, "StarDot"), 0, "no sky id: Night keeps its current look")
+	local drawn = {}
+	for _, size in ipairs(BADGE_SIZES) do
+		for _, calm in ipairs({ false, true }) do
+			local tweens = { n = 0 }
+			local sc = badgeScene({ badgeIds = { "night_3", "night_5" }, calm = calm, tweens = tweens, skyArt = { badge_night_sky_scene = "rbxassetid://9" } })
+			sc.open(); sc.resize(size[1], size[2]); sc.pick("Night")
+			local t = tag(size) .. (calm and " Calm" or "")
+			local bw, bh = sc.board.AbsoluteSize.X, sc.board.AbsoluteSize.Y
+			local scene = W.sceneOf("Night", { badge_night_sky_scene = "rbxassetid://9" })
+			expectTrue(scene.sky == true and #scene.slots == 4, "the sky scene is chosen once its id is recorded")
+			local lay = W.sceneLayout("Night", nil, bw, bh, scene)
+			local phone = W.isPhoneBoard(bw, bh) and (lay == nil or W.minSize(lay.items) < W.PHONE_MIN)
+			if lay and not phone then
+				drawn[tag(size)] = true
+				expectTrue(sc.board:FindFirstChild("SceneArt", true) ~= nil, "the sky picture is drawn at " .. t)
+				expectEqual(count(sc.board, "StarLine"), 3, "three star lines at " .. t)
+				expectEqual(count(sc.board, "StarDot"), 6, "six star dots at " .. t)
+				expectEqual(count(sc.board, "Halo"), 4, "four node halos at " .. t)
+				local im = lay.image
+				local last
+				for i, it in ipairs(lay.items) do
+					local slot = scene.slots[i]
+					local holder = sc.board:FindFirstChild("Badge_" .. it.id)
+					expectTrue(holder ~= nil, it.id .. " is a node at " .. t)
+					local cx, cy = it.x + it.size / 2, it.y + it.size / 2
+					expectTrue(math.abs(cx - (im.x + slot[1] * im.w)) <= 1 and math.abs(cy - (im.y + slot[2] * im.h)) <= 1, it.id .. " sits on its sky spot at " .. t)
+					expectTrue(math.abs(it.size - 0.14 * im.h) <= 1, it.id .. " is 0.14 of the picture height across at " .. t)
+					expectTrue(not last or (cx > last.cx and cy < last.cy), it.id .. " rises to the right of the node before it at " .. t)
+					last = { cx = cx, cy = cy }
+					expectTrue(it.x >= 0 and it.y >= 0 and it.x + it.size <= bw and it.y + it.size <= bh, it.id .. " is on the board at " .. t)
+					local label = holder and holder:FindFirstChild("Nameplate") and holder.Nameplate:FindFirstChildOfClass("TextLabel")
+					expectTrue(label ~= nil and label.TextSize >= 15 and label.TextStrokeTransparency < 1, it.id .. " label is 15 px or more with a dark glow at " .. t)
+					expectTrue(holder and holder.Nameplate.BackgroundTransparency >= 0.99, it.id .. " has no plate box at " .. t)
+					local hit = holder and holder:FindFirstChild("Hit")
+					expectTrue(hit ~= nil and hit.Size.X.Offset >= 44 and hit.Size.Y.Offset >= 44, it.id .. " tap is 44 px at " .. t)
+					local earned = it.id == "night_3" or it.id == "night_5"
+					expectEqual(holder and holder:FindFirstChild("LockChip") ~= nil, not earned, it.id .. " padlock only when locked at " .. t)
+					expectTrue(holder and holder:FindFirstChild("RimOverlap") == nil, it.id .. " has no dark ring at " .. t)
+				end
+				local nextId = W.nextUp("Night", nil, { night_3 = true, night_5 = true })
+				local nh = sc.board:FindFirstChild("Badge_" .. nextId)
+				local ribbon = false
+				for _, d in ipairs(descendants(nh)) do if d.Text == "Next up" then ribbon = true end end
+				expectTrue(ribbon, "Next up keeps its small gold ribbon at " .. t)
+				expectTrue(sc.board:FindFirstChild("Socket_" .. nextId):FindFirstChild("Halo").BackgroundTransparency <= 0.7, "Next up has the stronger gold halo at " .. t)
+				if calm then
+					expectEqual(tweens.n, 0, "Calm makes no tween on the Night sky at " .. t)
+				end
+			else
+				expectTrue(count(sc.board, "StarLine") == 0 and count(sc.board, "Halo") == 0, "a phone keeps the scrolling grid, no half-size sky at " .. t)
+			end
+		end
+	end
+	for i = 1, 5 do expectTrue(drawn[tag(BADGE_SIZES[i])], "the sky is really drawn (not skipped) at " .. tag(BADGE_SIZES[i])) end
+end })
+
+table.insert(tests, { name = "Badges Special: every medallion rests on its shelf plank (bottom edge on the plank top measured from the PNG) with a soft contact shadow; locked badges carry a drawn padlock and a cool grey veil on Special, Roads and Masters", fn = function()
+	if not (io and io.open and load) then return end
+	local probe = io.open("src/Client/BadgesPanel.lua", "r")
+	if not probe then return end
+	probe:close()
+	local W = require(Engine.BadgeWallLayout)
+	local sp = W.SCENES.Special
+	for i, slot in ipairs(sp.slots) do
+		local plank = sp.rest[i <= 6 and 1 or 2]
+		expectTrue(math.abs(slot[2] + slot[3] * W.SCENE_ASPECT / 2 - plank) <= 0.0006, "Special slot " .. i .. " bottom edge is on its plank top")
+	end
+	expectTrue(math.abs(sp.rest[1] - 454 / 1024) < 0.0075 and math.abs(sp.rest[2] - 764.5 / 1024) < 0.0075, "plank tops are the measured y of the painting (454 and 764.5 of 1024)")
+	local rested = {}
+	for _, size in ipairs(BADGE_SIZES) do
+		local sc = badgeScene({ badgeIds = { "wins_1" } })
+		sc.open(); sc.resize(size[1], size[2]); sc.pick("Special")
+		local t = tag(size)
+		local bw, bh = sc.board.AbsoluteSize.X, sc.board.AbsoluteSize.Y
+		local lay = W.sceneLayout("Special", nil, bw, bh)
+		if lay and not (W.isPhoneBoard(bw, bh) and W.minSize(lay.items) < W.PHONE_MIN) then
+			local im = lay.image
+			rested[tag(size)] = true
+			for i, it in ipairs(lay.items) do
+				local plankY = im.y + sp.rest[i <= 6 and 1 or 2] * im.h
+				expectTrue(math.abs(it.y + it.size - plankY) <= 1.5, it.id .. " rests on its plank at " .. t)
+				local sock = sc.board:FindFirstChild("Socket_" .. it.id)
+				expectTrue(sock ~= nil and sock:FindFirstChild("ContactShadow") ~= nil, it.id .. " has a contact shadow on the plank at " .. t)
+				local holder = sc.board:FindFirstChild("Badge_" .. it.id)
+				local lock = holder and holder:FindFirstChild("LockChip")
+				expectEqual(lock ~= nil, it.id ~= "wins_1", it.id .. " padlock tag only when locked at " .. t)
+				if lock then expectTrue(lock:FindFirstChild("LockBody") ~= nil and lock:FindFirstChild("LockShackle") ~= nil, "the padlock is drawn, not a glyph, at " .. t) end
+			end
+		end
+	end
+	for i = 1, 5 do expectTrue(rested[tag(BADGE_SIZES[i])], "Special is really drawn (not skipped) at " .. tag(BADGE_SIZES[i])) end
+end })
+
 return tests

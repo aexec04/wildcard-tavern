@@ -217,15 +217,24 @@ Wall.SCENES = {
 	-- the painted plates sit under them at y 0.801. Used instead of the ring picture once its Image id is recorded.
 	v2 = { art = "badge_scene_night_b", pitch = 0.2, plateRows = { 0.801, 0.801 }, plateMargin = 14, slots = {
 		{ 0.190, 0.598, 0.127 }, { 0.392, 0.598, 0.127 }, { 0.596, 0.598, 0.127 }, { 0.799, 0.598, 0.127 },
+	} },
+	-- the painted night sky (category badge_night_sky, Engine/BadgeNightSkyArt.lua): four open spots on a rising diagonal where the badges sit as
+	-- constellation nodes, joined by thin star lines (Client/BadgeWall.lua). d = 0.14 of the picture HEIGHT (0.14 / 1.5 of its width).
+	-- The same fractions are named in the art prompt (prompts.json badge_night_sky_subjects). Used once its Image id is recorded.
+	sky = { art = "badge_night_sky_scene", sky = true, pitch = 0.22, plateMargin = 14, slots = {
+		{ 0.17, 0.64, 0.14 / 1.5 }, { 0.39, 0.52, 0.14 / 1.5 }, { 0.61, 0.40, 0.14 / 1.5 }, { 0.83, 0.28, 0.14 / 1.5 },
 	} } },
 	-- Roads: the painted route map, two rows of 4 round pinned stops (road order, left to right, top row first), plate rows under them
 	Roads = { art = "badge_scene_roads", pitch = 0.173, plateRows = { 0.420, 0.672 }, plateExtra = 40, plateMargin = 24, slots = {
 		{ 0.241, 0.339, 0.084 }, { 0.415, 0.339, 0.084 }, { 0.590, 0.339, 0.084 }, { 0.762, 0.339, 0.084 },
 		{ 0.241, 0.587, 0.084 }, { 0.415, 0.587, 0.084 }, { 0.590, 0.587, 0.084 }, { 0.762, 0.587, 0.084 },
 	} },
-	Special = { art = "badge_scene_special", pitch = 0.136, plateRows = { 0.488, 0.796 }, slots = {
-		{ 0.169, 0.350, 0.098 }, { 0.306, 0.350, 0.098 }, { 0.441, 0.350, 0.098 }, { 0.576, 0.350, 0.098 }, { 0.712, 0.350, 0.098 }, { 0.840, 0.350, 0.098 },
-		{ 0.164, 0.652, 0.098 }, { 0.305, 0.652, 0.098 }, { 0.439, 0.652, 0.098 }, { 0.573, 0.652, 0.098 }, { 0.710, 0.652, 0.098 }, { 0.844, 0.652, 0.098 },
+	-- Special: the two shelf planks are measured from the PNG (top face of each plank at y 454 and 764.5 of 1024, the middle of its lit edge a few px
+	-- lower): every badge RESTS on its plank, so its bottom edge is `rest` (the plank top face, as a fraction of the picture height) and its
+	-- centre is that minus half its height; a soft contact shadow is drawn on the plank under it (Client/BadgeWall.lua).
+	Special = { art = "badge_scene_special", pitch = 0.136, plateRows = { 0.488, 0.796 }, rest = { 0.4500, 0.7535 }, slots = {
+		{ 0.169, 0.3765, 0.098 }, { 0.306, 0.3765, 0.098 }, { 0.441, 0.3765, 0.098 }, { 0.576, 0.3765, 0.098 }, { 0.712, 0.3765, 0.098 }, { 0.840, 0.3765, 0.098 },
+		{ 0.164, 0.6800, 0.098 }, { 0.305, 0.6800, 0.098 }, { 0.439, 0.6800, 0.098 }, { 0.573, 0.6800, 0.098 }, { 0.710, 0.6800, 0.098 }, { 0.844, 0.6800, 0.098 },
 	} },
 }
 
@@ -234,6 +243,7 @@ function Wall.sceneOf(chip, art)
 	local sc = Wall.SCENES[chip]
 	if not sc then return nil end
 	local function has(k) local id = art and art[k]; return type(id) == "string" and id ~= "" end
+	if sc.sky and has(sc.sky.art) then return sc.sky end -- the painted night sky wins once its Image id is recorded
 	if sc.v2 and has(sc.v2.art) then return sc.v2 end
 	if not has(sc.art) then return nil end
 	return sc
@@ -274,12 +284,15 @@ function Wall.sceneLayout(chip, defs, w, h, scene)
 			local plateW = math.max(size, math.min(maxW, single))
 			local plateH = Wall.plateLines(text, plateW, 15) > 1 and (Wall.NAMEPLATE_H - 4) or Wall.SCENE_PLATE_H
 			local top = y + size + 6 -- plate top, below the socket
+			if sc.sky == true then top = y + size + math.floor(size * 0.18) + 2 end -- a constellation label hangs under the node's halo
 			if sc.plateRows then -- the painted plate row under this slot's shelf
 				top = math.max(math.floor(iy + sc.plateRows[slot[2] < 0.5 and 1 or 2] * ih - plateH / 2), y + size + 3) -- never over its own badge
 			end
 			items[i] = { id = d.id, x = x, y = y, size = size, cell = size + 12, noSocket = true, scene = true, big = (chip == "Masters" and i == 1) or nil,
 				plateW = plateW, plateH = plateH, drop = top - (y + size) - 3 }
 			items[i].socket = "scene"
+			items[i].sky = sc.sky == true or nil -- a constellation node (halo and star lines) instead of a socket in the picture
+			items[i].rest = sc.rest and true or nil -- the badge stands on a painted plank: a contact shadow under it
 		end
 		for _, it in ipairs(items) do
 			local f = Wall.footprint(it)

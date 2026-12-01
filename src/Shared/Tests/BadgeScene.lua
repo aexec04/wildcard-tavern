@@ -13,7 +13,7 @@
 	  step()                      what Escape does inside the panel (PanelTabs.setStep's function): true when it went back a level
 	  state, latest, equipped     FakeGui's state; the table getLatestState answers; the ids EquipBadge was asked for
 	}
-	opts: badgeIds = { id, ... } (earned), calm
+	opts: badgeIds = { id, ... } (earned), calm, wallArt, skyArt (id maps), tweens ({ n = 0 } counter)
 ]]
 
 local FakeGui = require(script.Parent.FakeGui)
@@ -28,10 +28,14 @@ function BadgeScene.build(opts)
 	local env, state = FakeGui.env({ stubs = stubs })
 
 	local map = {}
-	for _, name in ipairs({ "Badges", "BadgeWallLayout", "BadgeWallArt", "BadgeSocketArt", "BadgeRoomLayout", "RoomGrid", "ContentArt", "ResponsiveLayout", "PanelLayout" }) do
+	for _, name in ipairs({ "Badges", "BadgeWallLayout", "BadgeWallArt", "BadgeSocketArt", "BadgeNightSkyArt", "BadgeRoomLayout", "RoomGrid", "ContentArt", "ResponsiveLayout", "PanelLayout" }) do
 		map[name] = require(Engine[name])
 	end
 	if opts.wallArt then map.BadgeWallArt = opts.wallArt end -- tests can record the painted scene ids
+	if opts.skyArt then map.BadgeNightSkyArt = opts.skyArt end -- ... and the painted night sky id
+	if opts.tweens then -- a counter { n = 0 }: every tween the wall creates adds one (Calm must make none)
+		state.services.TweenService = { Create = function() opts.tweens.n = opts.tweens.n + 1 return { Play = noop, Cancel = noop, Completed = FakeGui.signal() } end }
+	end
 	local engineFolder = FakeGui.folder(map)
 	local equipped = {}
 	local equipRemote = { FireServer = function(_, ...) equipped[#equipped + 1] = { ... } end }

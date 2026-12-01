@@ -92,6 +92,8 @@ CATEGORIES = {
     "boon_icons": ("boon_icon_subjects", "boon_icons", "BoonIconArt.lua", "Boon Icon"),
     "boss_rule_icons": ("boss_rule_icon_subjects", "boss_rule_icons", "BossRuleIconArt.lua", "Boss Rule Icon"),
     "badge_sockets": ("badge_socket_subjects", "badge_sockets", "BadgeSocketArt.lua", "Badge Socket"),
+    # one painted night sky behind the Badges Night page (four open spots on a rising diagonal; the badges sit there as constellation nodes)
+    "badge_night_sky": ("badge_night_sky_subjects", "badge_night_sky", "BadgeNightSkyArt.lua", "Badge Night Sky"),
     "shop_scene": ("shop_scene_subjects", "shop_scene", "ShopSceneArt.lua", "Shop Scene"),
     "victory_scene": ("victory_scene_subjects", "victory_scene", "VictorySceneArt.lua", "Victory Scene"),
     "table_scene": ("table_scene_subjects", "table_scene", "TableSceneArt.lua", "Table Scene"),
@@ -250,6 +252,8 @@ CATEGORY_OPTS = {
                 "sizes": {"ambient_cloud_a": "1536x1024", "ambient_cloud_b": "1536x1024", "ambient_sand_streak": "1536x1024"}},
     "badge_sockets": {"quality": "low", "style_key": "house_style", "transparent": True,
                       "sizes": {"badge_path_dash": "1536x1024"}},
+    "badge_night_sky": {"quality": "high", "style_key": "house_style", "transparent": True, "opaque": ["badge_night_sky_scene"],
+                        "sizes": {"badge_night_sky_scene": "1536x1024"}},
     # 9-slice panel borders: 3:2 canvas, transparent centre (cut out from magenta)
     "set_panels": {"size": "1536x1024", "quality": "low", "style_key": "house_style", "transparent": True},
     "flair_ui": {"quality": "low", "style_key": "house_style", "transparent": True, "opaque": ["flair_stage"],
