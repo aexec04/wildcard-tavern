@@ -36,6 +36,7 @@ RunOverLayout.PILL_H = 52 -- the equal secondary pills when spec.pills is set (t
 RunOverLayout.CARD_W, RunOverLayout.CARD_H = 90, 135 -- a cut Patron card (2:3) when spec.cardSeats is set
 RunOverLayout.CARD_SMALL_W, RunOverLayout.CARD_SMALL_H = 72, 108 -- the same card when more than one row would be needed
 RunOverLayout.CHIP, RunOverLayout.CHIP_GAP, RunOverLayout.CHIP_LINE_H = 44, 4, 44 -- the Night boon chips (spec.boons), and the two line name box under them
+RunOverLayout.BTN_GAP = 8 -- px between buttons; computeTouch grows it so the gap is still 8 px after the panel shrinks
 RunOverLayout.TITLE_GAP = 12 -- clear space between the title and anything to its left
 RunOverLayout.PLATE_PAD = 10 -- the dark plate behind the facts column extends this far past the text
 
@@ -195,9 +196,9 @@ function RunOverLayout.compute(sw, sh, spec)
 	local function bigPrimary(x, y, w)
 		local bw = math.min(w, RunOverLayout.BIG_MAX_W)
 		local cells = { rect(x + math.floor((w - bw) / 2), y, bw, RunOverLayout.BIG_H) }
-		local y2 = y + RunOverLayout.BIG_H + 8
+		local y2 = y + RunOverLayout.BIG_H + RunOverLayout.BTN_GAP
 		if primary > 1 then
-			for _, c in ipairs(row(x, y2, w, RunOverLayout.BTN_H, primary - 1, 8)) do cells[#cells + 1] = c end
+			for _, c in ipairs(row(x, y2, w, RunOverLayout.BTN_H, primary - 1, RunOverLayout.BTN_GAP)) do cells[#cells + 1] = c end
 			return cells, y2 + RunOverLayout.BTN_H
 		end
 		return cells, y + RunOverLayout.BIG_H
@@ -213,26 +214,26 @@ function RunOverLayout.compute(sw, sh, spec)
 			out.primary = cells
 			y = bottom + G
 		elseif spec.primaryLabels then
-			local cells, bottom = packRow(rx, y, C.rightW, RunOverLayout.BTN_H, spec.primaryLabels, 8, spec.textW)
+			local cells, bottom = packRow(rx, y, C.rightW, RunOverLayout.BTN_H, spec.primaryLabels, RunOverLayout.BTN_GAP, spec.textW)
 			out.primary = cells
 			y = bottom + G
 		else
-			out.primary = row(rx, y, C.rightW, RunOverLayout.BTN_H, primary, 8)
+			out.primary = row(rx, y, C.rightW, RunOverLayout.BTN_H, primary, RunOverLayout.BTN_GAP)
 			y = y + RunOverLayout.BTN_H + G
 		end
 		local cells, bottom
 		if spec.pills then
 			out.morePerRow = 3
-			cells, bottom = grid(rx, y, C.rightW, RunOverLayout.PILL_H, more, 3, 8)
+			cells, bottom = grid(rx, y, C.rightW, RunOverLayout.PILL_H, more, 3, RunOverLayout.BTN_GAP)
 		elseif spec.moreLabels then
 			-- sized by label like the primary row (an empty label is a free cell of the minimum width)
-			cells, bottom = packRow(rx, y, C.rightW, RunOverLayout.SMALL_H, spec.moreLabels, 8, spec.textW)
+			cells, bottom = packRow(rx, y, C.rightW, RunOverLayout.SMALL_H, spec.moreLabels, RunOverLayout.BTN_GAP, spec.textW)
 			local n = 0
 			for _, c in ipairs(cells) do if c.y == cells[1].y then n = n + 1 end end
 			out.morePerRow = n
 		else
 			out.morePerRow = 3
-			cells, bottom = grid(rx, y, C.rightW, RunOverLayout.SMALL_H, more, 3, 8)
+			cells, bottom = grid(rx, y, C.rightW, RunOverLayout.SMALL_H, more, 3, RunOverLayout.BTN_GAP)
 		end
 		out.more = cells
 		local rightBottom = math.max(y, bottom)
@@ -251,14 +252,14 @@ function RunOverLayout.compute(sw, sh, spec)
 		else
 			for i = 1, primary do
 				out.primary[i] = rect(M, y, w, RunOverLayout.BTN_H)
-				y = y + RunOverLayout.BTN_H + 8
+				y = y + RunOverLayout.BTN_H + RunOverLayout.BTN_GAP
 			end
-			y = y - 8 + G
+			y = y - RunOverLayout.BTN_GAP + G
 		end
 		-- three to a row whenever a cell stays 96 wide, so the More block is two rows at most (never a lone button on a third)
 		local perRow = (sw >= 480 and (w - 16) / 3 >= 120) and 3 or 2 -- below 480 px wide a phone keeps two per row so 'Save Badge' fits its plate
 		out.morePerRow = perRow
-		local cells, bottom = grid(M, y, w, spec.pills and RunOverLayout.PILL_H or RunOverLayout.SMALL_H, more, perRow, 8)
+		local cells, bottom = grid(M, y, w, spec.pills and RunOverLayout.PILL_H or RunOverLayout.SMALL_H, more, perRow, RunOverLayout.BTN_GAP)
 		out.more = cells
 		out.panel = rect(0, 0, C.panelW, math.max(y, bottom) + M)
 	end
@@ -321,7 +322,7 @@ end
 
 -- compute, then on a short window (the panel is shrunk to fit) grow the button heights until each is still 44 px tall after the
 -- shrink: h * scale = 44 is solved by a few passes (a taller panel shrinks a little more). Never changes the module's heights.
-local TOUCH_KEYS = { "BIG_H", "BTN_H", "SMALL_H", "PILL_H", "CHIP" }
+local TOUCH_KEYS = { "BIG_H", "BTN_H", "SMALL_H", "PILL_H", "CHIP", "BTN_GAP" }
 function RunOverLayout.computeTouch(sw, sh, spec)
 	local base = {}
 	for _, k in ipairs(TOUCH_KEYS) do base[k] = RunOverLayout[k] end
@@ -331,7 +332,7 @@ function RunOverLayout.computeTouch(sw, sh, spec)
 		local want = math.ceil(44 / r.scale) + 1
 		local grew = false
 		for _, k in ipairs(TOUCH_KEYS) do
-			local h = math.max(base[k], want)
+			local h = math.max(base[k], k == "BTN_GAP" and math.ceil(8 / r.scale) + 1 or want)
 			if h ~= RunOverLayout[k] then RunOverLayout[k] = h; grew = true end
 		end
 		if not grew then break end

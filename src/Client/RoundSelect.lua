@@ -306,6 +306,7 @@ return function(deps)
 	-- -- by the time a new state arrives, the previous action has
 	-- definitely either gone through or been rejected.
 	local actionPending = false
+	local skipAskedAt = nil
 
 	-- Three cards built once, refreshed by rebuildRoundSelect.
 	-- Each card is a fixed 220x560px panel with:
@@ -648,6 +649,7 @@ return function(deps)
 			end
 			actionPending = true
 			pcall(playClickSfx, 0.12) -- same call and volume as the hover sound (RoundSelectFX hoverSound)
+			task.delay(4, function() actionPending = false end) -- a refused request never leaves the button dead
 			require(script.Parent.TutorialBus).fire("select_round")
 			SelectRoundRemote:FireServer() -- sent right away; the travel cover below only delays the reveal
 			pcall(function()
@@ -692,9 +694,12 @@ return function(deps)
 				if actionPending then return end
 				actionPending = true
 				pcall(playClickSfx, 0.12) -- same call and volume as the hover sound
+				task.delay(4, function() actionPending = false end)
 				SkipRoundRemote:FireServer()
 			end
 			if deps.showConfirmDialog and SkipPlate.needsConfirm(latestState.currentRoundSkipTag) then
+				if os.clock() - (skipAskedAt or -9) < 0.5 then return end -- a double tap opens the question once
+				skipAskedAt = os.clock()
 				-- only a rare Tag asks first; the server still re-checks the skip
 				deps.showConfirmDialog(SkipPlate.confirmCopy(latestState.currentRoundSkipTag).message, doSkip, SkipPlate.confirmCopy(latestState.currentRoundSkipTag))
 				return
@@ -1089,6 +1094,16 @@ return function(deps)
 		end
 	end
 
+	-- D-pad, arrow keys, A / Return / Space on the Night map: the focus ring walks Select, Skip and the strip; with nothing focused A / Return presses Select
+	pcall(function()
+		require(script.Parent.GamepadMenuNav).addScope(function() return roundSelectFrame end, function()
+			for _, entry in ipairs(roundPanels) do
+				local b = entry.selectButton
+				if b and b.Visible and b.Active then return b end
+			end
+			return nil
+		end)
+	end)
 	return {
 		roundSelectFrame = roundSelectFrame,
 		rebuildRoundSelect = rebuildRoundSelect,

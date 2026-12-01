@@ -97,7 +97,8 @@ function M.rect(w, h)
 	w, h = math.max(1, math.floor(w)), math.max(1, math.floor(h))
 	local sw = math.min(M.MAX_W, math.max(1, w - 2 * M.MARGIN))
 	local sh = math.min(math.max(M.HEIGHT, M.MIN_TOUCH), h)
-	return { x = math.floor((w - sw) / 2), y = math.max(0, h - sh - M.MARGIN), w = sw, h = sh }
+	local margin = h < 460 and 6 or M.MARGIN -- a short phone window: sits lower so the Round Select Skip button keeps 8 px clear
+	return { x = math.floor((w - sw) / 2), y = math.max(0, h - sh - margin), w = sw, h = sh }
 end
 
 -- The strip never covers the room cards of the Night map: given the bottom edge of the lowest card (screen px), it stays at the bottom

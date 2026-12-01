@@ -15,6 +15,15 @@
 local M = {}
 
 M.DIRS = { DPadLeft = { -1, 0 }, DPadRight = { 1, 0 }, DPadUp = { 0, -1 }, DPadDown = { 0, 1 } }
+-- Keyboard keys for the main decisions (Round Select, the Choice screens, the Counter): arrows move, Return / Space / KeypadEnter confirm.
+M.KEY_DIRS = { Up = "DPadUp", Down = "DPadDown", Left = "DPadLeft", Right = "DPadRight" }
+M.CONFIRM = { ButtonA = true, Return = true, Space = true, KeypadEnter = true }
+-- dirOf("Down") -> "DPadDown", dirOf("DPadDown") -> "DPadDown", dirOf("X") -> nil
+function M.dirOf(name)
+	if M.DIRS[name] then return name end
+	return M.KEY_DIRS[name]
+end
+function M.isConfirm(name) return M.CONFIRM[name] == true end
 M.RING = { color = { 246, 196, 70 }, thickness = 3 }
 
 local function centre(it) return it.x + it.w / 2, it.y + it.h / 2 end

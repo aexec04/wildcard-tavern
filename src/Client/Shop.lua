@@ -171,6 +171,10 @@ return function(deps)
 
 	local PatronPlaqueModule = require(script.Parent.PatronPlaque)
 	local Engine = game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine")
+	-- One send per action while its request is pending (Engine/PendingGate): a double tap or a second finger never buys twice, rerolls twice
+	-- or resolves a pack twice. A refused request frees its button after the timeout.
+	local shopGate = require(Engine:WaitForChild("PendingGate")).new(2.5)
+	local function once(key, group, timeout) return shopGate:try(key, os.clock(), group, timeout) end
 	local ShopRefusal = require(Engine:WaitForChild("ShopRefusal")) -- the words on Reroll and Haggle and every refusal's one line
 	local ShopTrace = require(script.Parent.ShopTrace) -- Studio only: what the Reroll click did, step by step
 	local ContentArt = require(Engine:WaitForChild("ContentArt"))
@@ -278,6 +282,8 @@ return function(deps)
 		-- strictly beat them, not just tie, to reliably cover them.
 		shopFrame.ZIndex = 6
 		shopFrame.Parent = root
+		shopFrame:SetAttribute("KeyNav", true)
+		pcall(function() require(script.Parent.GamepadMenuNav).addScope(function() return shopFrame end, nil) end) -- D-pad and arrows walk the Counter's buttons, A / Return press the focused one
 		polishPanel(shopFrame, 16, "wood")
 
 		-- ART (placeholder-safe, see Client/ArtAssets.lua): the wooden bar
@@ -1002,6 +1008,7 @@ return function(deps)
 	local function refreshPackPanel(state)
 		local pending = state and state.pendingPack
 		setCounterHiddenForPack(pending ~= nil)
+		if pending == nil then shopGate:releaseGroup("pack") end -- the pack is resolved: the next pack may send
 		if not pending then
 			if packRecipeTray then packRecipeTray.setShown(false) end
 			shopPackPanel.Visible = false
@@ -1229,6 +1236,7 @@ return function(deps)
 		local over = PackRoom.overflow(view, picked)
 		if (over.patrons > 0 or over.recipes > 0) and packMakeRoom then
 			packMakeRoom.open(view, picked, function(replaceIds)
+				if not once("pack", "pack") then return end
 				require(script.Parent.Cue).play("buy")
 				ResolvePackRemote:FireServer(chosen, replaceIds)
 				pendingPackSelected = {}
@@ -1236,6 +1244,7 @@ return function(deps)
 			end)
 			return
 		end
+		if not once("pack", "pack") then return end -- Confirm and Skip Pack share one send
 		require(script.Parent.Cue).play("buy")
 		ResolvePackRemote:FireServer(chosen)
 		pendingPackSelected = {}
@@ -1245,6 +1254,7 @@ return function(deps)
 
 	packSkipButton.MouseButton1Click:Connect(function()
 		if not tutorialAllows("packSkip") then return end -- never allowed in the tutorial
+		if not once("pack", "pack") then return end
 		playClickSfx(0.4)
 		local pendingNow = getLatestState() and getLatestState().pendingPack
 		local refund = pendingNow and require(Engine:WaitForChild("Packs")).skipRefund(pendingNow.paidPrice) or 0
@@ -1571,6 +1581,7 @@ return function(deps)
 				if shopScene then shopScene.onCantAfford() end
 				return
 			end
+			if not once("reroll", nil, 0.6) then return end -- a double tap rings the bell once, not twice
 			playClickSfx(0.4)
 			-- Ring the bell: a quick wobble (skipped on Fast / Reduce screen shake).
 			if ClientSettings.get("animSpeed") ~= "fast" and not ClientSettings.get("reduceShake") then
@@ -1599,6 +1610,7 @@ return function(deps)
 				if shopScene then shopScene.onCantAfford() end
 				return false
 			end
+			if not once("buy:v:" .. tostring(offer.id)) then return false end
 			require(script.Parent.Cue).play("buy")
 			if shopScene then shopScene.onBuy("buy"); shopScene.handOver("patron", { patronRow }) end
 			BuyHousePassRemote:FireServer(offer.id)
@@ -1619,6 +1631,7 @@ return function(deps)
 				playClickSfx()
 				return false
 			end
+			if not once("buy:p:" .. tostring(offer.id)) then return false end
 			require(script.Parent.Cue).play("buy")
 			if shopScene then shopScene.onBuy("buyPatron"); shopScene.handOver("patron", { patronRow }) end
 			BuyPatronRemote:FireServer(offer.id)
@@ -1634,6 +1647,7 @@ return function(deps)
 				if shopScene then shopScene.onCantAfford() end
 				return false
 			end
+			if not once("buy:k:" .. tostring(pack.id)) then return false end
 			require(script.Parent.Cue).play("buy")
 			if shopScene then shopScene.onBuy("buyPack"); shopScene.handOver("pack", { packRow }) end
 			BuyPackRemote:FireServer(pack.id)
@@ -1861,6 +1875,7 @@ return function(deps)
 						playClickSfx(0.4)
 						local copy = require(Engine:WaitForChild("ConfirmCopy")).sell(owned.name, refund)
 						showConfirmDialog(copy.message, function()
+							if not once("sell:" .. tostring(owned.id)) then return end
 							require(script.Parent.Cue).play("shop_sell")
 							SellPatronRemote:FireServer(owned.id)
 							if deps.UndoSellPatronRemote then
@@ -1999,6 +2014,7 @@ return function(deps)
 					else
 						local copy = require(Engine:WaitForChild("ConfirmCopy")).use(recipe.name, recipe.description)
 						showConfirmDialog(copy.message, function()
+							if not once("use:" .. tostring(card.category) .. tostring(recipe.id)) then return end
 							require(script.Parent.Cue).play("buy")
 							UseRecipeRemote:FireServer(card.category, recipe.id)
 						end, copy)
@@ -2007,6 +2023,7 @@ return function(deps)
 				onSell = function(card)
 					local copy = require(Engine:WaitForChild("ConfirmCopy")).sell(card.name, card.sell)
 					showConfirmDialog(copy.message, function()
+						if not once("sellr:" .. tostring(card.category) .. tostring(card.id)) then return end
 						require(script.Parent.Cue).play("buy")
 						SellRecipeRemote:FireServer(card.category, card.id)
 					end, copy)

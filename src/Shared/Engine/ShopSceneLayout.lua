@@ -44,6 +44,7 @@ ShopSceneLayout.BOSS_PAD = 28 -- text keeps this far inside the ornate gold ends
 ShopSceneLayout.BOSS_H = 44 -- the Next boss plate: tall enough for 18 px text inside the painted gold frame
 ShopSceneLayout.BUBBLE_H = 58 -- Marlo's parchment speech plate: two lines of 16 px
 ShopSceneLayout.TAB_GAP = 12 -- clear space between the tab row and the Next boss line
+ShopSceneLayout.HUD_CLEAR_X = 108 -- the phone landscape tabs start here, clear of Roblox's menu and chat icons (104 px)
 ShopSceneLayout.MIN_TOUCH = 44 -- smallest height of a tappable control (tabs, Next Round)
 
 -- The round card table: a wide oval (a rounded rectangle with half-circle ends, the same shape as the Menu room's felt table) with a
@@ -586,7 +587,9 @@ function ShopSceneLayout.rects(W, H, counts)
 
 	-- controls along the top
 	local tabsW = phone and (W - 16) or clamp(W * 0.5, 300, 560)
-	out.tabs = rect((W - tabsW) / 2, 2, tabsW, ShopSceneLayout.MIN_TOUCH) -- a touch target: at least 44 px tall
+	local tabsX = (W - tabsW) / 2
+	if phone then tabsX, tabsW = ShopSceneLayout.HUD_CLEAR_X, W - 8 - ShopSceneLayout.HUD_CLEAR_X end -- right of Roblox's menu and chat icons
+	out.tabs = rect(tabsX, 2, tabsW, ShopSceneLayout.MIN_TOUCH) -- a touch target: at least 44 px tall
 	local bossW = clamp(W * 0.32, 240, ShopSceneLayout.BOSS_MAX_W) -- 614 at 1920, narrower on small screens so it stays clear of the corner toast stack
 	out.nextBoss = rect((W - bossW) / 2, 2 +ShopSceneLayout.MIN_TOUCH + ShopSceneLayout.TAB_GAP, bossW, ShopSceneLayout.BOSS_H) -- BOSS_H is the painted plate's height (ShopStage draws it at this rect, so nothing sticks out into the offers)
 	-- The Tips plate (Client/ShopPurse) and the three corner icons (Engine/GearMenu quick rects) share the top with the tabs and the Next
@@ -602,9 +605,10 @@ function ShopSceneLayout.rects(W, H, counts)
 		-- right of the corner icons (which GearMenu fixes at y 60 to 104, x 10 to 166), so a Patron card never starts under an icon
 		local T, gapX = ShopSceneLayout.MIN_TOUCH, 8
 		local tabsW = clamp(math.floor((W - 16 - gapX) * 0.5), 300, 420)
-		out.tabs = rect(8, 2, tabsW, T)
+		tabsX = ShopSceneLayout.HUD_CLEAR_X -- Roblox's menu and chat icons cover the top left: the tabs start right of them
+		out.tabs = rect(tabsX, 2, tabsW, T)
 		local rowTwoY = 2 + T + ShopSceneLayout.TAB_GAP
-		local room = W - 8 - (8 + tabsW + gapX)
+		local room = W - 8 - (tabsX + tabsW + gapX)
 		local purseRowTwo = room < 110
 		purseW = purseRowTwo and 110 or math.min(purseW, room)
 		out.purse = rect(W - 8 - purseW, purseRowTwo and rowTwoY or 2, purseW, purseH)

@@ -19,7 +19,7 @@ M.STRIP_RESERVE = 68 -- the band the tooltip also stays out of
 -- The card foot is ONE dark panel: the round name (22 px), ONE Target line (a chip icon and "Target 1,001"), the big gold Select button and a small
 -- text button "Skip for <Tag>" under it. SKIP_H is the 44 px tap target of that small text button (its look is only the words).
 M.SELECT_H, M.SKIP_H, M.TARGET_H, M.EDGE = 48, 44, 30, 10
-M.SKIP_GAP, M.TARGET_GAP, M.NAME_H, M.RULE_H, M.BLOCK_GAP = 4, 8, 28, 38, 2 -- gaps between the foot rows; the name row (22 px text); the Boss rule block (one icon, two 15 px lines at most)
+M.SKIP_GAP, M.TARGET_GAP, M.NAME_H, M.RULE_H, M.BLOCK_GAP = 8, 4, 28, 38, 2 -- gaps between the foot rows; the name row (22 px text); the Boss rule block (one icon, two 15 px lines at most)
 M.RIBBON_W, M.RIBBON_H, M.STAMP, M.CORNER = 136, 26, 32, 8 -- the status ribbon (top left) and the cleared / locked stamp (top right), both fully INSIDE the card
 M.HOVER_FX = 1.03 -- the most a hovered card grows (Client/RoundSelectFX); none in Calm mode. Compact rows keep this much room so the grown card stays on screen and un-clipped
 M.TIPS_W, M.TIPS_H, M.TIPS_RIGHT, M.TIPS_TOP = 150, 34, 20, 18

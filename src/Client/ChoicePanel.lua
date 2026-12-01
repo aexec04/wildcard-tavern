@@ -43,7 +43,19 @@ local ui
 local lastChoice
 local builtKey
 local shrine -- the Tavern Map Shrine button (Client/MapEventPanel), built with the panel
-local clickLocked = false
+-- One pick per decision: a double tap or a second finger never sends two picks (Engine/PendingGate); it opens again when the choice changes or after 2.5 s
+local gate
+do
+	local okGate, PendingGate = pcall(function() return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("PendingGate")) end)
+	if okGate and PendingGate then
+		gate = PendingGate.new(2.5)
+	else -- never without a lock: the same rule on a plain timestamp
+		local at = -9
+		gate = { try = function(_, _, now) if now - at < 2.5 then return false end at = now return true end, releaseAll = function() at = -9 end }
+	end
+end
+local gateKey = nil
+local function sendOnce() return gate:try("choice", os.clock(), "choice") end
 
 -- A key that changes when the offered choice changes (so the cards are rebuilt only then).
 function ChoicePanel.keyOf(choice)
@@ -369,11 +381,9 @@ local function buildCard(choice, option, order)
 		end
 	end)
 	button.MouseButton1Click:Connect(function()
-		if clickLocked then
+		if not sendOnce() then
 			return
 		end
-		clickLocked = true
-		task.delay(0.4, function() clickLocked = false end)
 		ui.playClickSfx()
 		if choice.kind == "boon" then -- clear chosen state: this card says Chosen with a thick set edge, the others dim (no tween, so Calm is the same)
 			for _, other in ipairs(ui.row:GetChildren()) do
@@ -415,9 +425,7 @@ local function render()
 	if show and choice.kind == "reward" then -- the Night clear Patron reward is the purple and gold Victory screen's 3 cards
 		ui.backdrop.Visible = false
 		if pcall(victory.showPick, ui.screenGui, choice, function(id)
-			if clickLocked then return end
-			clickLocked = true
-			task.delay(0.4, function() clickLocked = false end)
+			if not sendOnce() then return end
 			ui.playClickSfx()
 			ui.choiceRemote:FireServer(id)
 		end, function()
@@ -599,9 +607,7 @@ function ChoicePanel.init(deps)
 	deps.polishButton(skipButton, 10)
 	pcall(function() require(script.Parent.TavernKit).skin(skipButton, nil, "secondary") end)
 	skipButton.MouseButton1Click:Connect(function()
-		if clickLocked then return end
-		clickLocked = true
-		task.delay(0.4, function() clickLocked = false end)
+		if not sendOnce() then return end
 		deps.playClickSfx()
 		deps.choiceRemote:FireServer("decline")
 	end)
@@ -653,6 +659,7 @@ function ChoicePanel.init(deps)
 		if deps.root then deps.root.Visible = false end
 		if deps.menuFrame then deps.menuFrame.Visible = true end
 	end
+	backdrop:SetAttribute("KeyNav", true) -- arrows move the focus ring, Return / Space confirm (Client/GamepadMenuNav)
 	require(script.Parent.PopupDismiss).attach(backdrop, {
 		panel = holder,
 		close = backToMenu,
@@ -690,6 +697,8 @@ function ChoicePanel.update(state)
 	end
 	local before = lastChoice and lastChoice.options and #lastChoice.options or 0
 	lastChoice = state.choice
+	local nowKey = lastChoice and ChoicePanel.keyOf(lastChoice) or nil
+	if nowKey ~= gateKey then gateKey = nowKey; gate:releaseAll() end -- a new decision (or none): the next pick is allowed
 	if shrine then shrine.update(state, lastChoice) end
 	if ui.fit and before ~= (lastChoice and lastChoice.options and #lastChoice.options or 0) then ui.fit() end -- a new draft with a different card count: refit the row first
 	render()
