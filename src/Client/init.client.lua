@@ -1657,7 +1657,18 @@ local function refreshCardVisual(index, usePop)
 
 	local selLift = SELECTED_LIFT
 	if isSelected then local ok, v = pcall(function() local s = button.Parent; return require(script.Gameplay2).selectedLift(SELECTED_LIFT, s.AbsolutePosition.Y + s.AbsoluteSize.Y / 2 + (s:GetAttribute("FanY") or 0) - button.AbsoluteSize.Y / (2 * (scaleObject.Scale > 0 and scaleObject.Scale or 1))) end); if ok and v then selLift = v end end -- capped per card: top stays 10 px under the "N of Target" line
-	do local edge = button:FindFirstChild("PickEdge"); if edge then edge.Visible = isSelected; if isSelected then pcall(function() local es = edge:FindFirstChildOfClass("UIStroke"); local ink = require(script.SetInk).get(); if es then es.Color = ink and ink.accent or Color3.fromRGB(240, 200, 90) end end) end end end -- gold 3 px edge above the neighbours (see build)
+	do -- the pick edge: a see-through frame at a high ZIndex so the neighbour's card art (also absolute under Global) cannot cover it; built on the first pick (hand cards carry no spare Frame until then)
+		local edge = button:FindFirstChild("PickEdge")
+		if not edge and isSelected then
+			local e = Instance.new("Frame"); e.Name = "PickEdge"; e.BackgroundTransparency = 1; e.BorderSizePixel = 0; e.Active = false
+			e.Size = UDim2.fromScale(1, 1); e.ZIndex = button.ZIndex + 60; e.Visible = false
+			local ec = Instance.new("UICorner"); ec.CornerRadius = UDim.new(0.06, 0); ec.Parent = e
+			local es = Instance.new("UIStroke"); es.Color = Color3.fromRGB(240, 200, 90); es.Thickness = 3; es.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; es.Parent = e
+			e.Parent = button
+			edge = e
+		end
+		if edge then edge.Visible = isSelected; if isSelected then pcall(function() local es = edge:FindFirstChildOfClass("UIStroke"); local ink = require(script.SetInk).get(); if es then es.Color = ink and ink.accent or Color3.fromRGB(240, 200, 90) end end) end end -- gold 3 px edge above the neighbours
+	end
 	local lift = require(ReplicatedStorage.Shared.Engine.HandLift).cardLift(isSelected, isHovering, selLift, HOVER_LIFT) + fanLift -- a hover on another card never drops a picked one
 
 	do -- the lift: a pick settles with an elastic 0.3 s, a hover or a drop eases 0.15 s; Calm mode sets it at once (Engine/ScoreSnap.TABLE)
@@ -2120,13 +2131,7 @@ local function rebuildHand(handData, phase)
 		cardStroke.Transparency = 1
 		cardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		cardStroke.Parent = button
-		do -- the pick edge: a see-through frame at a high ZIndex so the neighbour's card art (also absolute under Global) cannot cover it
-			local e = Instance.new("Frame"); e.Name = "PickEdge"; e.BackgroundTransparency = 1; e.BorderSizePixel = 0; e.Active = false
-			e.Size = UDim2.fromScale(1, 1); e.ZIndex = button.ZIndex + 60; e.Visible = false
-			local ec = Instance.new("UICorner"); ec.CornerRadius = UDim.new(0.06, 0); ec.Parent = e
-			local es = Instance.new("UIStroke"); es.Color = Color3.fromRGB(240, 200, 90); es.Thickness = 3; es.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; es.Parent = e
-			e.Parent = button
-		end
+		-- the pick edge (a see-through frame above the neighbours) is built the first time the card is picked, see refreshCardVisual: an unpicked card carries no spare Frame, UICorner and UIStroke
 
 		-- PHASE 1B: Garnish/Special/Stamp visual treatment. Doesn't need
 		-- full card art (see the feature-expansion project doc's stated v1
