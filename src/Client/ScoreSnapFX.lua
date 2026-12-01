@@ -263,6 +263,18 @@ local function runSparks()
 	end)
 end
 
+-- hide every spark now (a screen change must never leave a frozen one drawn)
+function M.clearSparks()
+	for i = 1, Rules.MAX_PARTS do
+		local s = sparks[i]
+		if s then
+			s.on = false
+			s.gen = (s.gen or 0) + 1
+			if s.f then s.f.Visible = false end
+		end
+	end
+end
+
 local function emit(pos, n, colors, speed, gravity, life, size)
 	if calm() or not rootOf() or not pos then return end
 	n = math.min(n, Rules.MAX_PARTS)
@@ -280,6 +292,11 @@ local function emit(pos, n, colors, speed, gravity, life, size)
 		s.f.BackgroundTransparency = 0
 		s.f.Position = UDim2.fromOffset(s.x, s.y)
 		s.f.Visible = true
+		s.gen = (s.gen or 0) + 1
+		local my = s.gen
+		task.delay(life + 0.5, function() -- hard timer: FxLoop pauses under a full screen page, which froze sparks in view
+			if s.gen == my then s.on = false; s.f.Visible = false end
+		end)
 	end
 	runSparks()
 end

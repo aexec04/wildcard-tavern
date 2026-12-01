@@ -58,7 +58,11 @@ function CornerDock.refresh(any)
 		counter:GetPropertyChangedSignal("Visible"):Connect(function() CornerDock.refresh() end)
 	end
 	shown = Rules.visible({ panelOpen = anyPanelOpen(), roundSelect = roundSelect, counter = counter ~= nil and counter.Visible == true })
-	if row.Visible ~= shown then row.Visible = shown end
+	if row.Visible ~= shown then
+		row.Visible = shown
+		pcall(function() require(script.Parent.ConfettiFX).clearAll() end) -- a full screen page opened or closed: no burst carries across
+		pcall(function() require(script.Parent.ScoreSnapFX).clearSparks() end)
+	end
 	pcall(function() require(script.Parent.FxLoop).setOverlay(not shown) end) -- looping effects rest under a full screen page
 	pcall(function() require(script.Parent.PatronRow).refresh() end) -- the Patron Row hides under the same pages
 end

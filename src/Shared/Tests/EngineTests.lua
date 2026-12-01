@@ -39248,18 +39248,18 @@ table.insert(tests, { name = "Boss round card: health is max(0, Target - Score),
 	expectTrue(g.stroke == 3 and g.outer == 30 and g.lo == 0.75 and g.hi == 0.9 and g.seatStroke == 1 and g.seatHalo == 24 and g.seatHaloT == 0.75, "glow numbers: 3 px stroke, 30 px boss halo pulsing 0.75 to 0.9, 1 px seat edge, 24 px steady seat halo at 0.75")
 	expectTrue(1 - g.lo <= g.maxOpacity and 1 - g.seatHaloT <= g.maxOpacity and 1 - g.seatStrokeT <= g.maxOpacity and 1 - g.bossHaloT <= g.maxOpacity, "resting glows are at most 25 percent opaque")
 	expectTrue(require(script.Parent.Parent.Engine.PatronShine).ALPHA_MAX <= 0.25, "Patron tier shine rim is at most 25 percent opaque")
-	-- the Boss card takes the middle seat: Patrons 1 2 keep seats 1 2, 3 4 move to 4 5, a fifth is out of the row
-	expectTrue(B.seatFor(1, true) == 1 and B.seatFor(2, true) == 2 and B.seatFor(3, true) == 4 and B.seatFor(4, true) == 5 and B.seatFor(5, true) == nil, "boss round seat map")
-	for i = 1, 5 do expectEqual(B.seatFor(i, false), i, "no boss round: seat " .. i .. " is unchanged") end
-	for i = 1, 8 do expectTrue(B.seatFor(i, true) ~= B.BOSS_SEAT, "no Patron stands in the Boss seat") end
+	-- the Boss is never a Patron: every Patron keeps its own seat in a boss round
+	for i = 1, 5 do expectEqual(B.seatFor(i, true), i, "boss round: Patron " .. i .. " keeps seat " .. i); expectEqual(B.seatFor(i, false), i, "no boss round: seat " .. i .. " is unchanged") end
+	expectTrue(B.seatRect == nil and B.BOSS_SEAT == nil, "no Boss seat exists")
 	expectTrue(B.active({ phase = "playing", round = 3, bossModifier = { id = "x" } }) and not B.active({ phase = "playing", round = 2, bossModifier = { id = "x" } }) and not B.active({ phase = "shop", round = 3, bossModifier = { id = "x" } }) and not B.active({ phase = "playing", round = 3 }), "active only in a playing boss round")
 	for _, sz in ipairs({ { 1920, 957 }, { 1280, 720 }, { 1024, 768 }, { 800, 450 } }) do
 		local r = L.rects(sz[1], sz[2])
-		local seat = B.seatRect(r)
-		expectTrue(seat ~= nil and seat.w == r.slots[3].card.w and seat.h == r.slots[3].card.h, "the Boss card is Patron card sized in the middle seat at " .. sz[1])
+		local seat = B.portraitRect(r, sz[1], sz[2])
+		expectTrue(seat ~= nil, "the Boss portrait fits beside the Round plate at " .. sz[1])
+		seat = seat or { x = -999, y = -999, w = 1, h = 1 }
 		local c = B.cardRect(r, sz[1], sz[2])
 		if c then
-			expectTrue(not hit(c, seat), "left panel clear of the Boss seat at " .. sz[1])
+			expectTrue(not hit(c, seat), "left panel clear of the Boss portrait at " .. sz[1])
 			expectTrue(c.x >= 12, "left panel 12 px from the edge at " .. sz[1])
 			local pp = B.cardParts(c)
 			expectTrue(pp.portrait.w <= 120 and pp.portrait.w == math.min(120, c.h - 16), "portrait is 120 px or the panel height at " .. sz[1])
@@ -39310,6 +39310,33 @@ table.insert(tests, { name = "Boss round card: health is max(0, Target - Score),
 	end
 end })
 
+table.insert(tests, { name = "Boss portrait: separate from the five Patron seats, beside the Round plate, clear of every seat and HUD part and on screen at four sizes", fn = function()
+	local B = require(script.Parent.Parent.Engine.BossCard)
+	local L = require(script.Parent.Parent.Engine.Gameplay2Layout)
+	local function hit(a, b) return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h end
+	for _, sz in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 844, 390 }, { 390, 844 } }) do
+		local w, h = sz[1], sz[2]
+		local r = L.rects(w, h)
+		local p = B.portraitRect(r, w, h)
+		expectTrue(p ~= nil, "the Boss portrait has a place at " .. w .. "x" .. h)
+		if p then
+			expectTrue(p.x >= 0 and p.y >= 0 and p.x + p.w <= w and p.y + p.h <= h and p.w >= 24 and p.w == p.h, "the Boss portrait is a square on screen at " .. w .. "x" .. h)
+			for i, s in ipairs(r.slots) do
+				for _, part in ipairs({ s.card, s.label, s.pill }) do
+					if part then expectTrue(not hit(p, part), "the Boss portrait does not touch Patron seat " .. i .. " at " .. w .. "x" .. h) end
+				end
+			end
+			expectTrue(p.x >= r.round.x + r.round.w and p.y == r.round.y, "the Boss portrait stands beside the Round plate at " .. w .. "x" .. h)
+			expectTrue(not hit(p, r.round) and not hit(p, r.target), "the Boss portrait is clear of the Target and score bar at " .. w .. "x" .. h)
+			for _, k in ipairs({ "gear", "tips", "hand", "stage", "play", "discard", "deck", "sortRank", "sortSuit", "trayCollapsed", "traySlot1", "traySlot2", "trayUse", "traySell" }) do
+				if r[k] and (r[k].w or 0) > 0 then expectTrue(not hit(p, r[k]), "the Boss portrait is clear of " .. k .. " at " .. w .. "x" .. h) end
+			end
+			local c = B.cardRect(r, w, h) -- the Boss rule chip at the left
+			if c then expectTrue(not hit(p, c), "the Boss portrait is clear of the Boss rule card at " .. w .. "x" .. h) end
+		end
+	end
+end })
+
 table.insert(tests, { name = "GlowCurve: an inner plateau holds the peak out to the card edge, then eases to nothing", fn = function()
 	local GC = require(script.Parent.Parent.Engine.GlowCurve)
 	local plain, held = GC.cumulative(GC.rings(32, 0.5)), GC.cumulative(GC.rings(32, 0.5, 0.8))
@@ -39336,18 +39363,10 @@ table.insert(tests, { name = "Boss round: the boss1 debug jump seats face-up Pat
 	expectTrue(not fx:find("SoftGlow", 1, true) and not fx:find("BossSeatGlow", 1, true), "no resting halo or edge on the Patron seats (hover glow only)")
 	expectTrue(fx:find("HoverGlowFX", 1, true) and fx:find('["OuterGlow" .. i].Visible = false', 1, true), "the Boss seat rings are hidden at rest and it uses the shared hover glow")
 	expectTrue(fx:find("seat.w - 12", 1, true), "the Boss card name shrinks to fit with 6 px side padding")
-	expectTrue(fx:find("BossSeatCard", 1, true) and fx:find("Rules.seatRect(rects)", 1, true) and fx:find('"BOSS"', 1, true), "the Boss card is built in the middle seat with a BOSS tag")
+	expectTrue(fx:find("BossSeatCard", 1, true) and fx:find("Rules.portraitRect(rects", 1, true) and not fx:find("Rules.seatRect", 1, true) and fx:find('"BOSS"', 1, true), "the Boss portrait is placed by portraitRect (beside the Round plate), not in a Patron seat")
 	expectTrue(fx:find('painted(top.Plate, "wh_target")', 1, true), "the top plate uses the Target and Tips plate picture")
 	local prow = read("src/Client/PatronRow.lua")
-	expectTrue(prow:find("BossCardRules.seatFor(i, true)", 1, true), "PatronRow moves the Patrons round the Boss seat")
-	expectTrue(not prow:find("seatFor(i, true) or i", 1, true), "a fifth Patron has no seat in a boss round (no 'or i' fallback)")
-	local BC = require(script.Parent.Parent.Engine.BossCard)
-	local seats, shown = {}, 0
-	for i = 1, 5 do
-		local s = BC.seatFor(i, true)
-		if s then shown = shown + 1; expectTrue(not seats[s] and s ~= BC.BOSS_SEAT, "no two cards share a seat"); seats[s] = true end
-	end
-	expectTrue(shown == 4 and BC.seatFor(5, true) == nil, "a boss round row holds 4 Patrons plus the Boss: exactly 5 cards, no overlaps")
+	expectTrue(not prow:find("BossCardRules", 1, true) and not prow:find("bossRow", 1, true), "PatronRow leaves every Patron in its own seat in a boss round")
 	for _, sz in ipairs({ { 1920, 957 }, { 1280, 720 }, { 1024, 768 }, { 800, 450 } }) do
 		local c = require(script.Parent.Parent.Engine.BossCard).cardRect(require(script.Parent.Parent.Engine.Gameplay2Layout).rects(sz[1], sz[2]), sz[1], sz[2])
 		if c then expectTrue(c.x >= 12, "the Boss card is 12 px or more from the left edge at " .. sz[1]) end
@@ -57867,7 +57886,9 @@ for _, t in ipairs(require(script.Parent.ShopCounterOverlapTests)) do table.inse
 for _, t in ipairs(require(script.Parent.FirstFiveTests)) do table.insert(tests, t) end -- first five minutes (Tests/FirstFiveTests)
 
 for _, t in ipairs(require(script.Parent.ShopPhoneCounterTests)) do table.insert(tests, t) end -- Counter on phones: no overlap at four phone windows
+for _, t in ipairs(require(script.Parent.ConfettiCleanupTests)) do table.insert(tests, t) end -- confetti never survives a screen change
 return tests
+
 
 
 
