@@ -57912,27 +57912,90 @@ for _, t in ipairs(require(script.Parent.HandCloseTests)) do table.insert(tests,
 for _, t in ipairs(require(script.Parent.GuideTests)) do table.insert(tests, t) end -- How to Play guide: topics, pictures, layout at four sizes
 for _, t in ipairs(require(script.Parent.GuideContentTests)) do table.insert(tests, t) end -- Guide content checked against the engine: tips, steps, scoring math
 for _, t in ipairs(require(script.Parent.GuideFinderTests)) do table.insert(tests, t) end -- Lost? finder: cards jump to real topics, grid never overlaps
+-- ===== Shop tab switch: content on the same frame as the click =====
+table.insert(tests, { name = "ShopTabs: setShopTab shows the target list with its content in the same call, hides the others, and never waits", fn = function()
+	if not (io and io.open) then return end
+	local FakeGui = require(script.Parent.FakeGui)
+	local env, state = FakeGui.env({ stubs = {} })
+	local ShopTabs = FakeGui.load("src/Client/ShopTabs.lua", env)
+	local function list(name, kids)
+		local f = FakeGui.new("ScrollingFrame")
+		f.Name = name
+		f.Visible = false
+		for i = 1, kids do
+			local c = FakeGui.new("Frame")
+			c.Name = "Row" .. i
+			c.Parent = f
+		end
+		return f
+	end
+	local frames = { buy = list("buy", 3), mypatrons = list("mypatrons", 2), myrecipes = list("myrecipes", 4) }
+	frames.buy.Visible = true
+	local yielded = 0
+	local realWait, realDefer, realDelay, realSpawn = env.task.wait, env.task.defer, env.task.delay, env.task.spawn
+	env.task.wait = function(...) yielded = yielded + 1 return realWait and realWait(...) end
+	env.task.defer = function(...) yielded = yielded + 1 return realDefer and realDefer(...) end
+	env.task.delay = function(...) yielded = yielded + 1 return realDelay and realDelay(...) end
+	local pops = {}
+	local opts = { motionAllowed = true, popScale = function(frame, from, dur) pops[#pops + 1] = { frame = frame, from = from, dur = dur, visible = frame.Visible } end }
+	for _, key in ipairs({ "mypatrons", "myrecipes", "buy", "myrecipes" }) do
+		local before = #frames[key]:GetChildren()
+		ShopTabs.switch(frames, key, opts)
+		for tabKey, frame in pairs(frames) do
+			expectEqual(frame.Visible, tabKey == key, key .. ": only the target tab is visible (" .. tabKey .. ")")
+		end
+		expectTrue(#frames[key]:GetChildren() == before and before > 0, key .. ": its content is already there, nothing cleared or rebuilt by the click")
+	end
+	expectEqual(yielded, 0, "a tab click never waits, defers or delays")
+	expectTrue(#pops == 4, "each newly shown tab pops once (the Shop pop is not repeated for a tab that is already showing)")
+	for _, p in ipairs(pops) do
+		expectTrue(p.from >= 0.97 and p.from <= 1, "the pop never starts below 0.97")
+		expectTrue(p.dur <= 0.2, "the pop is short")
+		expectTrue(p.visible == true, "the pop is on a frame that is already visible")
+	end
+	pops = {}
+	ShopTabs.switch(frames, "myrecipes", opts)
+	expectEqual(#pops, 0, "a tab that is already showing does not pop again")
+	ShopTabs.switch(frames, "buy", { popScale = opts.popScale, motionAllowed = false })
+	expectEqual(#pops, 0, "Calm / Reduce motion: no pop, the tab is just shown")
+	expectTrue(frames.buy.Visible and not frames.myrecipes.Visible, "Calm / Reduce motion: the switch itself still happens at once")
+end })
+
+table.insert(tests, { name = "ShopTabs: artItems lists every picture the three tabs show, once each", fn = function()
+	if not (io and io.open) then return end
+	local FakeGui = require(script.Parent.FakeGui)
+	local env = FakeGui.env({ stubs = {} })
+	local ShopTabs = FakeGui.load("src/Client/ShopTabs.lua", env)
+	expectEqual(#ShopTabs.artItems(nil), 0, "no state, nothing to ask for")
+	local items = ShopTabs.artItems({
+		shopOffers = { { id = "a" }, { id = "b" } }, voucherOffer = { id = "pass1" },
+		ownedPatrons = { { id = "b" }, { id = "c" } }, housePassIds = { "pass1", "pass2" },
+	})
+	local keys = {}
+	for _, it in ipairs(items) do keys[#keys + 1] = it[1] .. ":" .. it[2] end
+	expectEqual(table.concat(keys, ","), "patrons:a,patrons:b,house_passes:pass1,patrons:c,house_passes:pass2", "offers, then owned, no repeats")
+end })
+
+table.insert(tests, { name = "Shop: the tab click only calls ShopTabs.switch, and the three lists are built from the shop state, not from the click", fn = function()
+	local f = io and io.open and io.open("src/Client/Shop.lua", "r")
+	if not f then return end
+	local src = f:read("*a")
+	f:close()
+	local body = src:match("local function setShopTab%(key%)(.-)\n\t\tfor i, def in ipairs%(SHOP_TAB_DEFS%)")
+	expectTrue(body ~= nil, "found setShopTab")
+	expectTrue(body:find("ShopTabs", 1, true) ~= nil, "setShopTab goes through ShopTabs.switch")
+	for _, banned in ipairs({ "rebuildShop", "rebuildMyPatronsTab", "rebuildMyRecipesTab", "task.wait", "task.defer", "task.delay", "clearTab", "PreloadAsync", ":Destroy()" }) do
+		expectTrue(body:find(banned, 1, true) == nil, "setShopTab does not use " .. banned)
+	end
+	local init = io.open("src/Client/init.client.lua", "r")
+	if init then
+		local isrc = init:read("*a")
+		init:close()
+		local a = isrc:find("Shop.rebuildShop(state)", 1, true)
+		local b = isrc:find("Shop.rebuildMyPatronsTab(state)", 1, true)
+		local c = isrc:find("Shop.rebuildMyRecipesTab(state)", 1, true)
+		expectTrue(a and b and c and a < b and b < c, "every shop state push rebuilds all three tab lists")
+	end
+end })
+
 return tests
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

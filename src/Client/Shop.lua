@@ -489,13 +489,11 @@ return function(deps)
 		local shopTabButtons = {}
 
 		local function setShopTab(key)
-			for tabKey, frame in pairs(shopTabContents) do
-				local wasVisible = frame.Visible
-				frame.Visible = (tabKey == key)
-				if frame.Visible and not wasVisible then
-					popScale(frame, 0.97, 0.16)
-				end
-			end
+			-- same frame as the click: flip Visible only (the lists were built when the shop state arrived); see Client/ShopTabs
+			require(script.Parent.ShopTabs).switch(shopTabContents, key, {
+				popScale = popScale,
+				motionAllowed = require(script.Parent.ClientSettings).motionAllowed(),
+			})
 			local chipRef = shopFrame:FindFirstChild("RecipeBoxChip")
 			if chipRef then chipRef.Visible = (key == "myrecipes") end
 			if shopStage then shopStage.setTab(key) end
@@ -538,6 +536,19 @@ return function(deps)
 		end
 
 		openShopTab = setShopTab
+		-- both tab frames (green when open, dark when not) are asked for now, so a click swaps to a picture that is already in memory
+		task.spawn(function()
+			pcall(function()
+				local art = require(Engine:WaitForChild("PaintedKitArt"))
+				local Style = require(Engine:WaitForChild("TavernStyle"))
+				local ids = {}
+				for _, active in ipairs({ true, false }) do
+					local def = Style.PAINTED[require(Engine:WaitForChild("ShopPaintRules")).pieceFor("tab", active)]
+					if def and art[def.art] then ids[#ids + 1] = art[def.art] end
+				end
+				game:GetService("ContentProvider"):PreloadAsync(ids)
+			end)
+		end)
 		setShopTab("buy")
 
 		nextRoundButton = Instance.new("TextButton")
@@ -1414,7 +1425,16 @@ return function(deps)
 		return #keys
 	end
 
+	-- The three tab lists are built when the shop state arrives, while two of them are hidden, and a hidden picture shows nothing until it
+	-- has loaded: ask for the offers', owned Patrons' and House Passes' art now (deduplicated by ContentArt), never on a tab click.
+	local function warmShopArt(state)
+		local items = require(script.Parent.ShopTabs).artItems(state)
+		if #items == 0 then return end
+		task.spawn(function() pcall(function() ContentArt.preload(items, "shop tabs", { batch = 12 }) end) end)
+	end
+
 	local function rebuildShop(state)
+		warmShopArt(state)
 		-- A refused Reroll or Haggle is never silent: the server sends the reason and the Counter says it once.
 		if state and type(state.shopNotice) == "table" and state.shopNotice.seq ~= lastNoticeSeq then
 			lastNoticeSeq = state.shopNotice.seq
@@ -1901,7 +1921,8 @@ return function(deps)
 		if not recipesResizeBound then -- a resized window re-lays the chip, panel and list from the same layout function
 			recipesResizeBound = true
 			shopFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-				if shopMyRecipesListFrame.Visible and lastRecipesState then rebuildMyRecipesTab(lastRecipesState) end
+				-- every tab is kept current (not just the open one), so a later click shows a list already laid out for this size
+				if shopFrame.Visible and lastRecipesState then rebuildMyRecipesTab(lastRecipesState) end
 			end)
 		end
 		clearTab(shopMyRecipesListFrame)
