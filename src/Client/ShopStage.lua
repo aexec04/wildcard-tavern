@@ -271,6 +271,12 @@ function ShopStage.new(deps)
 		if W < 1 or H < 1 then return 0 end
 		return Layout.tabZone(W, H, backdrop.marlo == nil, backdrop.roomId ~= nil).w
 	end
+	-- The My Recipes tab layout (Engine/RecipesTabLayout, the same function its tests use) for the current Counter size.
+	function self.recipesLayout(view, chipText)
+		local W, H = shopFrame.AbsoluteSize.X, shopFrame.AbsoluteSize.Y
+		if W < 1 or H < 1 then return nil end
+		return require(Engine:WaitForChild("RecipesTabLayout")).compute(W, H, view, { chipText = chipText, noMarlo = backdrop.marlo == nil, room = backdrop.roomId ~= nil })
+	end
 	function self.setTab(key)
 		tabKey = key
 		local onBuy = key == "buy"

@@ -94,21 +94,16 @@ function RecipeCards.build(parent, view, opts)
 	head.ZIndex = z
 	head.Parent = box
 	corner(head, 8)
-	local innerW = math.min(width, Rules.CARD_MAX_W) - 16
-	local function lines(text) return math.max(1, math.ceil(#text * Rules.CHAR_W / math.max(innerW, 60))) end
-	local explainH = lines(view.explain) * Rules.LINE_H
-	local lastH = lines(view.last) * Rules.LINE_H
-	label(head, "Title", { x = 8, y = 6, w = innerW, h = 24 }, view.title, 18, rgb(LOOK.panelText), z + 1, true)
-	label(head, "Explain", { x = 8, y = 32, w = innerW, h = explainH }, view.explain, 14, rgb(LOOK.panelText), z + 1, false)
-	label(head, "Last", { x = 8, y = 36 + explainH, w = innerW, h = lastH }, view.last, 14, rgb(LOOK.cardDim), z + 1, false)
-	head.Size = UDim2.fromOffset(innerW + 16, 36 + explainH + lastH + 8)
-
-	if view.empty then
-		local e = label(box, "Empty", { x = 0, y = 0, w = innerW + 16, h = 40 }, view.empty, 14, rgb(LOOK.panelText), z + 1, false)
-		e.LayoutOrder = 1
-		e.Size = UDim2.fromOffset(innerW + 16, 40)
-		return box
+	-- rows and size come from RecipeTray.headerRows (the same function Engine/RecipesTabLayout and its tests use): padded, 15 px text, the empty line INSIDE the panel
+	local rows = Rules.headerRows(view, math.min(width, Rules.CARD_MAX_W))
+	label(head, "Title", rows.title, view.title, Rules.HEAD_TITLE_SIZE, rgb(LOOK.panelText), z + 1, true)
+	label(head, "Explain", rows.explain, view.explain, Rules.HEAD_TEXT, rgb(LOOK.panelText), z + 1, false)
+	label(head, "Last", rows.last, view.last, Rules.HEAD_TEXT, rgb(LOOK.cardDim), z + 1, false)
+	if view.empty and rows.empty then
+		label(head, "Empty", rows.empty, view.empty, Rules.HEAD_TEXT, rgb(LOOK.panelText), z + 1, false)
 	end
+	head.Size = UDim2.fromOffset(rows.w, rows.h)
+	if view.empty then return box end
 
 	for i, card in ipairs(view.cards) do
 		local L = Rules.cardLayout(width, card.effect)

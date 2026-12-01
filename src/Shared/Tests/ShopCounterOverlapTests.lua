@@ -103,4 +103,6 @@ table.insert(tests, { name = "Counter: on short wide windows the Patron cards an
 	end
 end })
 
+for _, t in ipairs(require(script.Parent.RecipesTabTests)) do table.insert(tests, t) end -- My Recipes tab layout
+
 return tests

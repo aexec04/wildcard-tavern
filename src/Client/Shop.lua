@@ -421,7 +421,7 @@ return function(deps)
 		shopTabBarLayout.Padding = UDim.new(0, 8)
 		shopTabBarLayout.Parent = shopTabBar
 
-		-- "Recipe box: n/m" chip on the same row as the tabs (filled in by rebuildMyRecipesTab)
+		-- "Recipe box: n/m" chip: placed by rebuildMyRecipesTab on its own row under the banner (Engine/RecipesTabLayout)
 		do
 			local chip = Instance.new("TextLabel")
 			chip.Name = "RecipeBoxChip"
@@ -1894,7 +1894,16 @@ return function(deps)
 		end
 	end
 
-	local function rebuildMyRecipesTab(state)
+	local lastRecipesState, recipesResizeBound = nil, false
+	local rebuildMyRecipesTab
+	function rebuildMyRecipesTab(state)
+		lastRecipesState = state
+		if not recipesResizeBound then -- a resized window re-lays the chip, panel and list from the same layout function
+			recipesResizeBound = true
+			shopFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+				if shopMyRecipesListFrame.Visible and lastRecipesState then rebuildMyRecipesTab(lastRecipesState) end
+			end)
+		end
 		clearTab(shopMyRecipesListFrame)
 		padForStage(shopMyRecipesListFrame)
 
@@ -1908,10 +1917,34 @@ return function(deps)
 		local heldCount = #inventories.house + #inventories.menu + #inventories.secret
 		local recipeSlotLimit = (state and state.recipeSlotLimit) or heldCount
 		local boxIsFull = heldCount >= recipeSlotLimit
+		local RT = require(Engine:WaitForChild("RecipeTray"))
+		local recipeView = RT.view(state, { mode = (state and state.pendingPack) and "pack" or "shop" })
+		local chipText = string.format("Recipe box: %d/%d%s", heldCount, recipeSlotLimit, boxIsFull and " (full)" or "")
+		-- ONE layout (Engine/RecipesTabLayout) places the chip, the info panel and the list: below the Next boss banner and the Tips plate
+		local recipeLayout
+		do
+			local okL, resL = pcall(function()
+				if shopStage then return shopStage.recipesLayout(recipeView, chipText) end
+				local sz = shopFrame.AbsoluteSize
+				if sz.X < 1 or sz.Y < 1 then return nil end
+				return require(Engine:WaitForChild("RecipesTabLayout")).compute(sz.X, sz.Y, recipeView, { chipText = chipText, noMarlo = true, room = false })
+			end)
+			if okL then recipeLayout = resL end
+		end
 		local chip = shopFrame:FindFirstChild("RecipeBoxChip")
 		if chip then
-			chip.Text = string.format("Recipe box: %d/%d%s", heldCount, recipeSlotLimit, boxIsFull and " (full)" or "")
+			chip.Text = chipText
 			chip.TextColor3 = boxIsFull and Color3.fromRGB(255, 150, 120) or Color3.fromRGB(255, 214, 130)
+			chip.TextWrapped = true
+			if recipeLayout then
+				chip.AnchorPoint = Vector2.new(0, 0)
+				chip.Position = UDim2.fromOffset(recipeLayout.chip.x, recipeLayout.chip.y)
+				chip.Size = UDim2.fromOffset(recipeLayout.chip.w, recipeLayout.chip.h)
+				-- the list (and its info panel) starts under the chip row; the content area sits at (10, 84) on the Counter
+				local top = recipeLayout.panel.y - 84
+				shopMyRecipesListFrame.Position = UDim2.fromOffset(0, top)
+				shopMyRecipesListFrame.Size = UDim2.new(1, 0, 1, -top)
+			end
 		end
 
 		-- If the recipe we're mid-targeting is gone from its inventory, close the stale picker.
@@ -1931,10 +1964,9 @@ return function(deps)
 		-- One clear card per Recipe (Client/RecipeCards): icon, name, plain effect, Use and Sell at 44 px, "Recipes 2/2" and what Recipes are
 		-- (Engine/RecipeTray.view). A Recipe that needs cards opens the card picker; the others ask first. Sell asks first too.
 		do
-			local RT = require(Engine:WaitForChild("RecipeTray"))
-			local listW = (shopStage and shopStage.tabWidth() or 0) - 28
-			if listW < 188 then listW = math.max(188, shopMyRecipesListFrame.AbsoluteSize.X - 28) end
-			require(script.Parent.RecipeCards).build(shopMyRecipesListFrame, RT.view(state, { mode = (state and state.pendingPack) and "pack" or "shop" }), {
+			local listW = recipeLayout and recipeLayout.listW or ((shopStage and shopStage.tabWidth() or 0) - 14)
+			if listW < 188 then listW = math.max(188, shopMyRecipesListFrame.AbsoluteSize.X - 14) end
+			require(script.Parent.RecipeCards).build(shopMyRecipesListFrame, recipeView, {
 				Rules = RT, width = listW, z = 7, order = 1, playClick = function() playClickSfx(0.4) end,
 				onUse = function(card)
 					local recipe

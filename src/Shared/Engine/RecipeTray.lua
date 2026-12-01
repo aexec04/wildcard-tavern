@@ -195,4 +195,41 @@ function RecipeTray.cardLayout(W, effect)
 	}
 end
 
+-- ---------------------------------------------------------------------------------------------------------------------------------
+-- THE INFO PANEL above the cards (Client/RecipeCards draws it; Engine/RecipesTabLayout places it). Padded 12 px, text 15 px or more, and the
+-- empty line sits INSIDE the panel. One function sizes it for the live UI and for the layout tests.
+--   RecipeTray.headerRows(view, w) -> { w, h, title, explain, last, empty } rects (empty only when view.empty) inside a panel w px wide
+RecipeTray.HEAD_TEXT, RecipeTray.HEAD_LINE_H, RecipeTray.HEAD_CHAR_W = 15, 20, 8.5
+RecipeTray.HEAD_TITLE_SIZE, RecipeTray.HEAD_TITLE_H, RecipeTray.HEAD_PAD = 18, 26, 12
+
+-- number of lines `text` takes in a column w px wide (greedy word wrap at HEAD_CHAR_W px a character)
+function RecipeTray.wrapLines(text, w)
+	local per, n, cur = math.max(1, math.floor(w / RecipeTray.HEAD_CHAR_W)), 1, 0
+	for word in tostring(text or ""):gmatch("%S+") do
+		local len = #word
+		if cur == 0 then cur = len elseif cur + 1 + len <= per then cur = cur + 1 + len else n, cur = n + 1, len end
+		if len > per then n = n + math.ceil(len / per) - 1 end
+	end
+	return n
+end
+
+function RecipeTray.headerRows(view, w)
+	local pad, gap, lineH = RecipeTray.HEAD_PAD, 6, RecipeTray.HEAD_LINE_H
+	local inner = math.max(w - 2 * pad, 60)
+	local y = pad
+	local rows = { title = { x = pad, y = y, w = inner, h = RecipeTray.HEAD_TITLE_H } }
+	y = y + RecipeTray.HEAD_TITLE_H + gap
+	rows.explain = { x = pad, y = y, w = inner, h = RecipeTray.wrapLines(view.explain, inner) * lineH }
+	y = y + rows.explain.h + gap
+	rows.last = { x = pad, y = y, w = inner, h = RecipeTray.wrapLines(view.last, inner) * lineH }
+	y = y + rows.last.h
+	if view.empty then
+		y = y + gap + 4
+		rows.empty = { x = pad, y = y, w = inner, h = RecipeTray.wrapLines(view.empty, inner) * lineH }
+		y = y + rows.empty.h
+	end
+	rows.w, rows.h = w, y + pad
+	return rows
+end
+
 return RecipeTray
