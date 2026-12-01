@@ -292,6 +292,7 @@ function StatsRoom.new(ctx)
 		-- shelves: a gold title and the value in cream, wrapping on up to two lines each (whole text, no dots)
 		for i, sh in ipairs(c.shelves) do
 			local r = placed.shelves[i]
+			if r and room.shelfPlates then plate(layer, r, "wood") end -- the crop removed the painted niches: a wood plate holds the words instead
 			if r then
 				local titleSize = r.w >= 110 and 17 or 15 -- slightly larger titles where the niche is wide enough, 15 in the narrowest
 				local titleH = titleSize + 4 -- titles are one short line; the value takes up to three
@@ -312,12 +313,30 @@ function StatsRoom.new(ctx)
 		local area = { x = 0, y = Layout.TOP, w = rect.w, h = rect.h - Layout.TOP - Layout.BOTTOM }
 		local p = scene.id and Layout.place(area.w, area.h + Layout.BOTTOM) or nil -- the painting fills the footer strip too
 		local desk = p ~= nil and p.ok
+		-- a window wider than the desk: ONE picture cover fitted over the whole panel (no smaller copy on a dimmed bigger one); the slots go through it
+		local cover = nil
+		if desk then
+			local ah = area.h + Layout.BOTTOM
+			local gap = p.image.x > 0.5 or p.image.x + p.image.w < area.w - 0.5 or p.image.y > 0.5 or p.image.y + p.image.h < ah - 0.5
+			if gap then
+				local c = Layout.cover(rect.w, rect.h)
+				if c.ok then cover = c else desk = false end
+			end
+		end
 		-- the page is ALWAYS the painted room: the desk where the picture keeps its props under the pages, else the same picture cover fitted
 		-- behind a scrolling column of painted plates (Layout.column), so a phone or a tablet never gets a flat page
 		room.column = not desk
 		room.on = true
 		placed = nil
-		if desk then
+		if cover then
+			placed = cover
+			room.shelfPlates = cover.shelfPlates
+			FullScreen.setRect(ctx.panel, UDim2.new(0, rect.w, 0, rect.h), UDim2.new(0, rect.x, 0.5, 0))
+			scene.showCover({ x = 0, y = 0, w = rect.w, h = rect.h }, cover.image)
+			p = { image = cover.image, plaques = cover.plaques, pages = cover.pages, shelves = cover.shelves }
+			p.image = { x = cover.image.x, y = cover.image.y - Layout.TOP, w = cover.image.w, h = cover.image.h } -- the lights add TOP below
+		elseif desk then
+			room.shelfPlates = false
 			placed = p
 			for _, group in ipairs({ p.plaques, p.pages, p.shelves }) do
 				for _, r in ipairs(group) do r.y = r.y + Layout.TOP end
@@ -335,6 +354,7 @@ function StatsRoom.new(ctx)
 		ctx.panel.BackgroundTransparency = 0
 		if ctx.backdrop then ctx.backdrop.BackgroundTransparency = 0.2 end
 		layer.Visible = room.on
+		desk = desk or cover ~= nil
 		lights.place(desk and { x = p.image.x, y = p.image.y + Layout.TOP, w = p.image.w, h = p.image.h } or nil)
 		do local sh = ctx.panel.Parent and ctx.panel.Parent:FindFirstChild("Shadow"); if sh then sh.Visible = not room.on end -- the sibling drop shadow keeps the plain size and showed as a stray lighter rectangle behind the room
 		end

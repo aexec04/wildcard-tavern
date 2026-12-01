@@ -31,7 +31,7 @@ local PLAQUE = { x = 1108, y = 868, w = 380, h = 74 }
 local DETAIL = { x = 420, y = 790, w = 650, h = 190 }
 
 -- smallest sizes (px) at which text stays readable (nothing under 14)
-M.MIN = { tab = { 130, 40 }, cubby = { 80, 88 }, mirror = { 96, 200 }, detail = { 272, 110 } }
+M.MIN = { tab = { 100, 30 }, cubby = { 56, 70 }, mirror = { 80, 160 }, detail = { 240, 96 } } -- the painted room is kept down to about half size (a short wide window); only a phone is below it
 
 -- the arched glass as two pieces in the mirror's own pixels: a circle of diameter w on top and a rectangle below its centre line
 function M.arch(mirror)
@@ -110,9 +110,9 @@ end
 -- 34 px box cut the second line and drew dots) and, when the cubby is tall enough, a one-line status
 function M.cell(w, h)
 	local tagH = 18
-	local nameH = 38
+	local nameH = h >= 90 and 38 or 34 -- two 15 px lines need 34 px at the least
 	local showTag = h >= 112
-	local med = math.max(28, math.min(68, h - (6 + 4 + nameH + 4 + (showTag and (tagH + 2) or 0))))
+	local med = math.max(22, math.min(68, h - (6 + 4 + nameH + 4 + (showTag and (tagH + 2) or 0))))
 	return { med = med, nameH = nameH, tagH = tagH, showTag = showTag, w = w, h = h, lines = 2 }
 end
 

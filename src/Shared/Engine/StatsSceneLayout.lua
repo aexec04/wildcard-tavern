@@ -47,6 +47,48 @@ function M.place(areaW, areaH)
 	return p
 end
 
+-- ONE cover-fitted picture for a window wider than the desk (no second smaller copy): the square room picture fills the whole panel
+-- (w x h, title strip and footer included), cropped top and bottom, anchored so the three plaques sit just under the title strip. Every slot
+-- goes through that same transform. A slot the crop removes (the six shelves on a wide window) becomes a wood plate in a strip above the footer
+-- and the pages end above that strip; a page the crop would leave too short makes ok false (the caller keeps the column).
+-- cover(w, h) -> { ok, image = { x, y, w, h }, scale, plaques, pages, shelves, shelfPlates, areaW, areaH }, rects in the panel's pixels
+M.PLATE_H = 84
+function M.cover(w, h)
+	local D = M.DEF
+	local s = math.max(w / D.w, h / D.h)
+	local iw, ih = D.w * s, D.h * s
+	local ix = (w - iw) / 2
+	local T = math.max(0, math.min(150 - (M.TOP + 4) / s, D.h - h / s)) -- the picture row shown at the panel top
+	local iy = -T * s
+	local out = { image = { x = ix, y = iy, w = iw, h = ih }, scale = s, areaW = w, areaH = h, plaques = {}, pages = {}, shelves = {}, ok = true }
+	local function map(r) return { x = math.floor(ix + r[1] * s), y = math.floor(iy + r[2] * s), w = math.floor(r[3] * s), h = math.floor(r[4] * s) } end
+	for i, r in ipairs(D.groups.plaques) do out.plaques[i] = map(r) end
+	for i, r in ipairs(D.groups.pages) do out.pages[i] = map(r) end
+	for i, r in ipairs(D.groups.shelves) do out.shelves[i] = map(r) end
+	local usableBottom = h - M.BOTTOM
+	local last = out.shelves[#out.shelves]
+	out.shelfPlates = last.y + last.h > usableBottom - 4
+	local pageBottom = usableBottom - 4
+	if out.shelfPlates then
+		local left, right = out.pages[1].x, out.pages[2].x + out.pages[2].w
+		local gap = 8
+		local pw = math.floor((right - left - 5 * gap) / 6)
+		local top = usableBottom - 8 - M.PLATE_H
+		for i = 1, 6 do out.shelves[i] = { x = left + (i - 1) * (pw + gap), y = top, w = pw, h = M.PLATE_H } end
+		pageBottom = top - 6
+	end
+	for _, pg in ipairs(out.pages) do
+		pg.h = math.min(pg.h, pageBottom - pg.y)
+		if pg.h < D.min.pages[2] or pg.w < D.min.pages[1] then out.ok = false end
+	end
+	for _, pl in ipairs(out.plaques) do
+		if pl.w < D.min.plaques[1] or pl.h < D.min.plaques[2] or pl.y < M.TOP then out.ok = false end
+	end
+	for _, sh in ipairs(out.shelves) do if sh.w < D.min.shelves[1] or sh.h < D.min.shelves[2] then out.ok = false end end
+	if out.shelves[1].x < 0 or out.shelves[6].x + out.shelves[6].w > w or out.plaques[1].x < 0 or out.plaques[3].x + out.plaques[3].w > w then out.ok = false end
+	return out
+end
+
 -- The desk: the picture is square, so the panel is only as wide as it needs (about 1.3 times the body height) and sits centred in the
 -- space right of the HUD sidebar (Engine/LedgerPages.panelRect); the dim backdrop shows at the sides.
 function M.panel(vpX, vpY)

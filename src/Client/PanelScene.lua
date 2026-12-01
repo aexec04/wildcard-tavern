@@ -8,6 +8,7 @@
 	scene.show(areaRect, placed)   areaRect = { x, y, w, h } in the panel; placed = PanelSceneLayout.place result; draws picture and edges
 	scene.showBackdrop(areaRect)   the fallback for a window the room's props do not fit: the SAME room picture cover fitted (Crop, dimmed) over the whole
 	                               area on the painted wall, no props and no vignette; the page lays its content over it on painted plates
+	scene.showCover(areaRect, pictureRect)   ONE picture: the room cover fitted over the whole area (no surround copy, no fade); pages map their slots through the same rect
 	scene.hide()
 ]]
 
@@ -222,6 +223,22 @@ function PanelScene.new(panel, opts)
 		picture.Visible = false
 		picture.Image = ""
 		surround.Visible = id ~= nil
+		holder.Visible = true
+	end
+
+	-- ONE picture only: the room cover fitted over the whole area (rect = { x, y, w, h } of the picture, wider or taller than the area; the holder
+	-- clips it). No surround copy, no faded inner picture, so the room is never drawn twice at two scales.
+	function scene.showCover(area, rect)
+		holder.Position, holder.Size = UDim2.fromOffset(area.x, area.y), UDim2.fromOffset(area.w, area.h + OVERSHOOT)
+		for _, ch in ipairs(holder:GetChildren()) do
+			if ch ~= picture and ch ~= wall and ch ~= surround and not ch:IsA("UICorner") then ch:Destroy() end
+		end
+		sideFade(picture, nil)
+		surround.Visible = false
+		picture.Image = id or ""
+		picture.ImageColor3 = Color3.fromRGB(255, 255, 255)
+		picture.Position, picture.Size = UDim2.fromOffset(rect.x, rect.y), UDim2.fromOffset(rect.w, rect.h)
+		picture.Visible = true
 		holder.Visible = true
 	end
 
