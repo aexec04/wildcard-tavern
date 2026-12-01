@@ -393,6 +393,7 @@ function M.install(deps)
 		end
 		for c in pairs(hiddenDeck) do c.Visible = true end
 		hiddenDeck = {}
+		if deps.deckWidget then require(script.Parent.DeckHitFX).release(deps.deckWidget) end
 		if sortHost and sortHost.Parent then
 			local sf = sortHost
 			sortHost = nil
@@ -688,9 +689,9 @@ function M.install(deps)
 		if dw then
 			place(dw, r.deck)
 			dw.AnchorPoint = Vector2.new(0, 0)
-			local hit = Layout.deckHit(r) -- the click catcher also covers the count plate, so either opens the deck viewer
+			local hit = Layout.deckHit(r, size.X, size.Y) -- the click catcher covers the whole pile picture AND the count plate, so either opens the deck viewer
 			local cc = dw:FindFirstChild("ClickCatcher")
-			if cc then cc.Size = UDim2.fromOffset(hit.w, hit.h); cc.Position = UDim2.fromOffset(hit.x - r.deck.x, hit.y - r.deck.y) end
+			if cc then require(script.Parent.DeckHitFX).place(dw, cc, deckImg, hit, r.deck) end
 			dw.ClipsDescendants = false
 			dw.BackgroundTransparency = 1
 			for _, c in ipairs(dw:GetChildren()) do

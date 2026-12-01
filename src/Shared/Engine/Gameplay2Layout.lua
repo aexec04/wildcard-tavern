@@ -306,10 +306,33 @@ function M.trayPanel(r)
 	return box(x0, y0, (r.traySell.x + r.traySell.w + 6) - x0, last.y + last.h + 4 - y0)
 end
 
--- The deck viewer opens from the book AND its count plate: one click rect from the top of the book to the bottom of the plate.
-function M.deckHit(r)
-	local top, bottom = r.deck.y, r.deckCount.y + r.deckCount.h
-	return { x = math.min(r.deck.x, r.deckCount.x), y = top, w = math.max(r.deck.x + r.deck.w, r.deckCount.x + r.deckCount.w) - math.min(r.deck.x, r.deckCount.x), h = bottom - top }
+-- The deck viewer opens from the whole painted pile (the picture, not only its opaque core) AND the "Deck 44 / 52" plate: one
+-- click rect from the top of the picture to the bottom of the plate. It is at least DECK_HIT_MIN square (phones), never smaller
+-- than the picture, and stays on screen when w and h are given (the fan ends 24 px before the pile, so the cards never reach it).
+M.DECK_HIT_MIN = 96
+function M.deckHit(r, w, h)
+	local CT = require(script.Parent:WaitForChild("ConceptTLayout"))
+	local pic = CT.deckPicture(r.deck)
+	local x0 = math.min(pic.x, r.deckCount.x)
+	local y0 = math.min(pic.y, r.deckCount.y)
+	local x1 = math.max(pic.x + pic.w, r.deckCount.x + r.deckCount.w)
+	local y1 = math.max(pic.y + pic.h, r.deckCount.y + r.deckCount.h)
+	if x1 - x0 < M.DECK_HIT_MIN then local c = (x0 + x1) / 2; x0, x1 = c - M.DECK_HIT_MIN / 2, c + M.DECK_HIT_MIN / 2 end
+	if y1 - y0 < M.DECK_HIT_MIN then local c = (y0 + y1) / 2; y0, y1 = c - M.DECK_HIT_MIN / 2, c + M.DECK_HIT_MIN / 2 end
+	if w and h then
+		if x1 > w then x0, x1 = x0 - (x1 - w), w end
+		if y1 > h then y0, y1 = y0 - (y1 - h), h end
+		x0, y0 = math.max(0, x0), math.max(0, y0)
+	end
+	x0, y0, x1, y1 = round(x0), round(y0), round(x1), round(y1)
+	return { x = x0, y = y0, w = x1 - x0, h = y1 - y0 }
+end
+
+-- The deck tap rect at any window size: the table's rect where the v2 table is up, otherwise the old widget's own box
+-- (124 x 195 anchored 20 px from the right and 84 px from the bottom, Client/DeckWidget), so a portrait phone has one too.
+function M.deckHitFor(w, h)
+	if M.fits(w, h) then return M.deckHit(M.rects(w, h), w, h) end
+	return { x = w - 20 - 124, y = h - 84 - 195, w = 124, h = 195 }
 end
 
 -- The TARGET CLEARED / NEW BEST banner (56 px tall, centred): the top of the stage, just under the 32 px hand preview strip, so it never
