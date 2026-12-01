@@ -10,6 +10,9 @@
 	  opts.centered  true when the panel's home is the centred AnchorPoint (0.5, 0.5) spot below the tab strip (Daily, Quests, Season); leaving
 	                 the prop puts it back there. A panel with its own placement (Rewards) re-places itself.
 	  opts.limit     the panel's UISizeConstraint (its MaxSize is lifted while the panel fills the prop, put back after)
+	  opts.view      function(W, H) -> { image = {x,y,w,h}, panel = {x,y,w,h} } for a page that is drawn ON the picture with no panel of its own (Daily: tags
+	                 on the hooks). The picture is then placed at `image` (never stretched: the rect keeps the picture's shape; the wall colour fills any
+	                 rest) and the panel is the transparent container at `panel`; the room is always the attached look, never "fill".
 	room.fit(W, H, want) -> rect or nil   Call it from the panel's own sizing code and before popIn. Returns the rect the panel now fills (prop
 	                 mode: the panel's position and size are set, `want` = { w, h } is the page's own size for a natural page, which only moves);
 	                 returns nil when the page keeps its own layout: the room is missing (nothing changes, the old look), or the window crops the
@@ -161,6 +164,19 @@ function StrongboxRoom.attach(backdrop, panel, tab, opts)
 		local id = ContentArt.getImageId("strongbox_scenes", def.key)
 		if not id then room.hide() return nil end
 		if not holder then build(id) end
+		if opts.view then
+			local v = opts.view(W, H)
+			show("prop")
+			picture.AnchorPoint = Vector2.new(0, 0)
+			picture.Position = UDim2.fromOffset(v.image.x, v.image.y)
+			picture.Size = UDim2.fromOffset(v.image.w, v.image.h)
+			panel.AnchorPoint = Vector2.new(0, 0)
+			panel.Position = UDim2.fromOffset(v.panel.x, v.panel.y)
+			panel.Size = UDim2.fromOffset(v.panel.w, v.panel.h)
+			panel:SetAttribute("TabShifted", true)
+			moved = true
+			return v.panel
+		end
 		local placed = Layout.place(tab, W, H, want)
 		if not placed or placed.mode ~= "prop" then
 			show("fill")

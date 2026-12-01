@@ -43141,7 +43141,7 @@ table.insert(tests, { name = "Leaderboards, Quests and Daily Rewards rows take t
 		local src = f:read("*a"); f:close()
 		return src
 	end
-	for _, name in ipairs({ "DailyLeaderboard", "QuestsPanel", "DailyRewardsPanel" }) do
+	for _, name in ipairs({ "DailyLeaderboard", "QuestsPanel" }) do -- Daily Rewards is no longer a row list: its tags are neutral parchment on the painted board
 		local src = read(name)
 		if src then expectTrue(src:find("RowSkin", 1, true) ~= nil, name .. " reads the row skin") end
 	end
@@ -45148,7 +45148,7 @@ table.insert(tests, { name = "Season and Daily Rewards rings and claim glows use
 	expectTrue(season:find("Kit.ringColor(Color3.fromRGB(255, 214, 90))", 1, true) ~= nil, "Season current tier ring uses the set accent")
 	expectTrue(daily:find("ringColor(GOLD)", 1, true) ~= nil, "Daily Rewards today ring uses the set accent")
 	expectTrue(season:find("TextColor3 = markInk, Text = \"Now\"", 1, true) ~= nil and season:find(" or MARK_INK", 1, true) ~= nil and season:find("MARK_INK = Color3.fromRGB(110, 70, 10)", 1, true) ~= nil, "Season Now tag keeps its classic text colour (now 5 to 1), a set paper swaps in the 7:1 ink")
-	expectTrue(daily:find("skin and skin.ink or INK", 1, true) ~= nil, "Daily text is dark ink on classic parchment and the set ink on a set row")
+	expectTrue(daily:find("TextColor3 = INK", 1, true) ~= nil and daily:find("PAPER = Color3.fromRGB(238, 222, 186)", 1, true) ~= nil, "Daily tag text is dark ink on the neutral parchment")
 end })
 
 table.insert(tests, { name = "Menu wordmark takes the Card Set accent, 7:1 against its outline on every set, classic untouched, no layout change", fn = function()
@@ -45229,7 +45229,7 @@ table.insert(tests, { name = "Popup title band follows the Card Set accent, crea
 	if not f then return end
 	local src = f:read("*a"); f:close()
 	expectTrue(src:find("CS.titleBandOf(", 1, true) ~= nil and src:find("band.Visible = false", 1, true) ~= nil, "band asks the pure rule and hides for classic")
-	for _, name in ipairs({ "DailyRewardsPanel", "QuestsPanel", "SeasonPanel", "MusicPanel", "HowToPlay" }) do
+	for _, name in ipairs({ "QuestsPanel", "SeasonPanel", "MusicPanel", "HowToPlay" }) do -- Daily Rewards is the painted board now: no panel, so no title band
 		local g = io.open("src/Client/" .. name .. ".lua", "r")
 		if g then
 			local s = g:read("*a"); g:close()

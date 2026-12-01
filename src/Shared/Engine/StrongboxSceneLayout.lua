@@ -42,7 +42,9 @@ M.TABS = {
 	-- the bar calendar wall: the wide day board with seven slots
 	-- measured on the painted picture (1536x1024): the brass-trimmed board spans x 360..1176, y 280..680 (the prompt asked for 0.12..0.88 / 0.28..0.76, the
 	-- art came out narrower and shorter, so the panel hung off the board and read as a second picture)
-	daily = { key = "strongbox_daily", content = { 0.234, 0.273, 0.766, 0.664 }, min = { 340, 320 }, max = { 1100, 560 } },
+	-- The Daily page has no panel any more: its tags hang from the board's hooks (Engine/DailyBoardLayout holds the measured hook and slot positions),
+	-- so its container is fully transparent (scrim 1) and `content` is only the board's outline.
+	daily = { key = "strongbox_daily", content = { 0.234, 0.273, 0.766, 0.664 }, min = { 340, 320 }, max = { 1100, 560 }, scrim = 1 },
 	-- the notice board: the cork board with three pinned parchment notices
 	-- measured: the cork inside the wood frame spans x 450..1130, y 170..770 (the three parchment notices sit inside it); the panel covers the whole cork with a
 	-- nearly solid plate (scrim) so no pale notice shows between or below the cards and no word sits half on the prop edge
