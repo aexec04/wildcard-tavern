@@ -16,7 +16,12 @@ M.CARD_W, M.CARD_H, M.MAX_FIT, M.MIN_FIT = 340, 620, 1.25, 0.4
 M.ROW_TOP, M.ROW_SIDE, M.ROW_BOTTOM = 104, 20, 72
 M.ROW_TOP_FULL = 132 -- full size windows: the header is the title, the subtitle and the 48 px strip under it (Engine/RoundStripLayout); compact windows keep ROW_TOP, their strip is one button beside the title -- 72 bottom keeps the 48 px Daily strip (12 px margin, 8 px gap) clear of the cards
 M.STRIP_RESERVE = 68 -- the band the tooltip also stays out of
-M.SELECT_H, M.SKIP_H, M.TARGET_H, M.EDGE = 44, 50, 36, 10 -- SKIP_H is Engine/SkipPlate.HEIGHT
+-- The card foot is ONE dark panel: the round name (22 px), ONE Target line (a chip icon and "Target 1,001"), the big gold Select button and a small
+-- text button "Skip for <Tag>" under it. SKIP_H is the 44 px tap target of that small text button (its look is only the words).
+M.SELECT_H, M.SKIP_H, M.TARGET_H, M.EDGE = 48, 44, 30, 10
+M.SKIP_GAP, M.TARGET_GAP, M.NAME_H, M.RULE_H, M.BLOCK_GAP = 4, 8, 28, 38, 2 -- gaps between the foot rows; the name row (22 px text); the Boss rule block (one icon, two 15 px lines at most)
+M.RIBBON_W, M.RIBBON_H, M.STAMP, M.CORNER = 136, 26, 32, 8 -- the status ribbon (top left) and the cleared / locked stamp (top right), both fully INSIDE the card
+M.HOVER_FX = 1.03 -- the most a hovered card grows (Client/RoundSelectFX); none in Calm mode. Compact rows keep this much room so the grown card stays on screen and un-clipped
 M.TIPS_W, M.TIPS_H, M.TIPS_RIGHT, M.TIPS_TOP = 150, 34, 20, 18
 M.TIP_GAP = 8
 
@@ -46,7 +51,7 @@ function M.isPhone(w, h) return h < M.PHONE_BELOW or (w ~= nil and w < M.NARROW_
 M.MAX_FIT_BIG = 3.0 -- the largest UIScale of a full card (a 3840x2160 window needs about 3)
 M.CH_MAX = 780 -- the tallest a full card grows (unscaled px)
 M.CW_MAX = 440 -- the widest a full card grows on an ultra wide window
-M.HOVER = 1.05 -- headroom for the 1.04x hovered card
+M.HOVER = 1.05 -- headroom for the hovered card (it grows 1.03 at most)
 
 local function fullMetrics(w, h)
 	local rowW, rowH = w - 2 * M.ROW_SIDE, h - M.ROW_TOP_FULL - M.ROW_BOTTOM
@@ -80,7 +85,7 @@ function M.metrics(w, h)
 		if hs >= M.READ_SCALE then s, scrolls = M.READ_SCALE, true end
 	end
 	-- the card grows taller (not wider) to fill the free row height, so the art keeps its room; the plates stay real size
-	local tall = short and M.CH_C or math.max(M.CH_C, math.min(M.CH_MAX_C, math.floor(rowH / s))) -- phones keep the short card: the Daily strip sits low there
+	local tall = short and M.CH_C or math.max(M.CH_C, math.min(M.CH_MAX_C, math.floor(((rowH - 8) / M.HOVER) / s))) -- the card leaves the same 5 percent CardFit.scale reserves, so a hovered card (it was filling the whole row height and grew into the row edge and the Daily strip) stays whole; phones keep the short card: the Daily strip sits low there
 	local gap = CardFit.padding(s, M.CW_C)
 	if scrolls and M.CW_C * s * CardFit.COUNT + gap * (CardFit.COUNT - 1) <= rowW then scrolls = false end -- full size cards just fit: a centred row, nothing to swipe
 	return { compact = true, cardW = M.CW_C, cardH = tall, rowTop = top, cardTop = top, rowBottom = bottom, scale = s, scrolls = scrolls,
@@ -93,6 +98,29 @@ end
 
 local function rect(x, y, w, h) return { x = x, y = y, w = w, h = h } end
 
+-- The rows of the card foot as card-relative px (unscaled), measured UP from the card bottom: { bottom = gap under the row, h = row height }.
+-- The Skip, Select and Target rows are the same on all three cards (so Targets line up); the name row sits above Target, and the Boss card
+-- puts its rule block between Target and the name. Client/RoundSelect positions its Instances from these numbers.
+function M.offsets(isBoss)
+	local skip = { bottom = M.EDGE, h = M.SKIP_H }
+	local select = { bottom = skip.bottom + skip.h + M.SKIP_GAP, h = M.SELECT_H }
+	local target = { bottom = select.bottom + select.h + M.TARGET_GAP, h = M.TARGET_H }
+	local top = target.bottom + target.h + M.BLOCK_GAP
+	local rule
+	if isBoss then
+		rule = { bottom = top, h = M.RULE_H }
+		top = rule.bottom + rule.h + M.BLOCK_GAP
+	end
+	local name = { bottom = top, h = M.NAME_H }
+	return { skip = skip, select = select, target = target, rule = rule, name = name, top = name.bottom + name.h }
+end
+
+-- A rect grown about its centre by k (the hovered card).
+function M.grown(r, k)
+	local w, h = r.w * k, r.h * k
+	return rect(r.x - (w - r.w) / 2, r.y - (h - r.h) / 2, w, h)
+end
+
 function M.rects(w, h, hasSkip)
 	local m = M.metrics(w, h)
 	local s, rowTop = m.scale, m.cardTop
@@ -103,11 +131,18 @@ function M.rects(w, h, hasSkip)
 	for i = 1, CardFit.COUNT do
 		local x, bottom = x0 + (i - 1) * (cw + gap), rowTop + ch
 		local inner = cw - 2 * M.EDGE * s
+		local o = M.offsets(i == CardFit.COUNT)
+		local function row(r, inset) return rect(x + (inset or M.EDGE) * s, bottom - (r.bottom + r.h) * s, cw - 2 * (inset or M.EDGE) * s, r.h * s) end
 		out.cards[i] = {
 			panel = rect(x, rowTop, cw, ch),
-			select = rect(x + M.EDGE * s, bottom - (M.EDGE + M.SKIP_H + 6 + M.SELECT_H) * s, inner, M.SELECT_H * s),
-			skip = hasSkip and rect(x + M.EDGE * s, bottom - (M.EDGE + M.SKIP_H) * s, inner, M.SKIP_H * s) or nil,
-			target = rect(x + M.EDGE * s, bottom - (M.EDGE + M.SKIP_H + 6 + M.SELECT_H + 8 + M.TARGET_H) * s, inner, M.TARGET_H * s),
+			select = row(o.select),
+			skip = hasSkip and row(o.skip) or nil,
+			target = row(o.target),
+			name = row(o.name),
+			rule = o.rule and row(o.rule) or nil,
+			ribbon = rect(x + M.CORNER * s, rowTop + M.CORNER * s, M.RIBBON_W * s, M.RIBBON_H * s),
+			stamp = rect(x + cw - (M.CORNER + M.STAMP) * s, rowTop + M.CORNER * s, M.STAMP * s, M.STAMP * s),
+			stackTop = bottom - o.top * s, -- the top of the foot: the painted scene shows above this line
 		}
 	end
 	out.tips = rect(w - M.TIPS_RIGHT - M.TIPS_W, (m.compact and M.isPhone(w, h)) and M.TIPS_TOP_PHONE or M.TIPS_TOP, M.TIPS_W, M.TIPS_H)

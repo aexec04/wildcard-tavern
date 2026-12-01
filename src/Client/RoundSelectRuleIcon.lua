@@ -1,37 +1,57 @@
 --[[
 	Client/RoundSelectRuleIcon.lua
-	Round Select Boss card rule line and label lift. The card already shows the boss painted picture, so the name plate carries no
-	small badge: the name stays centred on its plate.
-	RoundSelectRuleIcon.update(entry, bossId or nil);  RoundSelectRuleIcon.lift(entry, bannedCard, cardWNow, cardW)
+	Round Select Boss card rule line: the rule's painted icon (Engine/BossRuleIconArt, ContentArt "boss_rule_icons") sits at the left of the
+	rule words in the same row; with no picture the words take the whole row.
+	RoundSelectRuleIcon.update(entry, bossId or nil)
+	RoundSelectRuleIcon.lift(entry, bannedCard, cardWNow, cardW)   kept for callers: the rows are fixed now (Engine/RoundSelectLayout.offsets), nothing lifts
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local M = {}
+M.ICON = 26
+
+local function iconOf(entry)
+	local icon = entry.ruleIcon
+	if icon and icon.Parent then return icon end
+	icon = Instance.new("ImageLabel")
+	icon.Name = "RuleIcon"
+	icon.AnchorPoint = Vector2.new(0, 0.5)
+	icon.Size = UDim2.new(0, M.ICON, 0, M.ICON)
+	icon.BackgroundTransparency = 1
+	icon.BorderSizePixel = 0
+	icon.ScaleType = Enum.ScaleType.Fit
+	icon.ZIndex = 11
+	icon.Visible = false
+	icon.Parent = entry.panel
+	entry.ruleIcon = icon
+	return icon
+end
+
+-- The rule row: icon at the left edge, the words right of it. Both stay inside the card (the words are the row minus the icon and a 6 px gap).
+local function place(entry, withIcon)
+	local label = entry.bossLabel
+	local icon = iconOf(entry)
+	local row = label.Position.Y.Offset
+	local h = label.Size.Y.Offset
+	icon.Visible = withIcon
+	icon.Position = UDim2.new(0, 10, 1, row - h / 2)
+	label.Size = UDim2.new(1, withIcon and -(20 + M.ICON + 6) or -20, 0, h)
+	label.Position = UDim2.new(0.5, withIcon and (M.ICON + 6) / 2 or 0, 1, row)
+end
 
 -- bossId nil: keep the card text as is (the rule is banned, its id is blank, or Boss Rounds are off)
 function M.update(entry, bossId)
-	if not bossId then return end
-	pcall(function()
-		local Icons = require(ReplicatedStorage.Shared.Engine.BossRuleIcons)
-		local line = Icons.line(bossId)
-		if line ~= "" and not entry.bossLabel.Text:find("^Rule banned") then entry.bossLabel.Text = line end
-	end)
+	local id
+	if bossId then
+		local ok, art = pcall(function() return require(ReplicatedStorage.Shared.Engine.ContentArt).getImageId("boss_rule_icons", bossId) end)
+		id = ok and art or nil
+	end
+	local icon = iconOf(entry)
+	icon.Image = id or ""
+	place(entry, id ~= nil)
 end
 
--- A long rule grows upward: lift the boss name and room labels so nothing is covered or cut.
-function M.lift(entry, bannedCard, cardWNow, cardW)
-	local fit = require(ReplicatedStorage.Shared.Engine.BossRuleFit)
-	local okT, bounds = pcall(function()
-		return game:GetService("TextService"):GetTextSize(entry.bossLabel.Text, entry.bossLabel.TextSize, Enum.Font.Gotham, Vector2.new(cardWNow - 20 - 16, 10000))
-	end)
-	local h = okT and (bounds.Y + fit.PAD) or fit.height(fit.lines(entry.bossLabel.Text, entry.bossLabel.TextSize, cardWNow - 36), entry.bossLabel.TextSize)
-	entry.shiftBase0 = entry.shiftBase0 or { entry.shiftBase[1], entry.shiftBase[2] }
-	local lift = cardWNow < cardW and math.max(0, h - 60) or fit.extra(h) -- the compact card reserves three 14 px lines
-	if bannedCard then -- no rule text: the room plate settles just above the Target plate, an even gap, off the portrait
-		lift = entry.shiftBase0[2] - (entry.shiftBase[5] - 36 - 8)
-	end
-	entry.shiftBase[1], entry.shiftBase[2] = entry.shiftBase0[1] - lift, entry.shiftBase0[2] - lift
-end
+function M.lift() end
 
 return M

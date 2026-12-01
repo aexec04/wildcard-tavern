@@ -323,13 +323,11 @@ return function(deps)
 		roundCorner = roundCorner,
 		isActionPending = function() return actionPending end,
 	})
-	local function bossPlateText(entry, bossName)
-		local room = '<font size="17">' .. ROOM_CONFIGS[ROUNDS_PER_NIGHT].roomName .. '</font>'
-		if cardWNow < CARD_W and bossName then return bossName end -- the compact card is short: the room name rode up under the Up next chip, so only the boss name stays
-		return bossName and (room .. "\n" .. bossName) or room
+	local function bossPlateText(entry, bossName) -- the Boss card's name row: the boss name (the room name when no boss is shown)
+		return bossName or ROOM_CONFIGS[ROUNDS_PER_NIGHT].roomName
 	end
 	local SkipPlate = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("SkipPlate"))
-	local NO_BUTTON_DROP = 106 -- Select (44) + gap (6) + Skip (50) + margins, see the button positions below
+	local RSL = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("RoundSelectLayout"))
 	for round = 1, ROUNDS_PER_NIGHT do
 		local cfg = ROOM_CONFIGS[round]
 		local isBossPanel = (round == ROUNDS_PER_NIGHT)
@@ -361,7 +359,12 @@ return function(deps)
 			-- The Boss card's pulsing glow is driven by RoundSelectFX (paused while hidden).
 		end
 
-		-- Cleared rounds: gold tint over the art and a gold check medal (shown by rebuildRoundSelect).
+		-- ONE dark gradient panel at the foot of the card holds everything the player reads and presses: the round name (22 px), ONE Target line
+		-- with a chip icon, the big gold Select button and a small "Skip for <Tag>" text button. No plates, no nested borders: the only
+		-- border on the card is its outer stroke (polishPanel above). Row positions come from Engine/RoundSelectLayout.offsets.
+		local O = RSL.offsets(isBossPanel)
+
+		-- Cleared rounds: a light gold tint over the art (the stamp below says Cleared).
 		local goldTint = Instance.new("Frame")
 		goldTint.Name = "ClearedTint"
 		goldTint.Size = UDim2.fromScale(1, 1)
@@ -373,28 +376,44 @@ return function(deps)
 		goldTint.ZIndex = 10
 		goldTint.Parent = panel
 		Instance.new("UICorner", goldTint).CornerRadius = UDim.new(0, 14)
+
+		-- Cleared / locked STAMP: a filled disc with a check or a padlock, inside the card's top right corner (no border).
 		local medal = Instance.new("TextLabel")
-		medal.Name = "ClearedMedal"
-		medal.Size = UDim2.new(0, 40, 0, 40)
-		medal.Position = UDim2.new(1, -50, 0, -16) -- on the card edge like the status chip, off the painted face
+		medal.Name = "CardStamp"
+		medal.AnchorPoint = Vector2.new(1, 0)
+		medal.Size = UDim2.new(0, RSL.STAMP, 0, RSL.STAMP)
+		medal.Position = UDim2.new(1, -RSL.CORNER, 0, RSL.CORNER)
 		medal.BackgroundColor3 = Color3.fromRGB(230, 184, 70)
 		medal.Text = "✓"
 		medal.Font = Enum.Font.GothamBold
-		medal.TextSize = 24
+		medal.TextSize = 20
 		medal.TextColor3 = Color3.fromRGB(70, 44, 10)
 		medal.Visible = false
 		medal.ZIndex = 13
 		medal.Parent = panel
 		Instance.new("UICorner", medal).CornerRadius = UDim.new(1, 0)
-		local medalStroke = Instance.new("UIStroke")
-		medalStroke.Color = Color3.fromRGB(255, 240, 180)
-		medalStroke.Thickness = 2
-		medalStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		medalStroke.Parent = medal
+		local padlock = Instance.new("Frame") -- a drawn padlock for a locked card: a body and a shackle of three plain bars, no border
+		padlock.Name = "Padlock"
+		padlock.AnchorPoint = Vector2.new(0.5, 0.5)
+		padlock.Size = UDim2.new(0, 14, 0, 18)
+		padlock.Position = UDim2.new(0.5, 0, 0.5, 0)
+		padlock.BackgroundTransparency = 1
+		padlock.BorderSizePixel = 0
+		padlock.Visible = false
+		padlock.ZIndex = 14
+		padlock.Parent = medal
+		for _, part in ipairs({ { 0, 8, 14, 10, true }, { 2, 2, 3, 7 }, { 9, 2, 3, 7 }, { 2, 0, 10, 3 } }) do
+			local bar = Instance.new("Frame")
+			bar.Position = UDim2.new(0, part[1], 0, part[2])
+			bar.Size = UDim2.new(0, part[3], 0, part[4])
+			bar.BackgroundColor3 = Color3.fromRGB(245, 232, 200)
+			bar.BorderSizePixel = 0
+			bar.ZIndex = 14
+			bar.Parent = padlock
+			if part[5] then Instance.new("UICorner", bar).CornerRadius = UDim.new(0, 3) end
+		end
 
-		-- Scene image: top 280px, full card width, rounded corners.
-		-- For the boss panel this is the boss portrait (set by setBossArt);
-		-- for the other two panels it shows the room's scene art.
+		-- Scene image: the painted scene fills the whole card (the boss portrait on the Boss card, set by setBossArt).
 		local sceneImage = Instance.new("ImageLabel")
 		sceneImage.Name = "SceneImage"
 		sceneImage.Size = UDim2.new(1, 0, 1, 0)
@@ -415,14 +434,12 @@ return function(deps)
 		end
 		roundCorner(sceneImage, 14)
 
-		-- Scrim over the bottom 45% of the card: clear at the top, nearly opaque
-		-- at the bottom, so the art fades into the text area. ONE black frame with
-		-- a UIGradient fade (stacked strips showed as black lines). Never dimmed.
+		-- The dark foot: ONE black frame with a UIGradient fade (clear at its top, nearly opaque under the rows). Never dimmed.
 		local scrim = Instance.new("Frame")
 		scrim.Name = "Scrim"
 		scrim.AnchorPoint = Vector2.new(0, 1)
 		scrim.Position = UDim2.new(0, 0, 1, 0)
-		scrim.Size = UDim2.new(1, 0, 0.45, 0)
+		scrim.Size = UDim2.new(1, 0, 0, O.top + 44)
 		scrim.BackgroundColor3 = Color3.new(0, 0, 0)
 		scrim.BackgroundTransparency = 0
 		scrim.BorderSizePixel = 0
@@ -433,209 +450,182 @@ return function(deps)
 		local scrimGradient = Instance.new("UIGradient")
 		scrimGradient.Rotation = 90
 		local scrimKeys = {}
-		for _, k in ipairs(require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ScrimGradient")).keypoints(16, 0.92, 0.8)) do
+		for _, k in ipairs(require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ScrimGradient")).keypoints(16, 0.94, 0.7)) do
 			scrimKeys[#scrimKeys + 1] = NumberSequenceKeypoint.new(k[1], k[2])
 		end
 		scrimGradient.Transparency = NumberSequence.new(scrimKeys)
 		scrimGradient.Parent = scrim
 
-		-- Status chip overlaid on the top-left of the scene image.
-		-- Shows "You are here" (green) for the current round,
-		-- "Lock Up next" (gray) for future rounds, "Cleared" with a check for completed rounds.
-		-- Parented to sceneImage so it's clipped to the image area.
+		-- STATUS RIBBON ("You are here", "Up next", "Cleared"): fully inside the card's top left corner. It used to ride the card edge 12 px
+		-- above it, inside the row's clip, so the top of its words was cut off.
 		local statusChip = Instance.new("TextLabel")
 		statusChip.Name = "StatusChip"
-		statusChip.Size = UDim2.new(0, 144, 0, 24) -- wide enough for "You are here" at 15 px with its padding
-		statusChip.Position = UDim2.new(0, 10, 0, -12) -- rides the card edge: the painted face (hats, eyes) stays clear
+		statusChip.Size = UDim2.new(0, RSL.RIBBON_W, 0, RSL.RIBBON_H)
+		statusChip.Position = UDim2.new(0, RSL.CORNER, 0, RSL.CORNER)
 		statusChip.BackgroundColor3 = Color3.fromRGB(50, 50, 55)
 		statusChip.BackgroundTransparency = 0
+		statusChip.BorderSizePixel = 0
 		statusChip.Font = Enum.Font.GothamBold
 		statusChip.TextSize = 15
 		statusChip.TextColor3 = Color3.fromRGB(200, 200, 215)
+		statusChip.TextTruncate = Enum.TextTruncate.AtEnd
 		statusChip.Text = ""
 		statusChip.ZIndex = 12
 		statusChip.Visible = false
 		statusChip.Parent = sceneImage
 		roundCorner(statusChip, 6)
 
-		-- Text over a painted portrait always sits on a solid dark parchment plate (4.5:1 or better), never bare on the art.
-		local function plateOn(lbl)
-			lbl.BackgroundColor3 = Color3.fromRGB(30, 22, 16)
-			lbl.BackgroundTransparency = 0.06
+		-- A foot row's label: bare text on the dark foot with a soft dark outline, no plate, no border.
+		local function footText(lbl, size, color)
+			lbl.BackgroundTransparency = 1
 			lbl.BorderSizePixel = 0
-			lbl.TextStrokeTransparency = 1
-			roundCorner(lbl, 8)
-			local edge = Instance.new("UIStroke")
-			edge.Color = Color3.fromRGB(150, 118, 66)
-			edge.Thickness = 1.5
-			edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-			edge.Name = "PlateEdge"
-			edge.Parent = lbl
+			lbl.Font = Enum.Font.GothamBold
+			lbl.TextSize = size
+			lbl.TextColor3 = color
+			lbl.TextStrokeTransparency = 0.4
+			lbl.TextStrokeColor3 = Color3.new(0, 0, 0)
+			lbl.ZIndex = 11
 		end
-		-- Room name: larger accent-colored header just below the scene image.
+		local function footRow(lbl, row, inset)
+			lbl.AnchorPoint = Vector2.new(0.5, 1)
+			lbl.Size = UDim2.new(1, -2 * (inset or RSL.EDGE), 0, row.h)
+			lbl.Position = UDim2.new(0.5, 0, 1, -row.bottom)
+		end
+
+		-- Round name: 22 px (the room name; on the Boss card the boss name).
 		local roomLabel = Instance.new("TextLabel")
 		roomLabel.Name = "RoomLabel"
-		roomLabel.Size = UDim2.new(1, -16, 0, 28)
-		roomLabel.AnchorPoint = Vector2.new(0, 1)
-		roomLabel.Position = UDim2.new(0, 8, 1, isBossPanel and -232 or -180)
-		roomLabel.BackgroundTransparency = 1
-		roomLabel.Font = Enum.Font.GothamBold
-		roomLabel.TextSize = 17
-		roomLabel.TextColor3 = Color3.fromRGB(250, 235, 200)
+		footRow(roomLabel, O.name)
+		footText(roomLabel, 22, Color3.fromRGB(250, 235, 200))
 		roomLabel.TextXAlignment = Enum.TextXAlignment.Center
+		roomLabel.TextTruncate = Enum.TextTruncate.AtEnd
 		roomLabel.Text = cfg.roomName
-		roomLabel.ZIndex = 11
-		roomLabel.TextStrokeTransparency = 0.3
-		roomLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
 		roomLabel.Parent = panel
-		plateOn(roomLabel)
 
-		-- Boss name: large gold text, boss panel only (y=324).
+		-- Boss card only: the boss name takes the name row (the room label hides).
 		local bossNameLabel = Instance.new("TextLabel")
 		bossNameLabel.Name = "BossNameLabel"
-		bossNameLabel.Size = UDim2.new(1, -16, 0, 46) -- one compact plate: room name (14) over boss name (18)
 		bossNameLabel.RichText = true
-		bossNameLabel.AnchorPoint = Vector2.new(0, 1)
-		bossNameLabel.Position = UDim2.new(0, 8, 1, -204)
-		if isBossPanel then roomLabel.Visible = false end -- its text lives on the boss plate
-		bossNameLabel.BackgroundTransparency = 1
-		bossNameLabel.Font = Enum.Font.GothamBold
-		bossNameLabel.TextSize = 18
-		bossNameLabel.TextColor3 = Color3.fromRGB(250, 235, 200)
+		footRow(bossNameLabel, O.name)
+		footText(bossNameLabel, 22, Color3.fromRGB(250, 235, 200))
 		bossNameLabel.TextXAlignment = Enum.TextXAlignment.Center
+		bossNameLabel.TextTruncate = Enum.TextTruncate.AtEnd
 		bossNameLabel.Text = ""
-		bossNameLabel.ZIndex = 11
 		bossNameLabel.Visible = isBossPanel
-		bossNameLabel.TextStrokeTransparency = 0.3
-		bossNameLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+		if isBossPanel then roomLabel.Visible = false end
 		bossNameLabel.Parent = panel
-		plateOn(bossNameLabel)
 
-		-- Boss rule text: readable 16px, up to 2 lines, boss panel only (y=358).
+		-- Boss rule: its painted icon and the rule words (two 15 px lines at most, then an ellipsis; the whole rule is in the hover tip).
 		local bossLabel = Instance.new("TextLabel")
 		bossLabel.Name = "BossLabel"
-		bossLabel.Size = UDim2.new(1, -20, 0, 0) -- height follows the text (AutomaticSize) plus 12 px padding
-		bossLabel.AutomaticSize = Enum.AutomaticSize.Y
-		do
-			local pad = Instance.new("UIPadding")
-			pad.PaddingTop = UDim.new(0, 6)
-			pad.PaddingBottom = UDim.new(0, 6)
-			pad.PaddingLeft = UDim.new(0, 8)
-			pad.PaddingRight = UDim.new(0, 8)
-			pad.Parent = bossLabel
-		end
-		bossLabel.AnchorPoint = Vector2.new(0, 1)
-		bossLabel.Position = UDim2.new(0, 10, 1, -150)
-		bossLabel.BackgroundTransparency = 1
-		bossLabel.Font = Enum.Font.Gotham
-		bossLabel.TextSize = 16
-		bossLabel.TextColor3 = Color3.fromRGB(230, 180, 170)
+		if O.rule then footRow(bossLabel, O.rule, RSL.EDGE + 8) end
+		footText(bossLabel, 15, Color3.fromRGB(240, 200, 190))
+		bossLabel.Font = Enum.Font.GothamMedium
 		bossLabel.TextWrapped = true
-		bossLabel.TextXAlignment = Enum.TextXAlignment.Center
-		bossLabel.TextYAlignment = Enum.TextYAlignment.Top
+		bossLabel.TextTruncate = Enum.TextTruncate.AtEnd
+		bossLabel.TextXAlignment = Enum.TextXAlignment.Left
+		bossLabel.TextYAlignment = Enum.TextYAlignment.Center
+		bossLabel.Active = true -- so its hover tooltip fires
 		bossLabel.Text = ""
-		bossLabel.ZIndex = 11
 		bossLabel.Visible = isBossPanel
-		bossLabel.TextStrokeTransparency = 0.35
-		bossLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
 		bossLabel.Parent = panel
-		plateOn(bossLabel)
 
-		-- Tag chip: non-boss panels only (y=324), shown for the current round.
+		-- The Tag no longer has its own plate: "Skip for <Tag>" under Select names it, and its tip says what it gives. Kept (hidden) for the card motion.
 		local tagLabel = Instance.new("TextLabel")
 		tagLabel.Name = "TagLabel"
-		tagLabel.Size = UDim2.new(1, -20, 0, 28)
-		tagLabel.AnchorPoint = Vector2.new(0, 1)
-		tagLabel.Position = UDim2.new(0, 10, 1, -150)
-		tagLabel.BackgroundColor3 = Color3.fromRGB(48, 52, 32)
+		tagLabel.Size = UDim2.new(0, 0, 0, 0)
 		tagLabel.BackgroundTransparency = 1
-		tagLabel.Font = Enum.Font.Gotham
-		tagLabel.TextSize = 16
-		tagLabel.TextColor3 = Color3.fromRGB(200, 220, 170)
-		tagLabel.TextXAlignment = Enum.TextXAlignment.Center
 		tagLabel.Text = ""
-		tagLabel.ZIndex = 11
-		tagLabel.Visible = not isBossPanel
-		tagLabel.TextStrokeTransparency = 0.35
-		tagLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+		tagLabel.TextSize = 15
+		tagLabel.Visible = false
 		tagLabel.Parent = panel
-		plateOn(tagLabel)
-		tagLabel.BackgroundColor3 = Color3.fromRGB(38, 44, 26)
-		tagLabel.BackgroundTransparency = 1
-		tagLabel.Rotation = 0
 
-		-- Target plaque: y=418 for boss (after rule text), y=356 for non-boss (after tag).
+		-- ONE Target line: a small chip icon and "Target 1,001", centred.
 		local targetLabel = Instance.new("TextLabel")
 		targetLabel.Name = "TargetLabel"
-		targetLabel.Size = UDim2.new(1, -20, 0, 36)
-		targetLabel.AnchorPoint = Vector2.new(0, 1)
-		targetLabel.Position = UDim2.new(0, 10, 1, -(10 + 44 + 6 + 44 + 8))
-		targetLabel.BackgroundColor3 = Color3.fromRGB(30, 22, 16)
-		targetLabel.Font = Enum.Font.GothamBold
-		targetLabel.TextSize = 18
-		targetLabel.TextColor3 = Color3.fromRGB(120, 170, 255)
+		footRow(targetLabel, O.target)
+		footText(targetLabel, 20, Color3.fromRGB(150, 190, 255))
 		targetLabel.TextXAlignment = Enum.TextXAlignment.Center
 		targetLabel.Text = ""
-		targetLabel.ZIndex = 11
 		targetLabel.Parent = panel
-		polishPanel(targetLabel, 8)
-		do
-			local ts = targetLabel:FindFirstChildOfClass("UIStroke")
-			if ts then ts.ApplyStrokeMode = Enum.ApplyStrokeMode.Border end
-		end
+		local chipIcon = Instance.new("Frame") -- a drawn poker chip: blue disc, lighter inner disc
+		chipIcon.Name = "TargetChip"
+		chipIcon.AnchorPoint = Vector2.new(1, 0.5)
+		chipIcon.Size = UDim2.new(0, 20, 0, 20)
+		chipIcon.Position = UDim2.new(0.5, -60, 0.5, 0)
+		chipIcon.BackgroundColor3 = Color3.fromRGB(70, 120, 215)
+		chipIcon.BorderSizePixel = 0
+		chipIcon.ZIndex = 11
+		chipIcon.Parent = targetLabel
+		Instance.new("UICorner", chipIcon).CornerRadius = UDim.new(1, 0)
+		local chipCore = Instance.new("Frame")
+		chipCore.Name = "Core"
+		chipCore.AnchorPoint = Vector2.new(0.5, 0.5)
+		chipCore.Size = UDim2.new(0, 10, 0, 10)
+		chipCore.Position = UDim2.new(0.5, 0, 0.5, 0)
+		chipCore.BackgroundColor3 = Color3.fromRGB(205, 225, 255)
+		chipCore.BorderSizePixel = 0
+		chipCore.ZIndex = 12
+		chipCore.Parent = chipIcon
+		Instance.new("UICorner", chipCore).CornerRadius = UDim.new(1, 0)
 
-		-- Select / Skip buttons sit directly under the content area.
-		-- y=462/512 for boss panel; y=400/450 for non-boss.
+		-- SELECT: the one big gold button.
 		local selectButton = Instance.new("TextButton")
 		selectButton.Name = "SelectButton"
-		selectButton.Size = UDim2.new(1, -20, 0, 44)
+		selectButton.Size = UDim2.new(1, -2 * RSL.EDGE, 0, O.select.h)
 		selectButton.AnchorPoint = Vector2.new(0.5, 1) -- centred anchor: the hover grow spreads both ways and the centre never moves (RoundSelectPlates)
-		selectButton.Position = UDim2.new(0.5, 0, 1, -(10 + 44 + 6))
+		selectButton.Position = UDim2.new(0.5, 0, 1, -O.select.bottom)
 		selectButton.Font = Enum.Font.GothamBold
-		selectButton.TextSize = 16
+		selectButton.TextSize = 22
 		selectButton.Text = "Select"
-		selectButton.BackgroundColor3 = Color3.fromRGB(60, 115, 62) -- cream label on it is 5.0 to 1
-		selectButton.TextColor3 = Color3.fromRGB(250, 240, 220)
+		selectButton.BackgroundColor3 = Color3.fromRGB(236, 188, 66) -- gold; the dark brown label on it is 9 to 1
+		selectButton.TextColor3 = Color3.fromRGB(56, 34, 8)
 		selectButton.ZIndex = 11
 		selectButton.Visible = false
 		selectButton.Parent = panel
 		selectButton:SetAttribute("FlatFace", true)
-		pcall(function() require(script.Parent.TavernKit).paintedButton(selectButton, "primary") end) -- painted frame, flat look if it does not load
 		polishButton(selectButton, 10)
 
+		-- SKIP: a small text button under Select ("Skip for <Tag>"), 44 px tall to tap, no plate and no border.
 		local skipButton = Instance.new("TextButton")
 		skipButton.Name = "SkipButton"
-		skipButton.Size = UDim2.new(1, -20, 0, SkipPlate.HEIGHT)
+		skipButton.Size = UDim2.new(1, -2 * RSL.EDGE, 0, O.skip.h)
 		skipButton.RichText = true
 		skipButton.AnchorPoint = Vector2.new(0.5, 1)
-		skipButton.Position = UDim2.new(0.5, 0, 1, -10)
-		skipButton.Font = Enum.Font.GothamBold
-		skipButton.TextSize = 15 -- "Skip for On the House Tag" at 16 touched both plate caps; 15 is the smallest the game prints
+		skipButton.Position = UDim2.new(0.5, 0, 1, -O.skip.bottom)
+		skipButton.Font = Enum.Font.GothamMedium
+		skipButton.TextSize = 15
 		skipButton.Text = "Skip"
-		skipButton.BackgroundColor3 = Color3.fromRGB(90, 60, 30)
-		skipButton.TextColor3 = Color3.fromRGB(250, 240, 220)
+		skipButton.BackgroundTransparency = 1
+		skipButton.BorderSizePixel = 0
+		skipButton.TextColor3 = Color3.fromRGB(235, 218, 180)
+		skipButton.TextStrokeTransparency = 0.4
+		skipButton.TextStrokeColor3 = Color3.new(0, 0, 0)
+		skipButton.TextTruncate = Enum.TextTruncate.AtEnd
+		skipButton.AutoButtonColor = false
+		skipButton:SetAttribute("FlatFace", true)
 		skipButton.ZIndex = 11
 		skipButton.Visible = false
 		skipButton.Parent = panel
-		skipButton:SetAttribute("FlatFace", true)
-		pcall(function() require(script.Parent.TavernKit).paintedButton(skipButton, "secondary") end) -- painted frame, flat look if it does not load
-		polishButton(skipButton, 10)
-		-- Cards that are not the current round have no buttons: a quiet plate fills the Select + Skip rows so no dead dark band sits under Target.
+
+		-- Cards that are not the current round have no buttons: one short plain line stands in the Select + Skip rows (with the stamp above).
 		local waitPlate = Instance.new("TextLabel")
 		waitPlate.Name = "WaitPlate"
-		waitPlate.Size = UDim2.new(1, -20, 0, 44 + 6 + 44) -- spans the Select and Skip rows
 		waitPlate.AnchorPoint = Vector2.new(0.5, 1)
-		waitPlate.Position = UDim2.new(0.5, 0, 1, -10)
+		waitPlate.Size = UDim2.new(1, -2 * RSL.EDGE, 0, O.select.bottom + O.select.h - O.skip.bottom)
+		waitPlate.Position = UDim2.new(0.5, 0, 1, -O.skip.bottom)
+		waitPlate.BackgroundTransparency = 1
 		waitPlate.Font = Enum.Font.GothamMedium
-		waitPlate.TextSize = 15
+		waitPlate.TextSize = 16
 		waitPlate.TextWrapped = true
 		waitPlate.TextColor3 = Color3.fromRGB(235, 222, 195)
+		waitPlate.TextStrokeTransparency = 0.4
+		waitPlate.TextStrokeColor3 = Color3.new(0, 0, 0)
 		waitPlate.Text = ""
 		waitPlate.ZIndex = 11
 		waitPlate.Visible = false
 		waitPlate.Parent = panel
-		plateOn(waitPlate)
-		local skipReason = require(script.Parent.RoundSelectSkipReason).build(panel, plateOn) -- says WHY when the current card has no Skip button
+		local skipReason = require(script.Parent.RoundSelectSkipReason).build(panel, O.skip) -- says WHY when the current card has no Skip button
 		-- Clean button faces: the deferred inner rim read as a dark arc under the label, and any stray thin bar
 		-- (a bracket, rim or leftover strip) is removed so only the label, stroke and gradient remain.
 		for _, b in ipairs({ selectButton, skipButton }) do
@@ -730,12 +720,10 @@ return function(deps)
 			waitPlate = waitPlate,
 			skipButton = skipButton,
 			skipReason = skipReason,
-			-- Bottom-anchored text that moves down (with a shorter card) on cards that have no buttons.
-			shiftables = { roomLabel, bossNameLabel, bossLabel, tagLabel, targetLabel },
-			shiftBase = {
-				roomLabel.Position.Y.Offset, bossNameLabel.Position.Y.Offset, bossLabel.Position.Y.Offset,
-				tagLabel.Position.Y.Offset, targetLabel.Position.Y.Offset,
-			},
+			roomLabel = roomLabel,
+			scrim = scrim,
+			footTop = O.top,
+			chipIcon = chipIcon,
 		}
 		table.insert(roundPanels, entryRef)
 		fx.addCard(entryRef)
@@ -749,7 +737,6 @@ return function(deps)
 	-- The bottom-anchored content scales with the card, so nothing is cut off.
 	local CARD_H = 620
 	local MAX_FIT = 1.25 -- the full-width screen lets the cards grow on big viewports
-	local RSL = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("RoundSelectLayout"))
 	-- COMPACT card (windows under RSL.COMPACT_BELOW high): a shorter card whose buttons keep their real 44 px size.
 	-- Positions are offsets from the card bottom, the same anchors the full card uses, so only the numbers change.
 	local function applyCompact(on, phone, tallH, wideW, short, rowTop)
@@ -763,19 +750,8 @@ return function(deps)
 		tipsChip.Position = UDim2.new(1, -20, 0, phone and RSL.TIPS_TOP_PHONE or RSL.TIPS_TOP)
 		for _, entry in ipairs(roundPanels) do
 			entry.panel.Size = UDim2.new(0, cardWNow, 0, cardHNow)
-			local room, bname, brule, tag, target = table.unpack(entry.shiftables)
-			bname.Size = UDim2.new(1, -16, 0, on and 40 or 46)
-			bname.Position = UDim2.new(0, 8, 1, on and -214 or -204)
-			brule.TextSize = on and 15 or 16
-			tag.Size = UDim2.new(1, -20, 0, on and 34 or 28)
-			tag.TextSize = on and 15 or 16
-			tag.TextWrapped = on
-			room.Position = UDim2.new(0, 8, 1, on and -186 or (entry.isBossRound and -232 or -180))
-			-- tag, target and rule still carry the no-button drop the last render applied: take it back out, or every
-			-- re-fit adds another drop and the plates of the Up next cards slide off the bottom of the screen
-			local applied = entry.appliedDrop or 0
-			entry.shiftBase = { room.Position.Y.Offset, bname.Position.Y.Offset, brule.Position.Y.Offset - applied, tag.Position.Y.Offset - applied, target.Position.Y.Offset - applied }
-			entry.shiftBase0 = nil -- the lift below is measured from the new base
+			entry.scrim.Size = UDim2.new(1, 0, 0, math.min(entry.footTop + 44, cardHNow)) -- the dark foot never rises past the card top on a short card
+			entry.bossLabel.TextSize = 15
 		end
 	end
 	local lastScrollMet = nil
@@ -942,29 +918,31 @@ return function(deps)
 			local target = (type(state.roundTargets) == "table" and tonumber(state.roundTargets[entry.round]))
 				or RunStateEngine.targetScoreFor(state.night, entry.round, ROUNDS_PER_NIGHT, state.nightCap)
 
-			entry.targetLabel.Text = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ScoreText")).targetLine(target)
+			local ScoreTextM = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ScoreText"))
+			entry.targetLabel.Text = "Target " .. ScoreTextM.plate(target) -- one line; the chip icon sits left of the words
 			entry.targetLabel.TextTransparency = 0
-			entry.targetLabel.TextStrokeTransparency = 1
+			do -- the chip icon hangs just left of the centred words (measured, else estimated from the letter count)
+				local okW, b = pcall(function() return game:GetService("TextService"):GetTextSize(entry.targetLabel.Text, entry.targetLabel.TextSize, Enum.Font.GothamBold, Vector2.new(10000, 100)) end)
+				local textW = (okW and b and b.X) or (#entry.targetLabel.Text * entry.targetLabel.TextSize * 0.6)
+				entry.chipIcon.Position = UDim2.new(0.5, -(textW / 2 + 6), 0.5, 0)
+			end
 
 			-- Dim ONLY the scene image (Cleared / Up next). The scrim and
 			-- all text stay fully readable regardless of round state.
 			entry.sceneImage.ImageColor3 = (isPast or isFuture) and Color3.fromRGB(160, 160, 160) or Color3.new(1, 1, 1)
 
-			-- Status chip: "You are here" for current, "Up next" for future,
-			-- "Cleared" check chip for completed rounds.
+			-- Status ribbon: "You are here" for current, "Up next" for future, "Cleared" for completed rounds.
+			entry.statusChip.Visible = true
 			if isCurrent then
-				entry.statusChip.Visible = true
-				entry.statusChip.Text = "  You are here  "
+				entry.statusChip.Text = "You are here"
 				entry.statusChip.BackgroundColor3 = Color3.fromRGB(50, 110, 60)
 				entry.statusChip.TextColor3 = Color3.fromRGB(200, 255, 210)
 			elseif isFuture then
-				entry.statusChip.Visible = true
-				entry.statusChip.Text = "  Up next  "
+				entry.statusChip.Text = "Up next"
 				entry.statusChip.BackgroundColor3 = Color3.fromRGB(30, 22, 16)
 				entry.statusChip.TextColor3 = Color3.fromRGB(245, 232, 200)
 			else
-				entry.statusChip.Visible = true
-				entry.statusChip.Text = "  Cleared  "
+				entry.statusChip.Text = "Cleared"
 				entry.statusChip.BackgroundColor3 = Color3.fromRGB(45, 120, 70)
 				entry.statusChip.TextColor3 = Color3.fromRGB(215, 255, 225)
 			end
@@ -972,29 +950,21 @@ return function(deps)
 			local shownBoss = isBossRound and (state.nightBossModifier or state.bossModifier) or nil
 			setBossArt(entry, shownBoss and shownBoss.id or nil)
 
+			entry.tagLabel.Visible = false
 			if isBossRound then
 				entry.bossLabel.Visible = true
-				entry.tagLabel.Visible = false
-				if state.nightBossModifier then
-					entry.bossNameLabel.Visible = true
-					entry.bossNameLabel.Text = bossPlateText(entry, state.nightBossModifier.name)
-					entry.bossLabel.Text = state.nightBossModifier.description
-				elseif state.bossModifier then
-					-- Defensive fallback: we're somehow already ON the Boss
-					-- round (bossModifier set) but nightBossModifier wasn't
-					-- sent -- use the one we definitely have.
-					entry.bossNameLabel.Visible = true
-					entry.bossNameLabel.Text = bossPlateText(entry, state.bossModifier.name)
-					entry.bossLabel.Text = state.bossModifier.description
+				entry.roomLabel.Visible = false
+				entry.bossNameLabel.Visible = true
+				local mod = state.nightBossModifier or state.bossModifier -- the Night's rule; the current one is only the defensive fallback
+				if mod then
+					entry.bossNameLabel.Text = bossPlateText(entry, mod.name)
+					entry.bossLabel.Text = mod.description
 				else
-					entry.bossNameLabel.Visible = true
 					entry.bossNameLabel.Text = bossPlateText(entry, nil)
 					entry.bossLabel.Text = "Boss Rounds are off this run."
 				end
 				entry.bossNameLabel.TextTransparency = 0
-				entry.bossNameLabel.TextStrokeTransparency = 1
 				entry.bossLabel.TextTransparency = 0
-				entry.bossLabel.TextStrokeTransparency = 1
 				pcall(function() -- a banned rule leaves the Blind at once: the line says so, with a short fade (none in Calm mode)
 					local BR = require(game:GetService("ReplicatedStorage").Shared.Engine.BossRoom)
 					local banned = BR.bannedNow(state)
@@ -1012,31 +982,15 @@ return function(deps)
 				end)
 				local bannedCard = state.nightBossModifier ~= nil and state.nightBossModifier.banned == true
 				if bannedCard then
-					-- a banned rule is gone from the card: room name only, a small badge, no rule name and no rule text
-					entry.bossLabel.Visible = false
-					entry.bossLabel.Text = ""
-					entry.bossNameLabel.Text = bossPlateText(entry, '<font size="14" color="rgb(190,215,160)">Rule banned</font>')
+					-- a banned rule is gone from the card: the room name and one short "Rule banned" line, no rule text
+					entry.bossNameLabel.Text = bossPlateText(entry, nil)
+					entry.bossLabel.Text = "Rule banned"
 				end
 				require(script.Parent.RoundSelectRuleIcon).update(entry, (not bannedCard) and shownBoss and shownBoss.id or nil)
-				require(script.Parent.RoundSelectRuleIcon).lift(entry, bannedCard, cardWNow, CARD_W) -- a long rule grows upward: lift the name and room labels
 			else
 				entry.bossLabel.Visible = false
 				entry.bossNameLabel.Visible = false
-				entry.tagLabel.Visible = true
-				if isCurrent and state.currentRoundSkipTag then
-					local tag = state.currentRoundSkipTag
-					entry.tagLabel.Text = tag.name
-					entry.tagLabel.BackgroundTransparency = 0.06
-				elseif isPast then
-					entry.tagLabel.Text = ""
-					entry.tagLabel.BackgroundTransparency = 1
-				else
-					entry.tagLabel.Text = "Tag on arrival"
-					entry.tagLabel.BackgroundTransparency = 0.12
-				end
-				entry.tagLabel.TextTransparency = 0
-				entry.tagLabel.TextStrokeTransparency = 1
-				entry.tagLabel.PlateEdge.Enabled = entry.tagLabel.Text ~= ""
+				entry.roomLabel.Visible = true
 			end
 
 			fx.setKind(entry, isCurrent and "current" or (isPast and "past" or "future"))
@@ -1046,14 +1000,10 @@ return function(deps)
 			entry.waitPlate.Visible = not isCurrent
 			entry.waitPlate.Text = isPast and "Cleared. Well played." or "Play the earlier rounds first"
 			entry.skipButton.Visible = isCurrent and (SkipPlate.status(state))
-			entry.skipButton.Text = isCurrent and SkipPlate.text(state.currentRoundSkipTag) or "Skip" -- the Tag and its kind line, before you tap
+			entry.skipButton.Text = isCurrent and ("<u>" .. SkipPlate.short(state.currentRoundSkipTag) .. "</u>") or "Skip" -- the Tag it gives, before you tap (its tip says what the Tag does)
 			require(script.Parent.RoundSelectSkipReason).apply(entry, state, isCurrent)
 
-			-- Cleared / Up next cards have no buttons: drop the text block by NO_BUTTON_DROP
-			-- and make the card that much shorter so it ends just under the Target plaque
-			-- (the active card keeps the full 620px for Select and Skip).
-			-- All three cards share ONE size (user feedback); state shows through stroke, tint and medal.
-			local drop = 0 -- every card keeps the same plate rows, so the Target plates line up across the three cards -- no buttons: text block settles to the bottom, no dead black space
+			-- All three cards share ONE size and the same foot rows (Engine/RoundSelectLayout.offsets); state shows through the ribbon, stamp, stroke and tint.
 			local stroke = entry.panel:FindFirstChildOfClass("UIStroke")
 			if stroke then
 				if isCurrent then
@@ -1068,13 +1018,14 @@ return function(deps)
 				end
 			end
 			entry.goldTint.Visible = isPast
-			entry.medal.Visible = isPast
+			entry.medal.Visible = isPast or isFuture -- a gold check on a cleared card, a padlock on one still locked
+			entry.medal.Text = isPast and "✓" or ""
+			entry.medal:FindFirstChild("Padlock").Visible = not isPast
+			entry.medal.BackgroundColor3 = isPast and Color3.fromRGB(230, 184, 70) or Color3.fromRGB(30, 22, 16)
+			entry.medal.BackgroundTransparency = isPast and 0 or 0.15
+			entry.medal.TextColor3 = isPast and Color3.fromRGB(70, 44, 10) or Color3.fromRGB(245, 232, 200)
+			entry.medal.TextSize = 20
 			entry.panel.Size = UDim2.new(0, cardWNow, 0, cardHNow) -- all three cards share one height and bottom edge
-			for i, obj in ipairs(entry.shiftables) do
-				local p = obj.Position
-				obj.Position = UDim2.new(p.X.Scale, p.X.Offset, p.Y.Scale, entry.shiftBase[i] + drop)
-			end
-			entry.appliedDrop = drop
 		end
 
 		-- Confirmed-skip detection (see lastStageKeyForConfirm's comment
@@ -1114,6 +1065,9 @@ return function(deps)
 
 	if addTooltip then
 		for _, entry in ipairs(roundPanels) do
+			if entry.isBossRound then -- the rule line may end in an ellipsis: hovering it gives the whole rule
+				addTooltip(entry.bossLabel, function() return entry.bossLabel.Text end)
+			end
 			addTooltip(entry.skipButton, function()
 				local latestState = getLatestState()
 				if latestState and latestState.currentRoundSkipTag then

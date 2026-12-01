@@ -5,7 +5,7 @@
 	cards, then hands each one to addCard(); the module adds its own UIScales, clip frames and
 	overlays, so the card layout is untouched.
 
-	Card hover: grow to ~1.04 (UIScale), brighten the art, slow Ken Burns zoom, stroke swell,
+	Card hover: grow to 1.03 at most (UIScale; none in Calm mode, none on locked cards), brighten the art, slow Ken Burns zoom, stroke swell,
 	one diagonal light sweep per enter. "Up next" / Cleared cards get a smaller version (no zoom,
 	no sweep, no sound) so it is clear they cannot be chosen.
 	Idle (only while the overlay is visible and Reduce shake is off): the current card breathes
@@ -27,8 +27,9 @@ local CREAM = Color3.fromRGB(250, 235, 200)
 local EMBER = Color3.fromRGB(255, 150, 70)
 local BOSS_GLOW = Color3.fromRGB(230, 90, 40)
 
-local HOVER_SCALE_ACTIVE = 1.04
-local HOVER_SCALE_LOCKED = 1.02
+local HOVER_SCALE_ACTIVE = 1.03 -- the most a card grows (Engine/RoundSelectLayout.HOVER_FX); Calm mode (Reduce shake) grows nothing
+local HOVER_SCALE_LOCKED = 1.0 -- a locked or cleared card cannot be chosen: it does not lift at all
+local BUTTON_HOVER = 1.03
 local ZOOM_MAX = 1.08
 local ZOOM_SECONDS = 6
 local EMBER_COUNT = 0 -- no drifting dots over the Boss card art: they read as stray specks
@@ -195,7 +196,9 @@ function FX.new(deps)
 		card.hovered = on
 		local locked = card.kind ~= "current"
 		if on then
-			tween(card.hoverK, { Value = locked and HOVER_SCALE_LOCKED or HOVER_SCALE_ACTIVE }, 0.18)
+			local lift = locked and HOVER_SCALE_LOCKED or HOVER_SCALE_ACTIVE
+			if reducedMotion() then lift = 1 end
+			tween(card.hoverK, { Value = lift }, 0.18)
 			tween(card.glow, { BackgroundTransparency = locked and 0.95 or 0.9 }, 0.18)
 			if card.stroke and not card.isBoss then
 				tween(card.stroke, { Thickness = locked and 4 or 5 }, 0.18)
@@ -242,6 +245,7 @@ function FX.new(deps)
 		local stroke = button:FindFirstChildOfClass("UIStroke")
 		local baseColor = stroke and stroke.Color
 		local baseThick = stroke and stroke.Thickness
+		local baseText = button:IsA("TextButton") and button.TextColor3 or nil
 		local hovering = false
 		local shineStrip
 		if withShine then
@@ -270,7 +274,8 @@ function FX.new(deps)
 			if not enabled() then return end
 			hovering = true
 			hoverSound()
-			tween(bscale, { Scale = 1.05 }, 0.12)
+			if not reducedMotion() and stroke then tween(bscale, { Scale = BUTTON_HOVER }, 0.12) end -- the plain Skip words only brighten
+			if not stroke and button:IsA("TextButton") then tween(button, { TextColor3 = CREAM }, 0.12) end
 			if stroke then
 				tween(stroke, { Color = GOLD, Thickness = baseThick + 1.5 }, 0.12)
 			end
@@ -284,6 +289,7 @@ function FX.new(deps)
 			hoverOut(card)
 			hovering = false
 			tween(bscale, { Scale = 1 }, 0.12)
+			if not stroke and button:IsA("TextButton") and baseText then tween(button, { TextColor3 = baseText }, 0.12) end
 			if stroke then
 				tween(stroke, { Color = baseColor, Thickness = baseThick }, 0.12)
 			end
@@ -294,7 +300,7 @@ function FX.new(deps)
 		end)
 		connect(button.MouseButton1Up, function()
 			if destroyed then return end
-			tween(bscale, { Scale = hovering and 1.05 or 1 }, 0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			tween(bscale, { Scale = (hovering and stroke and not reducedMotion()) and BUTTON_HOVER or 1 }, 0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 		end)
 	end
 

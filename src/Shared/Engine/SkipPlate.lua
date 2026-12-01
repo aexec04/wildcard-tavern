@@ -3,6 +3,7 @@
 	What the Skip plate on Round Select says before you tap it: the Tag you would get and one kind line, both from the Tags registry.
 	Pure and tested. Client/RoundSelect draws it.
 
+	short(tag)        -> "Skip for <Tag name>" (one line: what the small button under Select says)
 	text(tag)         -> rich text, "Skip for <Tag name>" over the Tag's short line (a plain "Skip" when there is no Tag yet)
 	needsConfirm(tag) -> true only for a rare Tag (Tags.rare), so a common skip stays one tap
 	confirmCopy(tag)  -> the ConfirmCopy.skip options for the dialog
@@ -15,7 +16,7 @@ local ConfirmCopy = require(script.Parent.ConfirmCopy)
 
 local M = {}
 
-M.HEIGHT = 50 -- two lines (15 and 12) with the painted frame: 44 touched the edge
+M.HEIGHT = 44 -- the small "Skip for <Tag>" text button under Select: one 15 px line, a 44 px tap target
 M.FILL = { 90, 60, 30 }
 M.INK = { 250, 240, 220 }
 M.MIN_CONTRAST = 7
@@ -47,6 +48,13 @@ function M.text(tag)
 	local top = "Skip for " .. escape(d.name)
 	if line == "" then return top end
 	return top .. '\n<font size="' .. M.LINE_SIZE .. '">' .. escape(line) .. "</font>"
+end
+
+-- The one line the small Skip button shows: "Skip for <Tag name>" (a plain "Skip" when there is no Tag yet). Rich text safe.
+function M.short(tag)
+	local d = def(tag)
+	if not d or not d.name then return "Skip" end
+	return "Skip for " .. escape(d.name)
 end
 
 function M.needsConfirm(tag)

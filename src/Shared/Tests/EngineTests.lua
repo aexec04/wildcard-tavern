@@ -14794,7 +14794,7 @@ table.insert(tests, { name = "Round Select: no Scout bar, no reserved space, rul
 	expectTrue(bs:find('ban.Name = "BanButton"', 1, true) ~= nil or bs:find('"BanButton"', 1, true) ~= nil, "Rule Ban button kept")
 	local rs = io.open("src/Client/RoundSelect.lua", "r"):read("*a")
 	expectFalse(rs:find("reserved for the Boss Scout bar", 1, true) ~= nil, "no reserved scout space")
-	expectTrue(rs:find("entry.bossLabel.Text = state.nightBossModifier.description", 1, true) ~= nil, "Boss card shows the rule text")
+	expectTrue(rs:find("entry.bossLabel.Text = mod.description", 1, true) ~= nil, "Boss card shows the rule text")
 	local mb = io.open("src/Client/MessageBanner.lua", "r"):read("*a")
 	expectFalse(mb:find("1, -126", 1, true) ~= nil, "warning strip is not pinned to the bottom")
 end })
@@ -18556,7 +18556,7 @@ table.insert(tests, { name = "Choice scene: painted backdrop, one smooth scrim, 
 	expectTrue(panel:find("decor.Visible = false", 1, true) ~= nil, "the stage's ghost placeholder decor is hidden")
 	expectTrue(panel:find("ContactShadow", 1, true) ~= nil and panel:find("MouseEnter", 1, true) ~= nil, "cards stand on the table with a contact shadow and bob on hover")
 	expectTrue(overlay:find("item.artId", 1, true) ~= nil and toast:find('"blessing_icons"', 1, true) ~= nil, "the blessing confirmation shows the painted blessing icon")
-	expectTrue(rs:find("plateOn(roomLabel)", 1, true) ~= nil and rs:find("plateOn(bossLabel)", 1, true) ~= nil and rs:find("plateOn(bossNameLabel)", 1, true) ~= nil and rs:find("plateOn(tagLabel)", 1, true) ~= nil, "Round Select text over portraits sits on solid plates")
+	expectTrue(rs:find("footText(roomLabel", 1, true) ~= nil and rs:find("footText(bossLabel", 1, true) ~= nil and rs:find("footText(bossNameLabel", 1, true) ~= nil and rs:find("plateOn(", 1, true) == nil, "Round Select text sits on the card's one dark gradient foot (a dark outline on it), not on bordered plates")
 	expectTrue(LL.contrast({ 230, 180, 170 }, { 30, 22, 16 }) >= 4.5 and LL.contrast({ 200, 220, 170 }, { 38, 44, 26 }) >= 4.5 and LL.contrast({ 250, 235, 200 }, { 30, 22, 16 }) >= 4.5, "Round Select plate text is at least 4.5:1")
 end })
 
@@ -18814,8 +18814,7 @@ table.insert(tests, { name = "Round Select button faces have no stray bars and t
 	if not f then return end
 	local src = f:read("a"); f:close()
 	expectTrue(src:find('child.Name ~= "ShineClip"', 1, true) ~= nil, "Select and Skip remove stray child frames")
-	expectTrue(src:find("bossLabel.AutomaticSize = Enum.AutomaticSize.Y", 1, true) ~= nil, "rule box sizes to its text")
-	expectTrue(src:find("PaddingTop = UDim.new(0, 6)", 1, true) ~= nil, "rule box has 12 px vertical padding")
+	expectTrue(src:find("bossLabel.TextTruncate = Enum.TextTruncate.AtEnd", 1, true) ~= nil and src:find("bossLabel.TextWrapped = true", 1, true) ~= nil, "the rule line wraps to its two lines and ends in an ellipsis, with no box around it")
 	local g = io.open("src/Client/RoundSelectFX.lua", "r")
 	if g then
 		local fx = g:read("a"); g:close()
@@ -18957,7 +18956,7 @@ table.insert(tests, { name = "Left HUD: 5, 6 and 7 Patron seats fit one row; a l
 	if side then expectTrue(side:find("SeatFit", 1, true) ~= nil and side:find("fitSeats", 1, true) ~= nil, "Sidebar sizes seats with SeatFit") end
 	local rs = read("src/Client/RoundSelect.lua")
 	local rsIcon = read("src/Client/RoundSelectRuleIcon.lua")
-	if rs then expectTrue(rs:find("BossRuleFit", 1, true) ~= nil or (rsIcon and rsIcon:find("BossRuleFit", 1, true) ~= nil), "Round Select lifts the labels by BossRuleFit") end
+	if rs then expectTrue(rs:find("RSL.offsets(isBossPanel)", 1, true) ~= nil and rsIcon ~= nil, "Round Select stacks the Boss rule above Target from the tested layout rows (the rows are fixed, nothing lifts)") end
 	local pv = read("src/Client/PatronVoice.lua")
 	if pv then expectTrue(pv:find("SidebarBoard", 1, true) ~= nil, "the Patron bubble opens beside the HUD column") end
 end })
@@ -36233,8 +36232,8 @@ table.insert(tests, { name = "Night map and menu: info bar, subtitle, Select, Sk
 	if not io then return end
 	local function src(p) local f = io.open(p, "r"); local s = f:read("a"); f:close(); return s end
 	local rs, jn, mb = src("src/Client/RoundSelect.lua"), src("src/Client/Journey.lua"), src("src/Client/MenuBoard.lua")
-	expectTrue(rs:find('paintedButton(selectButton, "primary")', 1, true) ~= nil, "Select is the painted green plate")
-	expectTrue(rs:find('paintedButton(skipButton, "secondary")', 1, true) ~= nil, "Skip is the painted dark plate")
+	expectTrue(rs:find("selectButton.BackgroundColor3 = Color3.fromRGB(236, 188, 66)", 1, true) ~= nil, "Select is the one big gold button")
+	expectTrue(rs:find("skipButton.BackgroundTransparency = 1", 1, true) ~= nil, "Skip is a small plain text button")
 	expectTrue(rs:find('painted(tipsChip, "count_tab")', 1, true) ~= nil, "Tips chip is painted")
 	expectTrue(jn:find('painted(journeyInfoBar, "orn_wide")', 1, true) ~= nil, "Night map info bar is painted")
 	expectTrue(jn:find('painted(journeySubtitle, "orn_wide")', 1, true) ~= nil, "Night map subtitle is painted")
@@ -37532,7 +37531,7 @@ table.insert(tests, { name = "Ornate button family: buttonPiece picks the whole 
 	end
 	if not io then return end
 	local function read(p) local f = io.open(p, "rb"); if not f then return "" end local t = f:read("*a"); f:close(); return t end
-	for file, needle in pairs({ ["src/Client/RoundSelect.lua"] = 'paintedButton(selectButton, "primary")', ["src/Client/GameOver.lua"] = 'paintedButton(b, "primary")',
+	for file, needle in pairs({ ["src/Client/GameOver.lua"] = 'paintedButton(b, "primary")',
 		["src/Client/Shop.lua"] = 'paintedButton(rerollButton, "secondary")', ["src/Client/GearMenu.lua"] = 'Kit.paintedButton, b, "secondary"',
 		["src/Client/TavernScreens.lua"] = 'paintedButton(b, "primary")' }) do
 		expectTrue(read(file):find(needle, 1, true) ~= nil, file .. " wears the ornate button family")
@@ -49368,7 +49367,7 @@ table.insert(tests, { name = "SkipPlate: the plate names the Tag and one kind li
 	expectTrue(CS.contrastRatio(P.INK, P.FILL) >= P.MIN_CONTRAST, "ink on the Skip plate keeps 7:1")
 	if not io then return end
 	local f = assert(io.open("src/Client/RoundSelect.lua", "r")); local c = f:read("a"); f:close()
-	expectTrue(c:find("SkipPlate.text(state.currentRoundSkipTag)", 1, true) and c:find("SkipPlate.needsConfirm", 1, true), "the client draws the plate text and the rare confirm")
+	expectTrue(c:find("SkipPlate.short(state.currentRoundSkipTag)", 1, true) and c:find("SkipPlate.needsConfirm", 1, true), "the client draws the one Skip for line and the rare confirm")
 end })
 
 table.insert(tests, { name = "PreviewBonuses: one short line names marks and the Night boon, 60 characters or less, nil when nothing applies", fn = function()
@@ -55067,7 +55066,7 @@ table.insert(tests, { name = "Table HUD sizes: at 1280x720, 1920x1080 and 800x36
 	end
 end })
 
-table.insert(tests, { name = "Round Select compact card: at 800x360, 1280x720 and 1920x1080 Select, Skip and Target keep 44 px, three cards fit with 12 px margins and no plates overlap", fn = function()
+table.insert(tests, { name = "Round Select compact card: at 800x360, 1280x720 and 1920x1080 Select and Skip keep 44 px and Target 30 px, three cards fit with 12 px margins and no plates overlap", fn = function()
 	local L = require(script.Parent.Parent.Engine.RoundSelectLayout)
 	local function hit(a, b) return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h end
 	for _, sz in ipairs({ { 800, 360 }, { 1280, 720 }, { 1920, 1080 } }) do
@@ -55078,7 +55077,7 @@ table.insert(tests, { name = "Round Select compact card: at 800x360, 1280x720 an
 		for i, c in ipairs(r.cards) do
 			local tag = "card " .. i .. " at " .. w .. "x" .. h
 			expectTrue(c.select.h >= 43.99 and c.skip.h >= 43.99, "Select and Skip at least 44 px tall, " .. tag)
-			expectTrue(c.target.h >= 35.99, "Target plate keeps 36 px, " .. tag)
+			expectTrue(c.target.h >= 29.99, "Target line keeps 30 px, " .. tag)
 			expectTrue(c.panel.x >= 12 and c.panel.x + c.panel.w <= w - 12, "12 px side margin, " .. tag)
 			expectTrue(c.panel.y >= 0 and c.panel.y + c.panel.h <= h - 4, "card on screen, " .. tag)
 			expectTrue(not hit(c.select, c.skip) and not hit(c.select, c.target) and not hit(c.skip, c.target), "plates do not overlap, " .. tag)
@@ -57909,6 +57908,7 @@ for _, t in ipairs(require(script.Parent.StorePolishTests)) do table.insert(test
 for _, t in ipairs(require(script.Parent.FullScreenSkinTests)) do table.insert(tests, t) end
 for _, t in ipairs(require(script.Parent.RoundStripTests)) do table.insert(tests, t) end -- the one Round Select strip (Tests/RoundStripTests)
 for _, t in ipairs(require(script.Parent.SkipVisibleTests)) do table.insert(tests, t) end -- the current Round Select card always shows Skip or a reason (Tests/SkipVisibleTests)
+for _, t in ipairs(require(script.Parent.RoundCardTests)) do table.insert(tests, t) end -- the Round Select card foot: one dark panel, one border, no overlaps, hover stays whole (Tests/RoundCardTests)
 for _, t in ipairs(require(script.Parent.LayoutTavernSizes)) do table.insert(tests, t) end -- Collection, Store, Season, Tavern Map and Legend at the six sizes with safe area insets (Tests/LayoutTavernSizes)
 for _, t in ipairs(require(script.Parent.UiLeftoverTests)) do table.insert(tests, t) end -- Nov 28 sweep leftovers: map plates, tab ribbons, menu props (Tests/UiLeftoverTests)
 for _, t in ipairs(require(script.Parent.ShopkeeperActsTests)) do table.insert(tests, t) end
