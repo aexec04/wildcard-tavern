@@ -103,6 +103,7 @@ return function(deps)
 	bannerStroke.Color = GOLD
 	bannerStroke.Thickness = 1.5
 	bannerStroke.Parent = banner
+	pcall(function() require(script.Parent.TavernKit).painted(banner, "wood_plate") end) -- the carved wood plate, one piece, over the room (flat brown stays if it does not load)
 	local titleLabel = label(banner, { Size = UDim2.new(1, -32, 0, 22), Position = UDim2.fromOffset(16, 1), Font = Enum.Font.GothamBold, TextSize = 18, Text = "Badges", ZIndex = 46 })
 	local countLabel = label(banner, { Size = UDim2.new(1, -32, 0, 17), Position = UDim2.fromOffset(16, 23), Font = Enum.Font.GothamMedium, TextSize = 15, Text = "", ZIndex = 46, TextColor3 = Color3.fromRGB(226, 210, 176) })
 	local rail = Instance.new("Frame") -- slim progress bar inside the plaque: gold fill on a dark track

@@ -82,11 +82,12 @@ return function(deps)
 	title.TextTransparency = 0
 	title.TextStrokeTransparency = 0.6
 	title.Text = "Tavern Ledger"
+	title.TextXAlignment = Enum.TextXAlignment.Center -- the wood plate hugs the words, centred on the page
 	title.Position = UDim2.new(L.title.x, 56, L.title.y, 0)
 	title.Size = UDim2.new(L.title.w, -112, L.title.h, 0) -- 56 px clear each side: the round X sits at the right
 	title.ZIndex = 45
 	title.Parent = panel
-	pcall(function() require(script.Parent.TomeHeaderPlate).attach(panel, "stats", title, nil, { follow = true }) end)
+	pcall(function() require(script.Parent.TomeHeaderPlate).attach(panel, "stats", title, nil, { hug = true }) end)
 
 	local closeButton = Instance.new("TextButton")
 	closeButton.Size = UDim2.fromOffset(120, 38)

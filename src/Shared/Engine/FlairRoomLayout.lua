@@ -211,18 +211,36 @@ function FlairRoomLayout.tabRects(tabs, n, narrow)
 end
 
 -- Inner layout of the detail card: name, how-to line and one row of buttons that share the width.
-function FlairRoomLayout.detailParts(card)
-	local pad, btnH, bgap = 10, 34, 6
-	local btnW = math.floor((card.w - 2 * pad - 2 * bgap) / 3)
-	local by = card.h - btnH - 8
+-- safe = true on the painted parchment: everything sits inside its safe area (about 12 percent in from the sides, 20 percent down from
+-- the top where the scroll curls, 10 percent up from the bottom). When the stacked rows would not fit (a short card), the words take the
+-- left share and the buttons the right, so the name, the line and the buttons never overlap.
+function FlairRoomLayout.detailParts(card, safe)
+	local pad, bgap = 10, 6
+	local sx = safe and math.max(pad, math.floor(card.w * 0.12)) or pad
+	local top = safe and math.floor(card.h * 0.2) or 6
+	local bottom = safe and math.max(6, math.floor(card.h * 0.1)) or 8
+	local innerW = card.w - 2 * sx
+	local btnH = math.min(safe and 44 or 34, math.max(30, card.h - top - bottom - 40))
+	local by = card.h - btnH - bottom
+	local howY = top + 24
+	local howH = by - howY - 4
+	local function row(x, w, y)
+		local bw = math.floor((w - 2 * bgap) / 3)
+		return { { x = x, y = y, w = bw, h = btnH }, { x = x + bw + bgap, y = y, w = bw, h = btnH }, { x = x + 2 * (bw + bgap), y = y, w = bw, h = btnH } }
+	end
+	if howH >= 34 or not safe then
+		return {
+			name = { x = sx, y = top, w = innerW, h = 24 },
+			how = { x = sx, y = howY, w = innerW, h = math.max(16, howH) },
+			buttons = row(sx, innerW, by),
+		}
+	end
+	local textW = math.floor(innerW * 0.5)
+	local by2 = math.floor((card.h - btnH) / 2) + math.floor(top / 3)
 	return {
-		name = { x = pad, y = 6, w = card.w - 2 * pad, h = 24 },
-		how = { x = pad, y = 32, w = card.w - 2 * pad, h = math.max(16, by - 32 - 4) },
-		buttons = {
-			{ x = pad, y = by, w = btnW, h = btnH },
-			{ x = pad + btnW + bgap, y = by, w = btnW, h = btnH },
-			{ x = pad + 2 * (btnW + bgap), y = by, w = btnW, h = btnH },
-		},
+		name = { x = sx, y = top, w = textW, h = 24 },
+		how = { x = sx, y = howY, w = textW, h = math.max(16, card.h - howY - bottom) },
+		buttons = row(sx + textW + bgap, innerW - textW - bgap, by2),
 	}
 end
 

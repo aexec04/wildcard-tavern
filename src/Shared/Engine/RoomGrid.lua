@@ -103,6 +103,25 @@ local function paintedFit(spec, w, h, contain)
 		local rad = math.max(0, math.min(M.PAINTED_RADIUS * iw, obj.w / 2, obj.h / 2))
 		spots[id] = { object = obj, plate = { x = px, y = py, w = plateW, h = M.PLATE_H }, hit = obj, rad = rad }
 	end
+	-- two name plates never overlap: when a plate collides with another, the plate of the higher object moves up onto the bottom edge of
+	-- its own object (inside it), so the pair reads as two separate signs
+	local ids = spec.order
+	for pass = 1, 2 do
+		for i = 1, #ids do
+			for j = i + 1, #ids do
+				local a, b = spots[ids[i]], spots[ids[j]]
+				local pa, pb = a.plate, b.plate
+				if pa.x < pb.x + pb.w and pb.x < pa.x + pa.w and pa.y < pb.y + pb.h + 4 and pb.y < pa.y + pa.h + 4 then
+					local hi, lo = a, b
+					if b.object.y < a.object.y then hi, lo = b, a end
+					local function inside(sp) local o = sp.object sp.plate.y = math.max(0, math.min(h - M.PLATE_H, o.y + o.h - M.PLATE_H - 4)) end
+					inside(lo) -- the lower object's plate goes onto its own bottom edge first
+					pa, pb = a.plate, b.plate
+					if pa.x < pb.x + pb.w and pb.x < pa.x + pa.w and pa.y < pb.y + pb.h + 4 and pb.y < pa.y + pa.h + 4 then inside(hi) end
+				end
+			end
+		end
+	end
 	-- spec.cols: the plates of one row of objects share ONE height (the lowest one in the row), so the names line up like shelf labels
 	if spec.cols and spec.cols > 0 then
 		for r0 = 1, #spec.order, spec.cols do

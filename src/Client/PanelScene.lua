@@ -29,6 +29,22 @@ local function sideFade(picture, pts)
 	g.Parent = picture
 end
 
+-- One SmoothVignette frame per uncovered side (never stacked strips) laid over the picture's left and right edges, in the wall colour, so
+-- the picture melts into the surround with no hard seam. img = { x, y, w, h } in `parent`'s pixels; areaW = the parent's width.
+function PanelScene.featherSides(parent, img, areaW, z)
+	local old = parent:FindFirstChild("SideSmooth")
+	if old then old:Destroy() end
+	local left, right = img.x > 0.5, img.x + img.w < areaW - 0.5
+	if not (left or right) then return nil end
+	local V = require(script.Parent.SmoothVignette)
+	local sv = V.build(parent, {
+		name = "SideSmooth", zIndex = z, color = require(script.Parent.RoomWall).COLOR,
+		left = left and { strength = 0.95, extent = 0.16 } or nil, right = right and { strength = 0.95, extent = 0.16 } or nil,
+	})
+	sv.holder.Position, sv.holder.Size = UDim2.fromOffset(math.floor(img.x), math.floor(img.y)), UDim2.fromOffset(math.ceil(img.w), math.ceil(img.h))
+	return sv
+end
+
 function PanelScene.new(panel, opts)
 	local z = opts.z or 41
 	local id = ContentArt.getImageId("panel_scene", opts.artKey)
@@ -72,7 +88,7 @@ function PanelScene.new(panel, opts)
 		holder.Position, holder.Size = UDim2.fromOffset(area.x, area.y), UDim2.fromOffset(area.w, fullH)
 		picture.Position, picture.Size = UDim2.fromOffset(placed.image.x, placed.image.y), UDim2.fromOffset(placed.image.w, placed.image.h)
 		for _, ch in ipairs(holder:GetChildren()) do
-			if ch ~= picture and ch ~= wall and not ch:IsA("UICorner") then ch:Destroy() end
+			if ch ~= picture and ch ~= wall and not ch:IsA("UICorner") then ch:Destroy() end -- (the side feather is rebuilt below)
 		end
 		local corner = holder:FindFirstChildOfClass("UICorner")
 		if up > 0 and not corner then
@@ -83,6 +99,7 @@ function PanelScene.new(panel, opts)
 			corner:Destroy()
 		end
 		sideFade(picture, PanelSceneLayout.sideFade(placed, area.w))
+		PanelScene.featherSides(holder, placed.image, area.w, z)
 		-- Where the picture does not reach the area, the holder's flat wall colour shows (never a second copy of the painting, which read as
 		-- giant candles and lanterns); the feather strips fade the picture into it.
 		local base = 0

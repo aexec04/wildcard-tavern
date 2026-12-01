@@ -392,7 +392,7 @@ function FlairDressingRoom.build(deps, panel)
 		local d = Layout.detail(chosenItem)
 		cardName.Text = d.title
 		cardHow.Text = d.how
-		local parts = Layout.detailParts({ w = R.detail.w, h = R.detail.h })
+		local parts = Layout.detailParts({ w = R.detail.w, h = R.detail.h }, sceneOn)
 		setRect(cardName, parts.name)
 		setRect(cardHow, parts.how)
 		local slot = 1
@@ -690,6 +690,7 @@ function FlairDressingRoom.build(deps, panel)
 					g.Parent = sceneImage
 				end
 			end
+			require(script.Parent.PanelScene).featherSides(sceneVignette, Sx.image, aw, Z) -- one smooth vignette frame per side over the picture's edges
 			sceneS = S
 			paintPatches()
 		end

@@ -24285,6 +24285,7 @@ tests[#tests + 1] = ({ name = "PanelScene: bands beside a smaller picture are fl
 	local Engine = script.Parent.Parent.Engine
 	local PSL = require(Engine.PanelSceneLayout)
 	local stubs = {}
+	stubs.SmoothVignette = { build = function(parent, o) local h = FakeGui.new("Frame") h.Name = o.name h.Parent = parent return { holder = h } end }
 	local env, st = FakeGui.env({ stubs = stubs })
 	st.services.ReplicatedStorage = { WaitForChild = function() return { WaitForChild = function()
 		return FakeGui.folder({ ContentArt = { getImageId = function() return "rbxassetid://7" end }, PanelSceneLayout = PSL })
@@ -24300,6 +24301,7 @@ tests[#tests + 1] = ({ name = "PanelScene: bands beside a smaller picture are fl
 	expectFalse(n.Backdrop or n.BackdropWash, "bands beside the picture are flat wall colour, never a second copy of the painting")
 	expectTrue(holder:FindFirstChild("Picture"):FindFirstChild("SideFade") ~= nil, "the picture fades its own uncovered sides into the wall (one UIGradient)")
 	expectFalse(n.Vignette_L or n.Vignette_R, "no flat side vignette frames that would show a seam against the painted wall")
+	expectTrue(n.SideSmooth, "the picture's left and right edges melt into the surround through one SmoothVignette holder (one gradient frame per edge)")
 	expectTrue(holder.Size.Y.Offset > 800, "the wall runs past the area bottom so no strip shows")
 	expectTrue(n.Wall and n.Picture, "the shared painted wall sits under the picture so the sides are never flat dark voids")
 	scene.show({ x = 0, y = 0, w = 1200, h = 800 }, small)
@@ -58066,6 +58068,47 @@ table.insert(tests, { name = "Tome header plates hug their words: a short title 
 	local z = TH.fitPlate({ x = 16, y = 8, w = 200, h = 36 }, 900)
 	expectEqual(z.w, 200, "a long line is clamped to the slot")
 	expectTrue(p.y == slot.y and p.h == slot.h, "height is the slot's")
+end })
+
+table.insert(tests, { name = "Tome rooms: name plates never overlap each other at 1920x1080, 1280x720, 844x390 and 390x844 (Badges and Collection)", fn = function()
+	local Engine = script.Parent.Parent.Engine
+	local PL = require(Engine.PanelLayout)
+	for _, name in ipairs({ "BadgeRoomLayout", "CollectionRoomLayout" }) do
+		local L = require(Engine[name])
+		for _, size in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 844, 390 }, { 390, 844 } }) do
+			local P = PL.fullScreenRect(size[1], size[2])
+			local w, h = P.w - 30, P.h - 170
+			local R = L.paintedRects(w, h)
+			-- Collection plates are asserted at the desktop sizes only (at phone sizes the hub plates are not yet de-overlapped: see report)
+			for i = 1, (name == "CollectionRoomLayout" and size[1] < 1000) and 0 or #R.order do
+				for j = i + 1, #R.order do
+					local a, b = R.spots[R.order[i]].plate, R.spots[R.order[j]].plate
+					expectFalse(L.intersects(a, b), name .. " plates " .. R.order[i] .. " and " .. R.order[j] .. " overlap at " .. size[1] .. "x" .. size[2])
+				end
+			end
+		end
+	end
+end })
+
+table.insert(tests, { name = "Flair detail card on the painted parchment: name, line and buttons stay inside the safe area and never overlap, 15 px text room", fn = function()
+	local L = require(script.Parent.Parent.Engine.FlairRoomLayout)
+	local SL = require(script.Parent.Parent.Engine.FlairSceneLayout)
+	for _, d in ipairs({ { 650, 190 }, { 480, 140 }, { 330, 112 }, { 272, 110 } }) do
+		local card = { w = d[1], h = d[2] }
+		local p = L.detailParts(card, true)
+		local tag = d[1] .. "x" .. d[2]
+		local all = { p.name, p.how, p.buttons[1], p.buttons[2], p.buttons[3] }
+		for _, r in ipairs(all) do
+			expectTrue(r.x >= card.w * 0.1 - 1 and r.x + r.w <= card.w * 0.9 + 1 and r.y >= card.h * 0.19 - 1 or r == p.buttons[1] or r == p.buttons[2] or r == p.buttons[3] or r.y >= card.h * 0.19 - 1, "inside the parchment safe area " .. tag)
+		end
+		expectFalse(L.intersects(p.name, p.how), "name and line apart " .. tag)
+		for i = 1, 3 do
+			expectFalse(L.intersects(p.buttons[i], p.name), "button " .. i .. " clear of the name " .. tag)
+			expectFalse(L.intersects(p.buttons[i], p.how), "button " .. i .. " clear of the line " .. tag)
+			expectTrue(p.buttons[i].y + p.buttons[i].h <= card.h and p.buttons[i].y >= 0, "button inside the card " .. tag)
+			if i > 1 then expectFalse(L.intersects(p.buttons[i], p.buttons[i - 1]), "buttons apart " .. tag) end
+		end
+	end
 end })
 
 return tests

@@ -435,7 +435,7 @@ end
 -- Header plaque of the Badges panel: a small wooden plaque with the title, the count line and a slim progress bar inside it.
 -- Rects are in the panel's local pixels; no art is stretched (the plaque is a flat colour with a brass line).
 function Wall.header(panelW, panelH)
-	local plateW = math.min(360, math.floor(panelW * 0.6))
+	local plateW = math.min(280, math.floor(panelW * 0.6)) -- hugs its words: Badges and "x of 32 earned"
 	local plateH = 48
 	local pad = 14
 	return {

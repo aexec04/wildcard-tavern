@@ -317,6 +317,7 @@ function CardSetsRoom.new(ctx)
 		local frame = solid(layer, Color3.fromRGB(70, 44, 24), hero, z, 10)
 		frame.Name = "Hero"
 		stroke(frame, Color3.fromRGB(214, 172, 88), 2)
+		pcall(function() require(script.Parent.TavernKit).painted(frame, "wood_plate") end) -- the preview sits on a carved wood plate, not a flat dark box (flat look stays if it does not load)
 		local plate = solid(frame, Color3.fromRGB(34, 22, 14), rel(hp.plate), z + 1, 6)
 		local acc = entry.set and ctx.CosmeticSets.accentOf(entry.set) or { 214, 172, 88 }
 		stroke(plate, rgb(acc), 1.5)
@@ -510,7 +511,9 @@ function CardSetsRoom.new(ctx)
 	local function paintPlates(pages)
 		local pl = placed.plates
 		local function tab(rect, text, key)
-			plateButton(layer, rect, text, { solid = view.tab == key and BROWN or Color3.fromRGB(34, 22, 14), onClick = function() view.tab, view.page, view.selected = key, 1, nil; room.paint() end }).TextColor3 = CREAM
+			local b = plateButton(layer, rect, text, { solid = view.tab == key and BROWN or Color3.fromRGB(34, 22, 14), onClick = function() view.tab, view.page, view.selected = key, 1, nil; room.paint() end })
+			b.TextColor3 = CREAM
+			pcall(function() require(script.Parent.TavernKit).painted(b, view.tab == key and "btn_green" or "btn_dark") end) -- painted wood tabs: the open one is the green plate
 		end
 		tab(pl.tabs[1], "Card Sets", "sets")
 		tab(pl.tabs[2], "Card Backs", "backs")
@@ -519,10 +522,13 @@ function CardSetsRoom.new(ctx)
 		local function arrow(rect, text, ok, step)
 			local b = plateButton(layer, rect, text, { solid = ok and BROWN or dark, onClick = ok and function() view.page = view.page + step; room.paint() end or nil })
 			b.TextColor3 = ok and CREAM or Color3.fromRGB(170, 150, 120)
+			pcall(function() require(script.Parent.TavernKit).painted(b, "btn_dark") end)
 			return b
 		end
 		arrow(pl.prev, "< Prev", view.page > 1, -1)
-		plateButton(layer, pl.page, "Page " .. view.page .. " of " .. pages, { solid = dark }).TextColor3 = CREAM
+		local pageBtn = plateButton(layer, pl.page, "Page " .. view.page .. " of " .. pages, { solid = dark })
+		pageBtn.TextColor3 = CREAM
+		pcall(function() require(script.Parent.TavernKit).painted(pageBtn, "btn_dark") end)
 		arrow(pl.next, "Next >", view.page < pages, 1)
 	end
 

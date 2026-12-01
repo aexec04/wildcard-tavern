@@ -551,7 +551,10 @@ function LegendPanel.init(deps)
 				deps.roundCorner(plate, 4)
 				pcall(function() require(script.Parent.TavernKit).painted(plate, "parchment") end) -- painted parchment label tacked on the shelf board (flat strip stays if it does not load)
 				local pad = Instance.new("UIPadding") -- 8 px inner padding so text never touches the strip edge (two lines allowed)
-				pad.PaddingLeft, pad.PaddingRight, pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 8), UDim.new(0, 8), UDim.new(0, 4), UDim.new(0, 4)
+				-- inset past the parchment's curled ends (about 14 percent each side), so no word touches a curl or the right edge
+				pad.PaddingLeft, pad.PaddingRight = UDim.new(0, math.max(14, math.floor(strip.w * 0.14))), UDim.new(0, math.max(12, math.floor(strip.w * 0.1)))
+				pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 4), UDim.new(0, 4)
+				plate.TextTruncate = Enum.TextTruncate.AtEnd
 				pad.Parent = plate
 			end
 		end
@@ -628,7 +631,7 @@ function LegendPanel.init(deps)
 			return
 		end
 		levelLabel.Text = tostring(view.level)
-		hintLabel.Text = view.open and view.hint or "Clear stake 8 to become a Legend. Rewards are cosmetic, never power."
+		hintLabel.Text = view.open and view.hint or "Clear stake 8 to become a Legend. Cosmetic rewards only."
 		local nextLevel = view.level < view.max and (view.level + 1) or nil
 		if not sceneOn and not compactOn then
 			for i = 1, #view.rewards - 1 do
@@ -667,8 +670,10 @@ function LegendPanel.init(deps)
 			for _, row in ipairs(view.rewards) do
 				if not row.reached and (not nextRow or row.level < nextRow.level) then nextRow = row end
 			end
+			-- short copy for the shelf labels: the words must fit between the parchment's curls on two lines at 15 px
+			local function short(t) return (t:gsub("^Title: earn Legend 1$", "Title at Legend 1"):gsub("^Aura: unlocks at Legend 2$", "Aura at Legend 2"):gsub("^Card back: unlocks at Legend 3$", "Back at Legend 3")) end
 			paintRoom(view, nextRow, {
-				{ text = showTitle.Text }, { text = showAura.Text, color = GOLD }, { text = showBackLabel.Text },
+				{ text = short(showTitle.Text) }, { text = short(showAura.Text), color = GOLD }, { text = short(showBackLabel.Text) },
 			})
 		end
 	end
