@@ -248,4 +248,40 @@ table.insert(tests, { name = "Journey.lua: the Tavern Road is the default view, 
 	ok(detail and detail:find("ensureMapView()", 1, true), "the old map is built only when More is pressed")
 end })
 
+table.insert(tests, { name = "TavernRoad: the card is filled on open (current Night by default), its children sit inside the card, and every stop with its glow keeps 24 px from the edges and clear of the Go tab", fn = function()
+	local R = require(Engine.TavernRoadLayout)
+	local nm, JM = names()
+	for _, st in ipairs({ { night = 1 }, { night = 4 }, { night = 8, wonRun = true }, { night = 11 } }) do
+		local i = R.defaultSelection(st)
+		eq(i, R.currentStop(st) or 8, "default selection is the current Night")
+		local c = R.cardContent(st, i, nm[i], JM.Nights[i].description, 1001)
+		ok(c.name ~= "" and c.sentence ~= "" and c.target == "Target 1,001", "the card has a name, a Target and a sentence on open")
+	end
+	eq(R.cardContent({ night = 1 }, 1, nil, nil, nil).name, "Night 1", "even a missing name is never blank")
+	for _, sz in ipairs(R.SIZES) do
+		local w, h = sz[1], sz[2]
+		local L = R.compute(w, h)
+		local tag = w .. "x" .. h
+		for _, k in ipairs({ "cardPic", "cardName", "cardTarget", "cardChip", "cardText" }) do
+			local rel = R.within(L.card, L[k])
+			ok(rel.x >= 0 and rel.y >= 0 and rel.x + rel.w <= L.card.w and rel.y + rel.h <= L.card.h, tag .. " " .. k .. " fits inside the card in card coordinates")
+		end
+		for i, s in ipairs(L.stops) do
+			local g = s.r * R.GLOW
+			ok(s.cx - g >= R.GO_TAB + R.EDGE, tag .. " stop " .. i .. " glow clears the Go tab by 24 px (" .. (s.cx - g) .. ")")
+			ok(w - (s.cx + g) >= R.EDGE, tag .. " stop " .. i .. " glow keeps 24 px on the right")
+			ok(s.cy - g >= L.bar.h and s.cy + g <= L.card.y, tag .. " stop " .. i .. " glow stays between the bar and the card")
+		end
+		for cur = 1, 8 do
+			local P = R.place(L, cur, cur < 8 and cur + 1 or nil, names())
+			if P.marker and P.current then
+				local a, b = P.marker.rect, P.current.rect
+				local gapY = math.max(b.y - (a.y + a.h), a.y - (b.y + b.h))
+				local gapX = math.max(b.x - (a.x + a.w), a.x - (b.x + b.w))
+				ok(math.max(gapY, gapX) >= 8, tag .. " Night " .. cur .. " the arrow and the name are at least 8 px apart")
+			end
+		end
+	end
+end })
+
 return tests

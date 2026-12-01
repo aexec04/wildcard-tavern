@@ -30,6 +30,9 @@ M.TITLE = "The Tavern Road"
 M.MORE_TEXT = "More"
 M.SIZES = { { 390, 844 }, { 844, 390 }, { 1280, 720 }, { 1920, 1080 } }
 M.MARKER_TEXT = "You are here"
+M.GO_TAB = 44 -- the left-edge Go tab the road must clear
+M.EDGE = 24 -- clear space between a stop's glow and the screen edge
+M.GLOW = 1.38 -- the current stop's glow is this many times the circle
 M.BOUNCE = 6 -- the You are here arrow bobs this far toward its stop
 
 local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
@@ -123,6 +126,26 @@ function M.cardSentence(stopState, description, isLast)
 	return description or ""
 end
 
+-- a rect given in screen coordinates, as a rect inside `outer` (for children of a frame placed at outer)
+function M.within(outer, r)
+	return { x = r.x - outer.x, y = r.y - outer.y, w = r.w, h = r.h }
+end
+
+-- The stop the card shows when the map opens (and whenever the player moves on): the current Night, the last one when all are done.
+function M.defaultSelection(state)
+	return M.currentStop(state) or M.STOPS
+end
+
+-- Everything the card says for one stop (all text, never empty): { name, target = "Target 1,001" | "", sentence }
+function M.cardContent(state, i, name, description, target)
+	local states = M.stopStates(state)
+	return {
+		name = name or ("Night " .. i),
+		target = target and ("Target " .. M.commas(target)) or "",
+		sentence = M.cardSentence(states[i], description, i == M.STOPS),
+	}
+end
+
 -- ===== Layout =====
 
 local function textSizes(w, h)
@@ -208,20 +231,24 @@ function M.compute(w, h)
 	local dMax = clamp(floor(math.min(w, h) * 0.14), M.MIN_STOP, 128)
 	local best
 	for d = dMax, M.MIN_STOP, -2 do
+		local ov = math.ceil(d * (M.GLOW - 1) / 2) -- how far the glow reaches past the circle
+		local ax = M.GO_TAB + M.EDGE + ov
+		local ay = L.bar.h + 4 + ov
+		local a = rect(ax, ay, (w - M.EDGE - ov) - ax, (L.card.y - 6 - ov) - ay)
 		local pts = {}
 		if portrait then
-			local spacing = (area.h - d) / (M.STOPS - 1)
-			local amp = math.min((area.w - d) / 2, area.w * 0.14) -- gentle: labels need room on the far side of each stop
+			local spacing = (a.h - d) / (M.STOPS - 1)
+			local amp = math.min((a.w - d) / 2, a.w * 0.14) -- gentle: labels need room on the far side of each stop
 			for i = 1, M.STOPS do
 				local t, s = curve(i)
-				pts[i] = { x = area.x + area.w / 2 + amp * s, y = area.y + area.h - d / 2 - (i - 1) * spacing }
+				pts[i] = { x = a.x + a.w / 2 + amp * s, y = a.y + a.h - d / 2 - (i - 1) * spacing }
 			end
 		else
-			local spacing = (area.w - d) / (M.STOPS - 1)
-			local amp = math.min((area.h - d) / 2, area.h * 0.2)
+			local spacing = (a.w - d) / (M.STOPS - 1)
+			local amp = math.min((a.h - d) / 2, a.h * 0.12)
 			for i = 1, M.STOPS do
 				local t, s = curve(i)
-				pts[i] = { x = area.x + d / 2 + (i - 1) * spacing, y = area.y + area.h / 2 - amp * s }
+				pts[i] = { x = a.x + d / 2 + (i - 1) * spacing, y = a.y + a.h / 2 - amp * s }
 			end
 		end
 		local ok = true
@@ -230,11 +257,12 @@ function M.compute(w, h)
 			if math.sqrt(dx * dx + dy * dy) < d + M.GAP then ok = false end
 		end
 		if ok or d == M.MIN_STOP then
-			best = { d = d, pts = pts }
+			best = { d = d, pts = pts, area = a }
 			break
 		end
 	end
 	local d = best.d
+	L.area = best.area
 	L.stopSize = d
 	L.stops = {}
 	for i = 1, M.STOPS do
@@ -314,7 +342,8 @@ end
 -- Pick spots for the arrow, the current stop's name and the next stop's name. names = { [i] = "text" }.
 function M.place(L, current, nextStop, names)
 	names = names or {}
-	local bnd = { x = L.margin, y = L.bar.h + 4, w = L.w - 2 * L.margin, h = L.card.y - 4 - (L.bar.h + 4) }
+	local bx = L.margin
+	local bnd = { x = bx, y = L.bar.h + 4, w = L.w - L.margin - bx, h = L.card.y - 4 - (L.bar.h + 4) }
 	L.bounds = bnd
 	local blocked = {}
 	for i = 1, M.STOPS do blocked[#blocked + 1] = inflate(L.stops[i].rect, 4) end
@@ -330,7 +359,7 @@ function M.place(L, current, nextStop, names)
 			if dx * dx + dy * dy < (s.r + 4) * (s.r + 4) then return false end
 		end
 		for _, o in ipairs(extra) do
-			if overlaps(r, o, 4) then return false end
+			if overlaps(r, o, 8) then return false end
 		end
 		return true
 	end
@@ -341,7 +370,8 @@ function M.place(L, current, nextStop, names)
 		local maxW = L.portrait and 150 or (L.w >= 1000 and 260 or 200)
 		local one = M.estimateWidth(text, L.body) + 28 -- room for the word gaps the estimate rounds up
 		local widths = { math.min(one, maxW) }
-		if widths[1] > 100 then widths[2] = math.max(100, floor(widths[1] * 0.7)) end -- a narrower, taller label squeezes into tighter spots
+		if widths[1] > 100 then widths[2] = math.max(100, floor(widths[1] * 0.7)) end
+		widths[#widths + 1] = 104 -- the narrowest, for the gap between two neighbouring stops -- a narrower, taller label squeezes into tighter spots
 		local order = L.portrait and { "right", "left", "below", "above" } or { "below", "above", "right", "left" }
 		local list = {}
 		for _, wd in ipairs(widths) do
@@ -356,7 +386,9 @@ function M.place(L, current, nextStop, names)
 				local m = marker.rect
 				local bnd = L.bounds
 				local x = clamp(m.x + m.w / 2 - wd / 2, bnd.x, bnd.x + bnd.w - wd)
-				for _, y in ipairs({ m.y - ht - 6, m.y + m.h + 6 }) do
+				local ys = { m.y - ht - 14, m.y + m.h + 14 } -- clear of the pill, even while it bobs
+				if marker.side == "above" then ys = { ys[1] } elseif marker.side == "below" then ys = { ys[2] } end -- never between the pill and its stop
+				for _, y in ipairs(ys) do
 					stack[#stack + 1] = { rect = rect(x, y, wd, ht), side = "stack", lines = lines }
 				end
 			end
@@ -373,8 +405,17 @@ function M.place(L, current, nextStop, names)
 		local order = L.portrait and { "right", "left", "above", "below" } or { "above", "below", "right", "left" }
 		for _, side in ipairs(order) do
 			local mw, mh, pw, ph, arrow = M.markerSize(L, side)
-			local c = candidates(L, stop, mw, mh, { side }, 4 + M.BOUNCE)[1] -- rests BOUNCE px out and bobs in toward the stop (never slid: it must point at the stop)
-			markerList[#markerList + 1] = { rect = c.rect, side = side, pill = { w = pw, h = ph }, arrow = arrow, bounce = true }
+			-- rests BOUNCE px out and bobs in toward the stop; it may slide a little along the stop's edge, the tip still points at the stop
+			local base = candidates(L, stop, mw, mh, { side }, 4 + M.BOUNCE)[1].rect
+			local alongX = side == "above" or side == "below"
+			for _, sh in ipairs({ 0, 24, -24, 44, -44 }) do
+				local r = rect(base.x + (alongX and sh or 0), base.y + (alongX and 0 or sh), base.w, base.h)
+				local tip = alongX and (stop.cx - r.x) or (stop.cy - r.y)
+				local span = alongX and pw or ph
+				if tip >= 8 and tip <= span - 8 then
+					markerList[#markerList + 1] = { rect = r, side = side, pill = { w = pw, h = ph }, arrow = arrow, bounce = true, tip = tip }
+				end
+			end
 		end
 	end
 	local nextList = nameCands(nextStop)

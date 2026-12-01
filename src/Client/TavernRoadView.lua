@@ -77,6 +77,10 @@ return function(deps)
 		Name = "TavernRoad", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(58, 42, 28), BorderSizePixel = 0,
 		ZIndex = Z, Visible = false, Active = true, ClipsDescendants = true,
 	})
+	local backdrop = make("ImageLabel", frame, { Name = "Backdrop", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Crop,
+		ZIndex = Z, Visible = false, Active = false })
+	make("Frame", backdrop, { Name = "Scrim", BackgroundColor3 = Color3.fromRGB(20, 12, 6), BackgroundTransparency = 0.45, Size = UDim2.fromScale(1, 1),
+		BorderSizePixel = 0, ZIndex = Z, Active = false }) -- one soft dark layer so the stops read clearly
 	make("UIGradient", frame, { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(74, 54, 36), Color3.fromRGB(38, 28, 20)) })
 
 	local bar = make("Frame", frame, { Name = "Bar", BackgroundColor3 = WOOD, BorderSizePixel = 0, ZIndex = Z + 1 })
@@ -148,7 +152,7 @@ return function(deps)
 	for i = 1, Road.STOPS do
 		local button = make("TextButton", frame, { Name = "Stop" .. i, Text = "", AutoButtonColor = false, BackgroundTransparency = 1, ZIndex = Z + 4 }) -- strips: a clear tap target, not a fade
 		local glow = make("Frame", button, { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromScale(1.38, 1.38), BackgroundColor3 = GOLD, BackgroundTransparency = 0.72, BorderSizePixel = 0, ZIndex = Z + 4, Visible = false })
+			Size = UDim2.fromScale(Road.GLOW, Road.GLOW), BackgroundColor3 = GOLD, BackgroundTransparency = 0.72, BorderSizePixel = 0, ZIndex = Z + 4, Visible = false })
 		round(glow)
 		local disc = make("Frame", button, { Name = "Disc", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 			Size = UDim2.fromScale(1, 1), BackgroundColor3 = PARCH, BorderSizePixel = 0, ZIndex = Z + 5, Active = false })
@@ -272,11 +276,9 @@ return function(deps)
 			if s.crown then s.crown.Position = UDim2.new(0.5, math.floor(L.stopSize * 0.33), 0.5, -math.floor(L.stopSize * 0.33)) end
 		end
 		place(card, L.card)
-		place(cardPic, L.cardPic)
-		place(cardName, L.cardName)
-		place(cardChip, L.cardChip)
-		place(cardTarget, L.cardTarget)
-		place(cardText, L.cardText)
+		for _, pair in ipairs({ { cardPic, L.cardPic }, { cardName, L.cardName }, { cardChip, L.cardChip }, { cardTarget, L.cardTarget }, { cardText, L.cardText } }) do
+			place(pair[1], Road.within(L.card, pair[2])) -- the card's children sit in the card, not on the screen
+		end
 		cardName.TextSize, cardTarget.TextSize, cardText.TextSize = L.nameSize, L.body, L.body
 		cardIcon.TextSize = L.nameSize + 8
 		pillText.TextSize = L.body
@@ -339,19 +341,19 @@ return function(deps)
 		local pw, ph, arrow = m.pill.w, m.pill.h, m.arrow
 		if m.side == "above" then
 			pill.Position, pill.Size = UDim2.fromOffset(0, 0), UDim2.fromOffset(pw, ph)
-			tip.Position = UDim2.fromOffset(pw / 2, ph + arrow / 2 - 3)
+			tip.Position = UDim2.fromOffset(m.tip or pw / 2, ph + arrow / 2 - 3)
 			markerDir = Vector2.new(0, 1)
 		elseif m.side == "below" then
 			pill.Position, pill.Size = UDim2.fromOffset(0, arrow), UDim2.fromOffset(pw, ph)
-			tip.Position = UDim2.fromOffset(pw / 2, arrow / 2 + 3)
+			tip.Position = UDim2.fromOffset(m.tip or pw / 2, arrow / 2 + 3)
 			markerDir = Vector2.new(0, -1)
 		elseif m.side == "right" then
 			pill.Position, pill.Size = UDim2.fromOffset(arrow, 0), UDim2.fromOffset(pw, ph)
-			tip.Position = UDim2.fromOffset(arrow / 2 + 3, ph / 2)
+			tip.Position = UDim2.fromOffset(arrow / 2 + 3, m.tip or ph / 2)
 			markerDir = Vector2.new(-1, 0)
 		else
 			pill.Position, pill.Size = UDim2.fromOffset(0, 0), UDim2.fromOffset(pw, ph)
-			tip.Position = UDim2.fromOffset(pw + arrow / 2 - 3, ph / 2)
+			tip.Position = UDim2.fromOffset(pw + arrow / 2 - 3, m.tip or ph / 2)
 			markerDir = Vector2.new(1, 0)
 		end
 	end
@@ -373,10 +375,13 @@ return function(deps)
 		local current = Road.currentStop(state)
 		local nextStop = current and current < Road.STOPS and current + 1 or nil
 		if current ~= lastCurrent or selected == nil then
-			selected = current or Road.STOPS -- the card follows the player on to a new Night
+			selected = Road.defaultSelection(state) -- the card follows the player on to a new Night
 			lastCurrent = current
 		end
 		nightText.Text = Road.nightText(state)
+		local backId = ContentArt.getImageId("map_regions", "region_road") or ContentArt.getImageId("map_regions", "region_tavern")
+		backdrop.Visible = backId ~= nil
+		if backId then backdrop.Image = backId end
 
 		local names = {}
 		for i = 1, Road.STOPS do names[i] = stopName(i, state) end
@@ -410,11 +415,10 @@ return function(deps)
 		-- the one friendly card
 		local i = selected
 		local info = JourneyMap.Nights[i]
-		cardName.Text = names[i]
 		local target = targetFor(i, state)
-		cardTarget.Text = target and ("Target " .. Road.commas(target)) or ""
+		local content = Road.cardContent(state, i, names[i], info.description, target)
+		cardName.Text, cardTarget.Text, cardText.Text = content.name, content.target, content.sentence
 		cardChip.Visible = target ~= nil
-		cardText.Text = Road.cardSentence(states[i], info.description, i == Road.STOPS)
 		local artId = info.art and ContentArt.getImageId("map_nodes", info.art) or nil
 		cardArt.Visible = artId ~= nil
 		if artId then cardArt.Image = artId end
