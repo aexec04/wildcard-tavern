@@ -18,10 +18,10 @@ local FullScreen = require(script.Parent.PanelFullScreen)
 
 local StatsRoom = {}
 
-local INK = Color3.fromRGB(58, 36, 18)
-local INK_DIM = Color3.fromRGB(104, 76, 46)
-local WIN_INK = Color3.fromRGB(150, 40, 34)
-local LOSS_INK = Color3.fromRGB(58, 82, 132)
+local INK = Color3.fromRGB(50, 35, 20) -- dark ink on the paper, every word (no pale labels)
+local INK_DIM = INK
+local WIN_INK = Color3.fromRGB(122, 26, 22)
+local LOSS_INK = Color3.fromRGB(28, 52, 104)
 local CREAM = Color3.fromRGB(250, 236, 204)
 local GOLD = Color3.fromRGB(236, 196, 112)
 
@@ -99,8 +99,8 @@ function StatsRoom.new(ctx)
 		f.Active = false
 		f.ZIndex = 43
 		if kind == "parchment" then
-			f.BackgroundColor3 = Color3.fromRGB(238, 222, 186) -- neutral parchment: the room's warm paper, not the Card Set's hue
-			f:SetAttribute("NeutralTint", Color3.fromRGB(238, 222, 186))
+			f.BackgroundColor3 = Color3.fromRGB(238, 222, 186) -- flat stand-in until the scroll picture loads
+			f:SetAttribute("NeutralTint", Color3.fromRGB(255, 255, 255)) -- the scroll keeps its own paper colour (never the Card Set's hue, never darkened)
 		else
 			f.BackgroundColor3 = Color3.fromRGB(46, 32, 22)
 		end
@@ -128,7 +128,7 @@ function StatsRoom.new(ctx)
 		end
 		local emptyRuns = require(Engine:WaitForChild("EmptyStates")).screenLine("ledgerRuns")
 		local emptyBests = "Finish a run and your best ones are kept here."
-		local counts = { ledger = #c.rows, runs = #c.runs > 0 and #c.runs or 2, hall = #hallRows, bests = #bests > 0 and #bests or 2 }
+		local counts = { ledger = #c.rows, runs = #c.runs > 0 and #c.runs or 3, hall = #hallRows, bests = #bests > 0 and #bests or 3 }
 		local L = Layout.column(placed.areaW, placed.areaH + Layout.TOP + Layout.BOTTOM, counts) -- the whole panel height: the scroll runs from under the title strip to above the footer
 		placed.column = L
 		local scroll = Instance.new("ScrollingFrame")
@@ -162,7 +162,7 @@ function StatsRoom.new(ctx)
 			head(sec, title)
 			for i, row in ipairs(list) do
 				local r = Layout.columnRow(sec, i)
-				local cols = Layout.rowCols(r.w)
+				local cols = Layout.rowCols(r.w, row.label, row.value)
 				text(scroll, { x = r.x, y = r.y, w = cols.labelW, h = r.h }, { Text = row.label, Font = Enum.Font.GothamMedium, TextColor3 = INK_DIM, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
 				text(scroll, { x = r.x + cols.valueX, y = r.y, w = cols.valueW, h = r.h }, { Text = row.value, TextXAlignment = Enum.TextXAlignment.Right, TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
 			end
@@ -173,7 +173,7 @@ function StatsRoom.new(ctx)
 			head(sec, title)
 			if #list == 0 then
 				local r = Layout.columnRow(sec, 1)
-				text(scroll, { x = r.x, y = r.y, w = r.w, h = r.h * 2 }, { Text = empty, Font = Enum.Font.GothamMedium, TextColor3 = INK_DIM, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top })
+				text(scroll, { x = r.x, y = r.y, w = r.w, h = r.h * 3 }, { Text = empty, Font = Enum.Font.GothamMedium, TextColor3 = INK_DIM, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top })
 			end
 			for i, line in ipairs(list) do
 				local r = Layout.columnRow(sec, i)

@@ -516,6 +516,7 @@ end })
 
 for _, t in ipairs(require(script.Parent.TomeRoomFallback)) do table.insert(tests, t) end -- the Tome pages keep their room at every window shape (Tests/TomeRoomFallback)
 for _, t in ipairs(require(script.Parent.TomeWideRoom)) do table.insert(tests, t) end -- the wide shapes keep the painted room, one picture on Stats (Tests/TomeWideRoom)
+for _, t in ipairs(require(script.Parent.StatsFlairText)) do table.insert(tests, t) end -- Stats words inside their paper, the Flair title plate and card name apart (Tests/StatsFlairText)
 
 M.tests = tests
 return tests

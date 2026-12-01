@@ -376,8 +376,8 @@ table.insert(tests, { name = "Stats column: the plaques, four ledger plates and 
 			end
 		end
 		expectTrue(D.scroll.y >= SL.TOP and D.scroll.y + D.scroll.h <= h - SL.BOTTOM + 0.5, "the scroll edge is on screen between the title strip and the footer at " .. t)
-		local cols = SL.rowCols(D.sections.ledger.w - 2 * SL.COLUMN.PLATE_PAD)
-		expectTrue(cols.labelW + 4 <= cols.valueX and cols.valueX + cols.valueW <= D.sections.ledger.w, "a ledger label and its value never share area at " .. t)
+		local cols = SL.rowCols(D.sections.ledger.inner.w)
+		expectTrue(cols.labelW + 4 <= cols.valueX and cols.valueX + cols.valueW <= D.sections.ledger.inner.w, "a ledger label and its value never share area at " .. t)
 	end
 end })
 
@@ -552,6 +552,7 @@ table.insert(tests, { name = "FlairRoomLayout.rects: the preview plate and detai
 			expectTrue(r.title.y + r.title.h <= r.topH and r.bundle.y + r.bundle.h <= r.topH, "the header stays above the columns at " .. t)
 			local p = FL.detailParts({ w = r.detail.w, h = r.detail.h }, true, 3)
 			expectTrue(p.name.y >= math.floor(r.detail.h * 0.25), "the card name starts under the parchment's top curl at " .. t)
+			expectTrue(p.name.y + p.name.h + 4 <= p.buttons[1].y + 0.5 or r.detail.h < 96, "the card name ends 4 px or more above its buttons at " .. t)
 			for i, b in ipairs(p.buttons) do expectTrue(b.y + b.h <= r.detail.h - 6, "card button " .. i .. " ends inside the parchment's bottom edge at " .. t) end
 		end
 	end

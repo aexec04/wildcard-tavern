@@ -177,12 +177,50 @@ function M.content(stats, login, titleName, patronName, compact)
 end
 
 
--- ===== the column (fallback): the same ledger over the same room picture, on painted plates, in a scrolling column =====
-M.COLUMN = { PAD = 12, GAP = 10, HEAD = 30, PLATE_PAD = 12, PLAQUE_H = 84, SHELF_H = 84, ROW_H = 28, TWO_COL_W = 640 }
+-- ===== the column (fallback): the same ledger over the same room picture, on painted parchment scrolls, in a scrolling column =====
+-- The scroll picture (Engine/TavernStyle.PAINTED.parchment, 1350 x 637 source px) has a rolled top with a wax seal and a dark wood frame, so
+-- only the paper inside is writable. PARCH_SAFE is that paper in source px (measured on art-wip/painted_kit/pk_parchment.png: flat paper
+-- runs x 155 to 1190, y 155 to 545, with rounded bottom corners); parchmentRect maps it through the same nine-slice the picture is drawn with.
+M.COLUMN = { PAD = 12, GAP = 10, HEAD = 30, PLAQUE_H = 84, SHELF_H = 84, ROW_H = 28, TWO_COL_W = 780, MIN_INNER_W = 150 }
 M.COLUMN_ORDER = { "ledger", "runs", "hall", "bests" }
+M.PARCH_SAFE = { x0 = 185, y0 = 170, x1 = 1165, y1 = 505 }
+local Style = require(script.Parent.TavernStyle)
 local function colWidth(inner, cols, gap) return math.floor((inner - (cols - 1) * gap) / cols) end
 
--- counts = { ledger = n, runs = n, hall = n, bests = n } rows each section holds (an empty section counts 2 rows for its one wrapped line)
+-- the writable paper of a parchment plate drawn w x h (x, y, w, h relative to the plate), through the picture's own nine-slice
+function M.parchmentRect(w, h)
+	local def = Style.PAINTED.parchment
+	local sl = Style.paintedSlice("parchment", w, h)
+	local sc = sl.scale
+	local sw, sh, i = def.src[1], def.src[2], def.inset
+	local sx = math.max(0, (w - (i.l + i.r) * sc)) / (sw - i.l - i.r)
+	local sy = math.max(0, (h - (i.t + i.b) * sc)) / (sh - i.t - i.b)
+	local function mx(x)
+		if x <= i.l then return x * sc elseif x >= sw - i.r then return w - (sw - x) * sc end
+		return i.l * sc + (x - i.l) * sx
+	end
+	local function my(y)
+		if y <= i.t then return y * sc elseif y >= sh - i.b then return h - (sh - y) * sc end
+		return i.t * sc + (y - i.t) * sy
+	end
+	local S = M.PARCH_SAFE
+	local x0, y0, x1, y1 = math.ceil(mx(S.x0)), math.ceil(my(S.y0)), math.floor(mx(S.x1)), math.floor(my(S.y1))
+	return { x = x0, y = y0, w = x1 - x0, h = y1 - y0 }
+end
+
+-- the plate height (and its paper) that holds needH px of words: the smallest plate whose paper is tall enough
+function M.parchmentFit(w, needH)
+	local h = math.max(60, math.floor(needH))
+	local r = M.parchmentRect(w, h)
+	while r.h < needH and h < 3000 do
+		h = h + 2
+		r = M.parchmentRect(w, h)
+	end
+	return h, r
+end
+
+-- counts = { ledger = n, runs = n, hall = n, bests = n } rows each section holds (an empty section counts 3 rows for its wrapped line)
+-- every section = { x, y, w, h (the scroll), inner = { x, y, w, h } (its paper, in canvas px: every word goes inside it) }
 function M.column(w, h, counts, inset)
 	local C = M.COLUMN
 	local left = math.min(inset or require(script.Parent.TomeFallback).GO_CLEAR, math.max(0, w - 200))
@@ -195,22 +233,27 @@ function M.column(w, h, counts, inset)
 	y = y + C.PLAQUE_H + C.GAP
 	local two = inner >= C.TWO_COL_W
 	out.cols = two and 2 or 1
-	local function height(n) return C.PLATE_PAD + C.HEAD + math.max(1, n) * C.ROW_H + C.PLATE_PAD end
-	local function put(name, x, yy, ww) out.sections[name] = { x = x, y = yy, w = ww, h = height(counts[name]) } end
+	local function need(n) return C.HEAD + math.max(1, n) * C.ROW_H + 4 end
+	local function put(name, x, yy, ww, hh)
+		local rel = M.parchmentRect(ww, hh)
+		out.sections[name] = { x = x, y = yy, w = ww, h = hh, inner = { x = x + rel.x, y = yy + rel.y, w = rel.w, h = rel.h } }
+	end
 	if two then
 		local cw = colWidth(inner, 2, C.GAP)
 		for k = 1, 4, 2 do
 			local a, b = M.COLUMN_ORDER[k], M.COLUMN_ORDER[k + 1]
-			put(a, left, y, cw)
-			put(b, left + cw + C.GAP, y, cw)
-			local hh = math.max(out.sections[a].h, out.sections[b].h) -- the pair shares one height: two plates of one row
-			out.sections[a].h, out.sections[b].h = hh, hh
+			local ha = M.parchmentFit(cw, need(counts[a]))
+			local hb = M.parchmentFit(cw, need(counts[b]))
+			local hh = math.max(ha, hb) -- the pair shares one height
+			put(a, left, y, cw, hh)
+			put(b, left + cw + C.GAP, y, cw, hh)
 			y = y + hh + C.GAP
 		end
 	else
 		for _, name in ipairs(M.COLUMN_ORDER) do
-			put(name, left, y, inner)
-			y = y + out.sections[name].h + C.GAP
+			local hh = M.parchmentFit(inner, need(counts[name]))
+			put(name, left, y, inner, hh)
+			y = y + hh + C.GAP
 		end
 	end
 	local scols = two and 3 or 2
@@ -223,19 +266,25 @@ function M.column(w, h, counts, inset)
 	return out
 end
 
--- row i (1 based) of a column section: the words sit inside the plate's padding
+-- row i (1 based) of a column section: the words sit inside the paper
 function M.columnRow(sec, i)
 	local C = M.COLUMN
-	return { x = sec.x + C.PLATE_PAD, y = sec.y + C.PLATE_PAD + C.HEAD + (i - 1) * C.ROW_H, w = sec.w - 2 * C.PLATE_PAD, h = C.ROW_H }
+	return { x = sec.inner.x, y = sec.inner.y + C.HEAD + (i - 1) * C.ROW_H, w = sec.inner.w, h = C.ROW_H }
 end
 function M.columnHead(sec)
 	local C = M.COLUMN
-	return { x = sec.x + C.PLATE_PAD, y = sec.y + 8, w = sec.w - 2 * C.PLATE_PAD, h = C.HEAD - 4 }
+	return { x = sec.inner.x, y = sec.inner.y, w = sec.inner.w, h = C.HEAD - 4 }
 end
 
--- the ledger's two columns on a painted page: label on the left (60 percent), value right aligned, a 4 px gap between
-function M.rowCols(innerW)
+-- the ledger's two columns on a painted page: label on the left, value right aligned, a 4 px gap between. With the words given, the value takes the
+-- room its text needs (about 9 px a letter at 15 px, between 30 and 65 percent of the row) and the label the rest, so a long title is not cut
+function M.rowCols(innerW, label, value)
 	local labelW = math.floor(innerW * 0.6)
+	if label and value then
+		local need = #tostring(value) * 9 + 6
+		local valueW = math.max(math.floor(innerW * 0.3), math.min(math.floor(innerW * 0.65), need))
+		labelW = innerW - valueW - 4
+	end
 	return { labelW = labelW, valueX = labelW + 4, valueW = innerW - labelW - 4 }
 end
 

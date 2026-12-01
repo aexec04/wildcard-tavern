@@ -105,8 +105,9 @@ function M.attach(panel, pageId, titleLabel, subLabel, opts)
 			if opts.single and subLabel then
 				local o1, o2 = titleLabel.AbsolutePosition - panel.AbsolutePosition, subLabel.AbsolutePosition - panel.AbsolutePosition
 				local tw = math.max(math.min(textWidth(titleLabel), titleLabel.AbsoluteSize.X), math.min(textWidth(subLabel), subLabel.AbsoluteSize.X))
-				local x = math.max(4, math.min(o1.X, o2.X) - TomeHeader.PAD)
-				local w = math.min(sz.X - 8 - x, math.max(TomeHeader.MIN_PLATE_W, tw + 2 * TomeHeader.PAD))
+				local padX = opts.pad or TomeHeader.PAD -- a page may ask for a wider inner pad so the words clear the carved border (Flair: 22 px)
+				local x = math.max(4, math.min(o1.X, o2.X) - padX)
+				local w = math.min(sz.X - 8 - x, math.max(TomeHeader.MIN_PLATE_W, tw + 2 * padX))
 				local y0 = math.min(o1.Y, o2.Y) - 3
 				local y1 = math.max(o1.Y + titleLabel.AbsoluteSize.Y, o2.Y + subLabel.AbsoluteSize.Y) + 3
 				put(out.plates.title, { x = math.floor(x), y = math.floor(y0), w = math.ceil(w), h = math.ceil(y1 - y0) })

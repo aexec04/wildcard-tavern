@@ -111,7 +111,9 @@ end
 -- on top, the grid sits in the middle and the preview plate sits at the bottom. Nothing overlaps anything else.
 
 local NARROW_W = 760
-FlairRoomLayout.TITLE_Y = 10 -- the title box top; its carved plate (3 px bigger each side) then clears the Tome tab strip (81 px) by 9 px
+FlairRoomLayout.PLATE_EDGE = 12 -- clear px between the title plate and the page edge (left and top)
+FlairRoomLayout.TITLE_PAD = 22 -- the title words sit this far inside their carved plate, clear of its border
+FlairRoomLayout.TITLE_Y = 15 -- the title box top; its plate (3 px bigger each side) starts at PLATE_EDGE px under the panel top, which also clears the Tome tab strip
 FlairRoomLayout.COL_BOTTOM = 10 -- clear px between the columns' bottom (plate, detail card) and the footer line
 
 function FlairRoomLayout.isCompact(W, H)
@@ -151,7 +153,7 @@ function FlairRoomLayout.rects(W, H, goClear, nTabs)
 	local subWraps = not stacked and (W - 2 * m - xClear - btnW - 10) < #FlairRoomLayout.SUB_TEXT * 0.58 * 15
 	-- the title plate starts TITLE_Y px under the panel top (the plate hugs the words with 3 px of its own), which is 8 px or more under the Tome tab strip
 	local TITLE_Y = FlairRoomLayout.TITLE_Y
-	local topH = stacked and 132 or (subWraps and 78 or (compact and 70 or 80))
+	local topH = stacked and 138 or (subWraps and 84 or (compact and 72 or 82))
 	local bottomH = compact and 40 or 54
 	-- the columns end COL_BOTTOM px above the footer line, so the detail card keeps a clear bottom margin inside the page
 	local cy, ch, cw = topH, H - topH - bottomH - (compact and 0 or FlairRoomLayout.COL_BOTTOM), W - left - m
@@ -182,11 +184,12 @@ function FlairRoomLayout.rects(W, H, goClear, nTabs)
 	local mirror = { x = plate.x + pad, y = plate.y + pad, w = plate.w - 2 * pad, h = mirrorH }
 	local detail = { x = plate.x + pad, y = mirror.y + mirror.h + gap, w = plate.w - 2 * pad, h = plate.y + plate.h - pad - (mirror.y + mirror.h + gap) }
 	-- the Flair Bundle button ends left of the round Close X (44 px disc, 8 px in from the corner) and is wide enough for "Flair Bundle: Free in Studio"
-	local btnH = narrow and math.min(44, topH - 2 * TITLE_Y) or 34
-	local titleR = { x = m, y = TITLE_Y, w = W - 2 * m - xClear - btnW - 10, h = topH - TITLE_Y - 4 }
+	local btnH = narrow and math.min(44, topH - 20) or 34
+	local tx = FlairRoomLayout.PLATE_EDGE + FlairRoomLayout.TITLE_PAD -- the plate starts PLATE_EDGE px in; the words start TITLE_PAD px inside it
+	local titleR = { x = tx, y = TITLE_Y, w = (W - m - xClear - btnW - 10) - tx, h = topH - TITLE_Y - 4 }
 	local bundleR = { x = W - xClear - btnW, y = math.max(TITLE_Y, math.floor((topH - btnH) / 2)), w = btnW, h = btnH }
 	if stacked then
-		titleR = { x = m, y = TITLE_Y, w = W - 2 * m - xClear, h = 64 }
+		titleR = { x = tx, y = TITLE_Y, w = (W - m - xClear) - tx, h = 64 }
 		bundleR = { x = m, y = TITLE_Y + 68, w = btnW, h = btnH }
 	end
 	return {
@@ -207,7 +210,7 @@ function FlairRoomLayout.titleParts(titleW, stacked)
 	local sSize = oneLine and 16 or 15
 	local wrapped = stacked or not (titleW >= #FlairRoomLayout.SUB_TEXT * 0.58 * sSize)
 	-- a wrapped info line gets two 15 px lines (34 px); a title over a wrapped line on a landscape phone is 26 px so both fit the 60 px box
-	local titleH = stacked and 30 or (wrapped and 26 or 34)
+	local titleH = stacked and 30 or (wrapped and 26 or 29)
 	return { titleSize = tSize, titleH = titleH, subSize = sSize, subWrapped = wrapped, subY = titleH, subH = wrapped and 34 or 18 }
 end
 
@@ -250,19 +253,20 @@ function FlairRoomLayout.detailParts(card, safe, count)
 	local pad, bgap = 10, 8
 	count = math.max(1, math.min(3, count or 3))
 	local sx = safe and math.max(pad, math.floor(card.w * 0.12)) or pad
-	local top = safe and math.floor(card.h * 0.26) or 6 -- the parchment's top curl is about a quarter of its height
+	local top = safe and math.floor(card.h * 0.25) or 6 -- the parchment's top curl is about a quarter of its height
 	local bottom = safe and math.max(6, math.floor(card.h * 0.08)) or 8
 	local innerW = card.w - 2 * sx
-	local btnH = math.min(44, math.max(30, card.h - top - bottom - 24)) -- every button is a 44 px tap when the card has the room
+	local btnH = card.h >= 90 and 44 or math.min(44, math.max(30, card.h - top - bottom - 26)) -- every button is a 44 px tap when the card has the room
+	if safe and card.h - btnH - bottom < top + 22 + 4 then bottom = math.max(6, card.h - btnH - (top + 22 + 4)) end -- a short card: the buttons sink toward the bottom edge before they touch the name
 	local by = card.h - btnH - bottom
-	local howY = top + 24
+	local howY = top + 22 + 2
 	local howH = by - howY - 4
 	-- the buttons are as wide as the row allows (never narrower than 140 px when the card has the room), left to right under the text
 	local bw = math.min(190, math.floor((innerW - (count - 1) * bgap) / count))
 	local buttons = {}
 	for i = 1, 3 do buttons[i] = { x = sx + (i - 1) * (bw + bgap), y = by, w = bw, h = btnH } end
 	local how = howH >= 34 and { x = sx, y = howY, w = innerW, h = howH } or { x = sx, y = howY, w = innerW, h = 0 } -- no room for two lines: it is hidden, never under a button
-	return { name = { x = sx, y = top, w = innerW, h = 24 }, how = how, buttons = buttons }
+	return { name = { x = sx, y = top, w = innerW, h = 22 }, how = how, buttons = buttons } -- the name box is 22 px: it ends 4 px or more above the buttons even on the shortest card
 end
 
 -- Flair tile: a solid plate with a round icon on top and the name plus a status line on the plate below it.

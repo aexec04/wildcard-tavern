@@ -186,7 +186,7 @@ function FlairDressingRoom.build(deps, panel)
 	-- their box rise above the scene holder so the plates (one level under the words) stay over the painting.
 	titleBox.ZIndex, titleLabel.ZIndex, subLabel.ZIndex = Z + 3, Z + 3, Z + 3
 	pcall(function()
-		require(script.Parent.TomeHeaderPlate).attach(panel, "flair", titleLabel, subLabel, { hug = true, single = true,
+		require(script.Parent.TomeHeaderPlate).attach(panel, "flair", titleLabel, subLabel, { hug = true, single = true, pad = Layout.TITLE_PAD,
 			page = { titleInk = { 255, 226, 140 }, subInk = { 250, 240, 220 } } })
 	end)
 
