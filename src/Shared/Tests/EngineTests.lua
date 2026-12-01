@@ -30811,12 +30811,12 @@ table.insert(tests, { name = "True Wildcard in the reveal: its ghost shows the c
 		local text = f:read("*a"); f:close()
 		return text
 	end
-	local hub, popup = read("src/Client/init.client.lua"), read("src/Client/ScorePopup.lua")
-	if not (hub and popup) then return end
-	expectTrue(hub:find("local function buildScoreSourceInfo(indices, wild)", 1, true) ~= nil, "the ghost builder is told the choice")
-	expectTrue(hub:find("pcall(buildScoreSourceInfo, indices, preview.wildcardResolution)", 1, true) ~= nil, "by the Play Hand handler")
-	expectTrue(hub:find("PlayReport).ghostFace(card, isPlayed, wild)", 1, true) ~= nil, "and asks the tested rule")
-	expectTrue(hub:find("RANK_NAMES[faceRank] or tostring(faceRank)", 1, true) ~= nil and hub:find("\t\t\t\tmystery,\n\t\t\t\tcard\n", 1, true) ~= nil,
+	local hub, popup, ghosts = read("src/Client/init.client.lua"), read("src/Client/ScorePopup.lua"), read("src/Client/PlayGhosts.lua")
+	if not (hub and popup and ghosts) then return end
+	expectTrue(hub:find("local function buildScoreSourceInfo(indices, wild", 1, true) ~= nil, "the ghost builder is told the choice")
+	expectTrue(hub:find("pcall(buildScoreSourceInfo, indices, preview.wildcardResolution", 1, true) ~= nil, "by the Play Hand handler")
+	expectTrue(ghosts:find("PlayReport.ghostFace(card, isPlayed, args.wild)", 1, true) ~= nil, "and asks the tested rule")
+	expectTrue(ghosts:find("args.rankNames[faceRank] or tostring(faceRank)", 1, true) ~= nil and ghosts:find("mystery, card)", 1, true) ~= nil,
 		"the face is drawn from the rule's answer")
 	local hold = tonumber(popup:match("local WILDCARD_FREEZE_HOLD = ([%d%.]+)"))
 	expectTrue(hold ~= nil and hold >= 1, "the banner holds long enough to read which card it became")
@@ -56739,7 +56739,8 @@ tests[#tests + 1] = ({ name = "Hand outlines: an outline is shown only while its
 	local function read(p) local f = io.open(p, "r"); if not f then return nil end local s = f:read("*a"); f:close(); return s end
 	local pm, hub = read("src/Client/PlayMotion.lua"), read("src/Client/init.client.lua")
 	if pm then expectTrue(pm:find("sweepGhosts", 1, true) ~= nil and pm:find("outlineShows", 1, true) ~= nil, "card copies on the table hide while a modal is open") end
-	if hub then expectTrue(hub:find('d.Name == "HoverRim"', 1, true) ~= nil, "the score ghost drops the real card's outline parts") end
+	local pg = read("src/Client/PlayGhosts.lua")
+	if pg then expectTrue(pg:find("HoverRim = true", 1, true) ~= nil, "the score ghost drops the real card's outline parts") end
 end })
 
 table.insert(tests, { name = "Table snow: soft, capped, ambient only, hidden under popups (Your Deck included), no cursor follow", fn = function()
@@ -57906,6 +57907,7 @@ for _, t in ipairs(require(script.Parent.SkipVisibleTests)) do table.insert(test
 
 
 
+for _, t in ipairs(require(script.Parent.HandCloseTests)) do table.insert(tests, t) end -- Play Hand closes the hand row, no empty slot, bounded copies
 
 
 
