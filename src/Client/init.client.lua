@@ -1764,22 +1764,109 @@ end
 -- in place); held cards' real buttons stay visible and untouched -- their
 -- ghost only exists to show a brief Iron Garnish highlight/number-float
 -- overlay, and starts invisible.
-local function buildScoreSourceInfo(indices, wild, breakdownForGhosts) -- wild: the preview's wildcardResolution, when this play locks the True Wildcard in
+local function buildScoreSourceInfo(indices, wild) -- wild: the preview's wildcardResolution, when this play locks the True Wildcard in
 	if not latestState then
 		return { cardGhosts = {}, patronSlotFrames = {} }
 	end
 
-	local PlayGhosts = require(script.PlayGhosts) -- the card copies for the reveal (Client/PlayGhosts): played cards and only the held cards the score names
-	local cardGhosts = PlayGhosts.build({
-		root = root, hand = latestState.hand, indices = indices, wild = wild, breakdown = breakdownForGhosts,
-		cardButtons = cardButtons, cardVisualPosition = cardVisualPosition,
-		CardFace = require(script.CardFace), PlayReport = require(ReplicatedStorage.Shared.Engine.PlayReport),
-		rankNames = RANK_NAMES, suitSymbols = SUIT_SYMBOLS, redSuits = RED_SUITS,
-	})
-	do -- Play Hand closes the hand row at once: the played slots leave, the held cards slide together and re-fan (Client/HandClose)
-		local playedRaw = {}
-		for _, index in ipairs(indices) do playedRaw[index] = true end
-		pcall(function() require(script.HandClose).close(handFrame, playedRaw) end)
+	local playedSet = {}
+	for _, index in ipairs(indices) do
+		playedSet[index] = true
+	end
+
+	local cardGhosts = {}
+	for index, card in ipairs(latestState.hand) do
+		local button = cardButtons[index]
+		if button and button.Parent then
+			local isPlayed = playedSet[index] == true
+			local absPos = button.AbsolutePosition
+			local absSize = button.AbsoluteSize
+			local ghost = button:Clone()
+			ghost.Name = "ScoreGhost"
+			ghost.Active = false
+			ghost.AutoButtonColor = false
+			for _, d in ipairs(ghost:GetChildren()) do -- the real card's pick outline, hover rim and contact shadow are not the ghost's: a copy drew them at the card's old size and tilt
+				if d:IsA("UIStroke") or d.Name == "HoverRim" or d.Name == "HoverBrighten" or d.Name == "HoverShineClip" or d.Name == "ContactShadow" then d:Destroy() end
+			end
+			ghost.AnchorPoint = Vector2.new(0, 0)
+			ghost.Position = UDim2.fromOffset(absPos.X, absPos.Y)
+			ghost.Size = UDim2.fromOffset(absSize.X, absSize.Y)
+			ghost.ZIndex = 30
+			-- BUGFIX (Nov 1 2026, played cards lose their art): this
+			-- ScreenGui uses Global ZIndex layering, where a child does NOT
+			-- inherit its parent's layer. The cloned CardArt image kept its
+			-- hand-card ZIndex of 1, so it drew far BELOW the ghost's own
+			-- ZIndex-30 white fill and vanished. Lift every cloned piece up
+			-- with the ghost (keeping their order); the dim/highlight
+			-- overlays ScorePopup adds at 31/32 and the rank/suit face at
+			-- 40 still sit above the art as intended.
+			for _, piece in ipairs(ghost:GetDescendants()) do
+				if piece:IsA("GuiObject") then
+					piece.ZIndex = 30 + math.max(0, piece.ZIndex - 1)
+				end
+			end
+			-- BUGFIX (Ahmed's report, repeated twice now: played cards
+			-- still render blank/white during the score reveal, even
+			-- though the hand itself always shows readable rank/suit
+			-- text, and even after forcing the CLONED RankSuit label's
+			-- Visible back to true -- that alone wasn't enough, which
+			-- means something else (most likely one of ScorePopup.lua's
+			-- own per-ghost overlay Frames -- ensureDimOverlay/
+			-- ensureHighlightOverlay, both parented on top of this clone
+			-- at a higher ZIndex for their focus-dim/highlight-flash
+			-- beats) can end up covering it. Rather than keep chasing
+			-- exactly which overlay and exactly when, this gives up on
+			-- trusting anything inherited from the clone at all: a brand
+			-- new label, built fresh from this card's own real
+			-- rank/suit, parented LAST so it's always the topmost sibling
+			-- (ZIndex 40 -- above the ghost's own art/text AND above
+			-- every overlay ScorePopup.lua creates at ghost.ZIndex+1/+2).
+			-- A played ghost is short-lived and destroyed right after its
+			-- reveal finishes, so there's no later moment this ever needs
+			-- to be hidden again -- it only ever needs to be correct.
+			--
+			-- REFERENCE-MATCH PASS: same idea, now with the full card
+			-- layout. CardFace.build destroys the cloned "CardFace" first,
+			-- so the ghost never shows a doubled-up face.
+			-- The run's True Wildcard is a Mystery card in the hand. Its ghost was drawn with the rank and suit it was
+			-- dealt with (which the hand never shows), so a Four of a Kind of Eights was revealed with a 4 of Hearts in
+			-- it. A played one shows the card it locks in as, the card the banner names (Engine/PlayReport.ghostFace).
+			local faceRank, faceSuit, mystery = require(ReplicatedStorage.Shared.Engine.PlayReport).ghostFace(card, isPlayed, wild)
+			require(script.CardFace).build(
+				ghost,
+				RANK_NAMES[faceRank] or tostring(faceRank),
+				SUIT_SYMBOLS[faceSuit] or "?",
+				RED_SUITS[faceSuit] == true,
+				40,
+				mystery,
+				card
+			)
+			-- Held-card ghosts start hidden -- the real card is still
+			-- visible and correct in the hand; this ghost only appears for
+			-- its own brief Iron Garnish beat. Played-card ghosts start
+			-- visible immediately, replacing the (about to be hidden) real
+			-- button in place.
+			ghost.Visible = isPlayed
+			ghost.Parent = root
+
+			local scale = ghost:FindFirstChildOfClass("UIScale")
+			if not scale then
+				scale = Instance.new("UIScale")
+				scale.Parent = ghost
+			end
+
+			table.insert(cardGhosts, {
+				card = card,
+				ghost = ghost,
+				scale = scale,
+				isPlayed = isPlayed,
+				visualPosition = cardVisualPosition[index] or index,
+			})
+
+			if isPlayed then
+				button.Visible = false
+			end
+		end
 	end
 
 	-- visualPosition (left-to-right ON-SCREEN order, see cardVisualPosition
@@ -2711,7 +2798,7 @@ do -- the Play Hand click handler is shared with DebugGoto playhand so Studio ru
 		-- buildScoreSourceInfo hides the played cards' real buttons, so
 		-- skipping it on a nil preview avoids ever leaving a card
 		-- permanently hidden with nothing showing in its place.
-		local ok, sourceInfoOrErr = pcall(buildScoreSourceInfo, indices, preview.wildcardResolution, preview.breakdown)
+		local ok, sourceInfoOrErr = pcall(buildScoreSourceInfo, indices, preview.wildcardResolution)
 		if ok then
 			-- SERVER REPORT (Client/PlayReveal.lua, Engine/PlayReport.lua): the reveal waits one round trip for
 			-- state.lastPlay and plays what the server really scored (a Lucky hit or a shattered card is the server's
