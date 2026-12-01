@@ -764,23 +764,19 @@ return function(deps)
 
 	settingsMainMenuButton.MouseButton1Click:Connect(function()
 		playClickSfx()
-		popOut(settingsBackdrop, settingsPanel, nil, function()
-			require(script.Parent.QuitConfirm).ask()
-		end)
+		popOut(settingsBackdrop, settingsPanel) -- the confirm opens on this frame; the panel fades under it (no empty screen between the two)
+		require(script.Parent.QuitConfirm).ask()
 	end)
 
 	settingsDailyButton.MouseButton1Click:Connect(function()
 		playClickSfx()
-		popOut(settingsBackdrop, settingsPanel, nil, function()
-			pcall(function() require(script.Parent.DailyRewardsPanel).open() end)
-		end)
+		popOut(settingsBackdrop, settingsPanel) -- the next panel opens on this frame, not after the fade-out (that left an empty screen)
+		pcall(function() require(script.Parent.DailyRewardsPanel).open() end)
 	end)
 
 	settingsMapButton.MouseButton1Click:Connect(function()
 		playClickSfx()
-		popOut(settingsBackdrop, settingsPanel, nil, function()
-			OverlayManager.open("journey")
-		end)
+		OverlayManager.open("journey") -- on this frame, as a page switch: it closes the settings panel at once and the map is up the same frame
 	end)
 
 	-- Exactly one Tavern Map plate: a stray duplicate (an older merged copy named TavernMap) is removed, and Studio prints each Account rect.

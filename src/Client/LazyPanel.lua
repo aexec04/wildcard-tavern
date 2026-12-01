@@ -21,6 +21,7 @@ local LazyPanel = {}
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local pending = {} -- builders not built yet, in registration order (idle prefetch)
+local registry = {} -- id -> build function of every wrapped panel (LazyPanel.build)
 local lastInput = 0
 pcall(function() UserInputService.InputBegan:Connect(function() lastInput = os.clock() end) end)
 
@@ -34,6 +35,13 @@ function LazyPanel.addPrefetch(id, build, afterPlay, isBuilt)
 	pending[#pending + 1] = { id = id, build = build, built = isBuilt or function() return false end, afterPlay = afterPlay == true }
 end
 function LazyPanel.playPressed() playStarted = true end
+-- Build a wrapped panel now (no open): false when no panel is wrapped under that id. A built panel is never rebuilt.
+function LazyPanel.build(id)
+	local fn = registry[id]
+	if not fn then return false end
+	fn()
+	return true
+end
 function LazyPanel.startPrefetch(after)
 	if prefetching then return end
 	prefetching = true
@@ -81,6 +89,7 @@ function LazyPanel.wrap(id, init, buttons, alsoIds, onHover, prefetch)
 			if handler then handler() end
 			if not was and RunService:IsStudio() then print(string.format("[LazyPanel] %s first open: built and shown in %d ms", id, math.floor((os.clock() - t0) * 1000 + 0.5))) end
 		end
+		registry[id] = build
 		if prefetch then pending[#pending + 1] = { id = id, build = build, built = function() return built end, afterPlay = prefetch == "afterPlay" } end
 		OverlayManager.registerOpener(id, open)
 		for key in pairs(over) do

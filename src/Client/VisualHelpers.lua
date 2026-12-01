@@ -719,9 +719,11 @@ return function(deps)
 	local function popIn(backdrop, content, opts)
 		opts = opts or {}
 		local fullScreen = content:GetAttribute("FullScreenPanel") == true
-		-- one motion style for every popup and page (Engine/PopMotion): fade plus a small slide and settle in 0.15 s, static in Calm mode
+		-- one motion style for every popup and page (Engine/PopMotion): fade plus a small slide and settle in 0.12 s, static in Calm mode and on a tab switch
+		-- a tab switch (OverlayManager.open closing another page) shows the new page at once, with no fade at all
+		local ClientSettings = require(script.Parent.ClientSettings)
 		local plan = require(game:GetService("ReplicatedStorage").Shared.Engine.PopMotion).plan(
-			require(script.Parent.ClientSettings).get("reduceShake") == true, fullScreen)
+			ClientSettings.get("reduceShake") == true, fullScreen, ClientSettings.get("animSpeed") == "fast", require(script.Parent.OverlayManager).switching())
 		local duration = plan.duration
 		local targetTransparency = opts.backdropTransparency
 		if targetTransparency == nil then
@@ -745,7 +747,7 @@ return function(deps)
 			scale.Scale = 1
 			return
 		end
-		backdrop.BackgroundTransparency = 1
+		backdrop.BackgroundTransparency = require(game:GetService("ReplicatedStorage").Shared.Engine.PopMotion).startTransparency(targetTransparency) -- never from fully clear
 		-- a full screen page (PanelFullScreen) never scales or slides: its layout and the painted scene measure the panel's AbsoluteSize,
 		-- and an 85 percent pop left them laid out at the transient size (a dark band at the bottom)
 		scale.Scale = plan.fromScale
@@ -781,7 +783,7 @@ return function(deps)
 		opts = opts or {}
 		local PopMotion = require(game:GetService("ReplicatedStorage").Shared.Engine.PopMotion)
 		local fullScreenOut = content:GetAttribute("FullScreenPanel") == true
-		local plan = PopMotion.plan(require(script.Parent.ClientSettings).get("reduceShake") == true, fullScreenOut)
+		local plan = PopMotion.plan(require(script.Parent.ClientSettings).get("reduceShake") == true, fullScreenOut, require(script.Parent.ClientSettings).get("animSpeed") == "fast")
 		-- Calm mode: no fade or shrink, the popup is gone at once; so is a page that closes because a Tome tab opens another page
 		local duration = PopMotion.outDuration(plan, fullScreenOut, require(script.Parent.OverlayManager).switching())
 		local scale = content:FindFirstChildOfClass("UIScale")

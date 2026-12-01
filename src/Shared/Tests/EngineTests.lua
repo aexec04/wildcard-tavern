@@ -16660,8 +16660,8 @@ table.insert(tests, { name = "Ledger page turn: the page_turn cue exists with it
 	local sheetPos = quick:find("beginTurn(", 1, true)
 	expectTrue(cuePos ~= nil and sheetPos ~= nil and cuePos < sheetPos, "the cue starts as the sheet leaves the page, not after it lands")
 	expectTrue(src:find('Name = "PageFlip"', 1, true) ~= nil and src:find("PageSweep", 1, true) == nil, "one paper sheet, no grey sweep")
-	expectTrue(src:find("animate(t, 0, 1, 0.22,", 1, true) ~= nil and src:find("Layout.TURN_TIME", 1, true) ~= nil, "a quick turn takes 0.22 s, a released drag 0.25 s")
-	expectTrue(src:find('Name = "PageVeil"', 1, true) ~= nil and src:find("TweenInfo.new(0.12)", 1, true) ~= nil, "calm mode crossfades in 0.12 s")
+	expectTrue(src:find("TAB_TURN_SECONDS = 0.12", 1, true) ~= nil and src:find("animate(t, 0, 1, TAB_TURN_SECONDS,", 1, true) ~= nil and src:find("Layout.TURN_TIME", 1, true) ~= nil, "a tab click turn takes 0.12 s, a released drag 0.25 s")
+	expectTrue(src:find('Name = "PageVeil"', 1, true) == nil, "calm mode paints the new page at once: no opaque veil over a fresh page")
 	expectTrue(src:find("PopupRules.newCueGate(0.15)", 1, true) ~= nil, "never more than one sound per 0.15 s")
 end })
 
@@ -32790,7 +32790,8 @@ table.insert(tests, { name = "Tome pages: Back returns to the screen the visit b
 	local page, popup = PM.plan(false, true), PM.plan(false, false)
 	expectEqual(PM.outDuration(page, true, true), PM.INSTANT, "a page that another page replaces leaves at once")
 	expectEqual(PM.outDuration(page, true, false), PM.DURATION, "a plain close of a page still fades")
-	expectEqual(PM.outDuration(popup, false, true), PM.DURATION, "a small popup keeps its fade")
+	expectEqual(PM.outDuration(popup, false, true), PM.INSTANT, "a popup that another popup replaces leaves at once too, nothing fades over the new one")
+	expectEqual(PM.outDuration(popup, false, false), PM.DURATION, "a plain close of a small popup keeps its fade")
 	expectEqual(PM.outDuration(PM.plan(true, true), true, false), PM.INSTANT, "Calm mode is instant")
 	-- one page open at a time: model the six Tome pages through OverlayManager.open's close-all-then-open
 	local visible, closers = {}, {}
@@ -32818,16 +32819,26 @@ table.insert(tests, { name = "Tome pages: Back returns to the screen the visit b
 	end
 end })
 
-table.insert(tests, { name = "Popup motion is one style: 0.15 s fade and slide, full screen pages fade only, Calm mode is static", fn = function()
+table.insert(tests, { name = "Popup motion is one style: 0.12 s fade and slide from 0.95 scale and 60 percent opacity, full screen pages fade only, Calm mode and a tab switch are static", fn = function()
 	local PM = require(script.Parent.Parent.Engine.PopMotion)
+	local GS = require(script.Parent.Parent.Engine.GameSpeed)
 	local normal = PM.plan(false, false)
-	expectTrue(normal.animate and normal.duration == 0.15 and normal.slide > 0 and normal.fromScale < 1 and normal.fade, "a popup fades, slides and settles in 0.15 s")
+	expectTrue(normal.animate and normal.duration == 0.12 and normal.slide > 0 and normal.fromScale < 1 and normal.fade, "a popup fades, slides and settles in 0.12 s")
+	expectTrue(normal.fromScale >= 0.9 and normal.duration <= 0.12, "a popup never starts below 0.9 scale and never lasts over 0.12 s")
+	expectEqual(PM.plan(false, false, true).duration, GS.dur(0.12, true, false), "Fast Forward shortens the pop through Engine/GameSpeed")
 	local page = PM.plan(false, true)
-	expectTrue(page.animate and page.slide == 0 and page.fromScale == 1 and page.outScale == 1 and page.duration == 0.15, "a full screen page only fades")
+	expectTrue(page.animate and page.slide == 0 and page.fromScale == 1 and page.outScale == 1 and page.duration == 0.12, "a full screen page only fades")
 	for _, fs in ipairs({ false, true }) do
 		local calm = PM.plan(true, fs)
 		expectTrue(not calm.animate and calm.duration == 0 and calm.slide == 0 and calm.fromScale == 1 and not calm.fade, "Calm mode is static")
+		local switched = PM.plan(false, fs, false, true)
+		expectTrue(not switched.animate and switched.duration == 0 and switched.fromScale == 1 and not switched.fade, "a tab switch shows the new page at once, no fade")
 	end
+	for _, target in ipairs({ 0, 0.3, 0.4, 0.8, 1 }) do
+		local start = PM.startTransparency(target)
+		expectTrue(start >= target and (1 - start) >= (1 - target) * 0.6 - 1e-9, "the backdrop fade starts from at least 60 percent of its own opacity (target " .. target .. ")")
+	end
+	expectTrue(PM.startTransparency(0) < 1 and PM.startTransparency(0.4) < 1, "a visible backdrop never fades in from fully clear")
 	local f = io and io.open and io.open("src/Client/VisualHelpers.lua", "r")
 	if not f then return end
 	local src = f:read("*a"); f:close()
@@ -34504,7 +34515,7 @@ table.insert(tests, { name = "Gear menu: one 44 px gear top right, a 280 px menu
 	apply("reduceMotion"); expectTrue(s.reduceMotion == true and G.view(s).reduceMotion.state == "On", "Reduce motion"); apply("reduceMotion")
 	apply("hints"); expectTrue(s.roundHints == false and G.view(s).hints.state == "Off", "Hints off"); apply("hints"); expectTrue(s.roundHints == true, "Hints on")
 	expectTrue(next(G.writes("settings", s)) == nil and next(G.writes("quit", s)) == nil, "actions write no setting")
-	expectTrue(G.duration(true) == 0 and G.duration(false) == 0.15, "Calm mode and Reduce motion slide in at once")
+	expectTrue(G.duration(true) == 0 and G.duration(false) == 0.12 and G.SLIDE_FROM >= 0.9, "Calm mode and Reduce motion slide in at once; the slide is 0.12 s from 90 percent of the height")
 	expectTrue(G.visibleOn({ root = true, table = true }) and G.visibleOn({ root = true, counter = true }) and G.visibleOn({ root = true, map = true }), "table, Counter and Night map show the gear")
 	expectTrue(not G.visibleOn({ root = false, table = true }) and not G.visibleOn({ root = true }) and not G.visibleOn({ root = true, table = true, popup = true }), "never on the Menu, a bare root or under a popup")
 	if not io then return end

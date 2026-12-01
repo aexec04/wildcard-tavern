@@ -333,7 +333,7 @@ function M.install(deps)
 			local mr = G.menuRect(size.X, size.Y)
 			local d = G.duration(calm())
 			if d > 0 then
-				menu.Size = UDim2.fromOffset(mr.w, 0)
+				menu.Size = UDim2.fromOffset(mr.w, math.floor(mr.h * G.SLIDE_FROM)) -- opens from 90 percent of its height, rows visible on the click frame
 				local token = slideToken
 				TweenService:Create(menu, TweenInfo.new(d, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(mr.w, mr.h) }):Play()
 				task.delay(d + 0.05, function() if token == slideToken and isOpen then menu.Size = UDim2.fromOffset(mr.w, mr.h) end end)

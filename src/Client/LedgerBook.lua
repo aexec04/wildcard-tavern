@@ -9,7 +9,7 @@
 	The painted book (ledger_book_open) is the page surface and is never redrawn. Every line of writing sits ON the
 	book's own ruled lines at their measured angle (Engine/LedgerBookGeometry.lua, maths in Engine/LedgerLayout.lua), in dark
 	brown ink at full opacity. The book rests on the table at about 62 percent of the panel width, keeping the art's aspect.
-	Page turns flip a sheet cut from the same art (0.22 s in, 0.22 s out); calm mode crossfades in 0.12 s. Numbers count up
+	Page turns flip a sheet cut from the same art (0.12 s in, 0.12 s out); calm mode paints the page at once. Numbers count up
 	when the ledger opens and a newly beaten record stamps in. "Reduce screen shake" skips every animation. Data mapping
 	lives in Engine/LedgerPages.lua (tested). Without the art the drawn leather, cream pages and ruled lines show instead.
 	deps: roundCorner, playClickSfx, addTooltip, getLatestState
@@ -758,6 +758,7 @@ function LedgerBook.build(deps, desk)
 		return t
 	end
 
+	local TAB_TURN_SECONDS = 0.12 -- a tab click: the target page is already painted under the sheet, which is gone in 0.12 s
 	local function quickTurn(target) -- one sheet to the chosen section, whatever the distance
 		if target == pageIndex then return end
 		if calm() then
@@ -770,7 +771,7 @@ function LedgerBook.build(deps, desk)
 		end
 		cueOnce("page_turn", 1)
 		local t = beginTurn(target > pageIndex, target)
-		animate(t, 0, 1, 0.22, function() landTurn(t) end)
+		animate(t, 0, 1, TAB_TURN_SECONDS, function() landTurn(t) end)
 	end
 
 	local function liftAndDrop(forward) -- first or last page: the sheet only lifts a little and falls back, silently
@@ -850,13 +851,9 @@ function LedgerBook.build(deps, desk)
 		if input.KeyCode == Enum.KeyCode.Right then step(1) elseif input.KeyCode == Enum.KeyCode.Left then step(-1) end
 	end)
 
-	-- calm mode: paint now and fade a paper veil off the pages in 0.12 s (no sheet, no tweens on the book)
+	-- calm mode: the new page is simply painted on the frame of the click (no veil: an opaque paper veil over a fresh page was a blank page)
 	crossfade = function(state)
 		paint(state)
-		local l, r = Layout.pageBox("left"), Layout.pageBox("right")
-		local veil = piece(book, { Name = "PageVeil", Position = UDim2.fromScale(l.x, l.y), Size = UDim2.fromScale(r.x + r.w - l.x, l.h), BackgroundColor3 = PAGE, ZIndex = Z + 9, Active = false }, 6)
-		TweenService:Create(veil, TweenInfo.new(0.12), { BackgroundTransparency = 1 }):Play()
-		task.delay(0.14, function() veil:Destroy() end)
 	end
 
 	local function countUp()

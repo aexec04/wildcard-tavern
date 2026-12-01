@@ -10,7 +10,7 @@
 	view(settings)            -> { [id] = { label, on, state } }   state is the word "On" or "Off" for a toggle, so colour is never the only signal
 	writes(id, settings)      -> { key = value } for a toggle row (what the real setting becomes), empty for an action
 	visibleOn(flags)          -> true on the table, the Counter and the Night map, never on the Menu or a Run Over plate
-	duration(calm)            -> seconds the drop down takes (0 in Calm mode and Reduce motion, 0.15 otherwise)
+	duration(calm)            -> seconds the drop down takes (0 in Calm mode and Reduce motion, 0.12 otherwise)
 ]]
 
 local Responsive = require(script.Parent:WaitForChild("ResponsiveLayout"))
@@ -24,7 +24,8 @@ M.ROW_H = 44
 M.ROW_GAP = 4
 M.PAD = 8
 M.MUSIC_DEFAULT = 0.35
-M.SLIDE = 0.15
+M.SLIDE = 0.12
+M.SLIDE_FROM = 0.9 -- the drop down opens from 90 percent of its height, never from a zero height strip
 
 -- The gear dropdown: map, settings, help and quit. Sound and Music live under the speaker icon, Tome under the book icon.
 M.ROWS = {

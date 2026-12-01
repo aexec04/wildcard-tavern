@@ -101,4 +101,118 @@ table.insert(tests, { name = "One hand readout: the plate under the round plate 
 	expectTrue(g2:find("nw.Text = self.previewRich or self.previewName", 1, true) ~= nil, "the name plate shows the rich full line")
 end })
 
+-- ===== Tab switches show their page on the click frame (no blank phase) =====
+-- Daily / Weekly board: a tab already fetched paints its rows in the same call as the click, while the server is asked again in the background.
+table.insert(tests, { name = "Daily board tabs: a visited board paints its rows on the click frame, a new one shows loading rows, opening keeps the last answer", fn = function()
+	if not (io and io.open) then return end
+	local FakeGui = require(script.Parent.FakeGui)
+	local Engine = script.Parent.Parent.Engine
+	local noop = function() end
+	local opener
+	local stubs = {
+		OverlayManager = { closeAllExcept = noop, register = noop, registerOpener = function(_, fn) opener = fn end },
+		MenuTitleHider = { bind = noop }, PopupDismiss = { attach = noop },
+		CloseX = { retire = noop, attach = noop },
+		PanelArt = { add = function() return {} end },
+		RowSkin = { get = function() return nil end },
+		ClientSettings = { motionAllowed = function() return false end, get = function() return false end },
+		TavernKit = { setPlateTab = noop },
+	}
+	local env, st = FakeGui.env({ studio = true, stubs = stubs })
+	local map = setmetatable({}, { __index = function(_, n) local ok, m = pcall(function() return require(Engine[n]) end) if ok then return m end return nil end })
+	st.services.ReplicatedStorage = { WaitForChild = function() return { WaitForChild = function() return FakeGui.folder(map) end } end }
+	local Panel = FakeGui.load("src/Client/DailyLeaderboard.lua", env)
+	local calls = {}
+	local function remote(name, rows)
+		return { InvokeServer = function(_, bucket, scope)
+			calls[#calls + 1] = name
+			if coroutine.isyieldable() then coroutine.yield() end -- the server answers a moment later: the fake parks the thread until runWaiting()
+			local top = {}
+			for i = 1, rows do top[i] = { rank = i, name = name .. i, depth = i, tips = i * 10, userId = 100 + i } end
+			return { ok = true, dateKey = "2026-01-01", top = top, yourBestOk = false }
+		end }
+	end
+	local gui = FakeGui.new("ScreenGui")
+	Panel({ screenGui = gui, polishPanel = noop, polishButton = noop, roundCorner = noop, addSoftShadow = noop, playClickSfx = noop,
+		leaderboardButton = FakeGui.new("TextButton"), GetDailyLeaderboardRemote = remote("D", 3), GetWeeklyLeaderboardRemote = remote("W", 2),
+		GetEndlessLeaderboardRemote = remote("E", 1), addButtonHoverScale = noop,
+		popIn = function(b) b.Visible = true end, popOut = function(b) b.Visible = false end })
+	local backdrop = gui:FindFirstChild("DailyLeaderboardBackdrop")
+	local panel = backdrop:GetChildren()[1]
+	local scroll
+	for _, c in ipairs(panel:GetChildren()) do if c.ClassName == "ScrollingFrame" then scroll = c end end
+	local function tab(word) for _, c in ipairs(panel:GetChildren()) do if c.ClassName == "TextButton" and (c.Text or ""):find(word, 1, true) then return c end end end
+	local function rows() local n, loading = 0, 0 for _, c in ipairs(scroll:GetChildren()) do if c.ClassName == "Frame" then n = n + 1 if c.Name == "LoadingRow" then loading = loading + 1 end end end return n, loading end
+	opener()
+	expectTrue(backdrop.Visible, "the board is on screen in the same call as the open")
+	local n, loading = rows()
+	expectTrue(n > 0 and loading == n, "a board never fetched shows loading rows at once, not an empty page")
+	st.runWaiting()
+	n, loading = rows()
+	expectTrue(n == 3 and loading == 0, "the Daily answer paints its three rows")
+	tab("Weekly").MouseButton1Click:Fire()
+	n, loading = rows()
+	expectTrue(n > 0 and loading == n, "the first visit to Weekly shows loading rows in the click frame")
+	st.runWaiting(); st.runWaiting()
+	n, loading = rows()
+	expectTrue(n == 2 and loading == 0, "the Weekly answer paints its two rows")
+	local before = #calls
+	tab("Daily").MouseButton1Click:Fire()
+	n, loading = rows()
+	expectTrue(n == 3 and loading == 0, "back on Daily the three rows are there in the same call as the click, with no server answer yet")
+	expectTrue(#calls == before + 1 or #calls == before, "the refresh runs in the background (at most one more call)")
+	backdrop.Visible = false
+	opener()
+	n, loading = rows()
+	expectTrue(n == 3 and loading == 0, "opening the board again shows the last answer on the open frame")
+end })
+
+-- Season: the opener shows the panel and its tier tiles in the same call
+table.insert(tests, { name = "Season opens with its tier tiles on the click frame", fn = function()
+	if not (io and io.open) then return end
+	local FakeGui = require(script.Parent.FakeGui)
+	local Engine = script.Parent.Parent.Engine
+	local noop = function() end
+	local SeasonTrack = require(Engine.SeasonTrack)
+	local first = SeasonTrack.window(SeasonTrack.Seasons[1])
+	local view = SeasonTrack.view({ seasonId = SeasonTrack.Seasons[1].id, seasonXp = 400, seasonClaimed = { [1] = true } }, first + 5, nil)
+	local opener
+	local stubs = {
+		OverlayManager = { closeAllExcept = noop, register = noop, registerOpener = function(_, fn) opener = fn end },
+		ArtIcon = { apply = noop }, TitleBand = { attach = noop }, PanelTabs = { attach = noop },
+		TavernKit = { ringColor = function(c) return c end, plateSetId = function() return "classic_tavern" end, setPlateButton = noop },
+		Cue = { play = noop }, ClaimGlow = { glow = noop }, StorePanel = { priceText = function() return "Coming soon" end },
+		SeasonPreviewView = { init = function() return { hide = noop } end },
+	}
+	local env, st = FakeGui.env({ studio = true, stubs = stubs })
+	local map = setmetatable({}, { __index = function(_, n) local ok, m = pcall(function() return require(Engine[n]) end) if ok then return m end return nil end })
+	local remotes = { WaitForChild = function() return { FireServer = noop } end }
+	st.services.ReplicatedStorage = { WaitForChild = function(_, n) if n == "Remotes" then return remotes end return { WaitForChild = function() return FakeGui.folder(map) end } end }
+	local SeasonPanel = FakeGui.load("src/Client/SeasonPanel.lua", env)
+	local gui = FakeGui.new("ScreenGui")
+	gui.AbsoluteSize = { X = 1280, Y = 720 }
+	SeasonPanel.init({ screenGui = gui, openButton = FakeGui.new("TextButton"), polishPanel = noop, polishButton = noop, roundCorner = noop, addSoftShadow = noop,
+		playClickSfx = noop, addTooltip = noop, popIn = function(b) b.Visible = true end, popOut = function(b) b.Visible = false end, addButtonHoverScale = noop,
+		getLatestState = function() return { season = view } end, StateUpdatedRemote = { OnClientEvent = { Connect = noop } } })
+	local backdrop = gui:FindFirstChild("SeasonBackdrop")
+	opener()
+	expectTrue(backdrop.Visible, "Season is visible in the same call as the open")
+	local tiles = 0
+	for _, d in ipairs(backdrop:GetDescendants()) do if tostring(d.Name):find("^Tier_") then tiles = tiles + 1 end end
+	expectTrue(tiles >= 1, "its tier tiles are built in the same call (" .. tiles .. ")")
+end })
+
+-- The page motion never hides a page: a tab switch is static, everything else starts from 0.95 scale and 60 percent opacity in 0.12 s
+table.insert(tests, { name = "Tab switch motion: popIn on a switch is static, other pops start visible and finish within 0.12 s; settings buttons open the next page at once", fn = function()
+	if not io then return end
+	local function read(p) local f = io.open(p, "r"); if not f then return nil end local s = f:read("a"); f:close(); return s end
+	local vh = read("src/Client/VisualHelpers.lua")
+	expectTrue(vh:find("require(script.Parent.OverlayManager).switching()", 1, true) ~= nil, "popIn asks whether a page switch is under way")
+	expectTrue(vh:find("startTransparency(targetTransparency)", 1, true) ~= nil, "the backdrop never fades in from fully clear")
+	local settings = read("src/Client/Settings.lua")
+	expectTrue(settings:find("popOut(settingsBackdrop, settingsPanel, nil, function()", 1, true) == nil, "no Settings button opens its page only after the fade-out finished")
+	local ledger = read("src/Client/LedgerBook.lua")
+	expectTrue(ledger:find("PageVeil", 1, true) == nil, "the ledger paints a page straight away in Calm mode")
+end })
+
 return tests

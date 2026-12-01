@@ -1506,6 +1506,7 @@ return function(deps)
 	for i, tab in ipairs(CollectionBook.Tabs) do
 		local tabButton = quietPlate(tab.name, i)
 		tabButtons[tab.id] = tabButton
+		pcall(function() require(script.Parent.CollectionWarm).hookTab(tabButton, tab.id, warmed) end) -- the section's art starts on hover or press, before the click lands
 		tabButton.MouseButton1Click:Connect(function()
 			playClickSfx()
 			if mode ~= "section" or activeTabId ~= tab.id then showSection(tab.id) end
@@ -1606,6 +1607,7 @@ return function(deps)
 		setMode("room") -- the gallery room is always the first view
 		safeRefresh("the gallery room")
 		popIn(backdrop, panel)
+		pcall(function() require(script.Parent.CollectionWarm).buildTomePages(function() return backdrop.Visible end) end) -- Badges, Ledger and Flair build in idle time, ready before their tab is clicked
 	end
 	OverlayManager.registerOpener("collection", openCollection)
 	deps.collectionButton.MouseButton1Click:Connect(openCollection)

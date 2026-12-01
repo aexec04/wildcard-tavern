@@ -387,79 +387,116 @@ return function(deps)
 		end)
 	end
 
-	local function refreshLeaderboard()
-		clearRows()
-		yourBestLabel.Text = ""
-		revivedBadge.Visible = false
-		makeLeaderboardMessage(LBText.LOADING)
-		makeSkeletonRows()
-		updateTabHighlight()
+	-- One finished answer per board, bucket and scope: a tab click paints the answer it already has on the same frame and asks the
+	-- server again in the background (a newer answer repaints only when it differs). Only a board never fetched shows the loading rows.
+	local boardCache = {} -- key -> { ok, result, at }
+	local fetching = {} -- key -> true while an InvokeServer for it is out
+	local CACHE_FRESH_SECONDS = 20
+	local function boardKey(board, bucket, scope) return tostring(board) .. "|" .. tostring(bucket) .. "|" .. tostring(scope) end
 
-		local remote = (activeBoard == "weekly") and GetWeeklyLeaderboardRemote or GetDailyLeaderboardRemote
-		local icon = (activeBoard == "weekly") and "\240\159\151\147" or "\240\159\143\134"
-		local label = (activeBoard == "weekly") and "Weekly Challenge" or "Daily Challenge"
-		local period = (activeBoard == "weekly") and "this week" or "today"
-		endlessBoard = false
-		if activeBoard == "endless" then
-			remote, icon, label, period = GetEndlessLeaderboardRemote, "\u{267E}", "Endless Mode", "so far"
-			endlessBoard = true
+	local function boardRemote(board)
+		if board == "endless" then
+			return GetEndlessLeaderboardRemote, "\u{267E}", "Endless Mode", "so far"
+		elseif board == "weekly" then
+			return GetWeeklyLeaderboardRemote, "\240\159\151\147", "Weekly Challenge", "this week"
 		end
-		-- Captured up front so a late-returning InvokeServer for a board
-		-- the player has since tabbed AWAY from doesn't paint its result
-		-- into the other tab's UI.
-		local requestedBoard = activeBoard
-		local requestedBucket = activeBucket
-		local requestedScope = activeScope
+		return GetDailyLeaderboardRemote, "\240\159\143\134", "Daily Challenge", "today"
+	end
 
+	-- paints one answer for the board the player is on (the caller has checked it is still the one on screen)
+	local function paintBoard(board, bucket, scope, ok, result)
+		local _, icon, label, period = boardRemote(board)
+		endlessBoard = board == "endless"
+		clearRows()
+		revivedBadge.Visible = false
+		if not ok or not result then
+			yourBestLabel.Text = ""
+			makeLeaderboardMessage(LBText.OFFLINE)
+			return
+		end
+		leaderboardTitle.Text = icon .. " " .. label .. ((result.dateKey and result.dateKey ~= "alltime") and (": " .. tostring(result.dateKey)) or "")
+		revivedBadge.Visible = bucket == Leaderboards.REVIVED
+		yourBestLabel.Text = LBText.yourBest(board == "endless", period, result.yourBestOk, result.yourBestOk and result.yourBest or nil)
+		if not result.ok then
+			makeLeaderboardMessage(LBText.TOP_FAILED)
+			return
+		end
+		local top = result.top or {}
+		if #top == 0 then
+			makeLeaderboardMessage(LBText.empty(scope == Leaderboards.FRIENDS))
+			return
+		end
+		local localUserId = localPlayer and localPlayer.UserId
+		for i, entry in ipairs(top) do
+			local flairParts = {}
+			if entry.badgeIcon then table.insert(flairParts, entry.badgeIcon) end
+			if entry.titleText then table.insert(flairParts, entry.titleText) end
+			if entry.cardBackName then table.insert(flairParts, entry.cardBackName .. " back") end
+			if entry.tavernRank then table.insert(flairParts, "Rank " .. tostring(entry.tavernRank)) end
+			makeLeaderboardRow(i, LBText.rank(entry.rank or i), (entry.vip and "\u{2605} " or "") .. (entry.name or "???"), entry.depth or 0, entry.tips or 0, entry.userId ~= nil and entry.userId == localUserId, table.concat(flairParts, ", "))
+		end
+	end
+
+	local function boardSignature(result)
+		if type(result) ~= "table" then return tostring(result) end
+		local parts = { tostring(result.ok), tostring(result.dateKey), tostring(result.yourBestOk), tostring(result.yourBest) }
+		for _, e in ipairs(result.top or {}) do
+			parts[#parts + 1] = table.concat({ tostring(e.rank), tostring(e.userId), tostring(e.name), tostring(e.depth), tostring(e.tips) }, ",")
+		end
+		return table.concat(parts, ";")
+	end
+
+	-- asks the server for one board in the background and files the answer; repaints only when that board is still the one on screen
+	local function fetchBoard(board, bucket, scope)
+		local key = boardKey(board, bucket, scope)
+		if fetching[key] then return end
+		fetching[key] = true
+		local remote = boardRemote(board)
 		task.spawn(function()
 			local ok, result = pcall(function()
-				return remote:InvokeServer(requestedBucket, requestedScope)
+				return remote:InvokeServer(bucket, scope)
 			end)
-
-			-- The player may have closed the overlay (or the whole client
-			-- may have torn down) by the time this yielding InvokeServer
-			-- call returns -- checking Visible (not just .Parent, which
-			-- nothing in this codebase ever actually clears via Destroy())
-			-- is what actually catches "player already hit Close": bail
-			-- out quietly rather than repaint a panel nobody's looking at.
-			-- Also bail if they've since switched tabs (see requestedBoard
-			-- above) -- that other tab's own refreshLeaderboard call is
-			-- already handling its own repaint.
-			if not leaderboardBackdrop.Visible or not leaderboardPanel.Parent or requestedBoard ~= activeBoard or requestedBucket ~= activeBucket or requestedScope ~= activeScope then
+			fetching[key] = nil
+			local old = boardCache[key]
+			boardCache[key] = { ok = ok, result = result, at = os.clock() }
+			-- the overlay may have closed, or the player moved to another tab, while the call was out: that board's own click already painted
+			if not leaderboardBackdrop.Visible or not leaderboardPanel.Parent or board ~= activeBoard or bucket ~= activeBucket or scope ~= activeScope then
 				return
 			end
+			if old and old.ok == ok and boardSignature(old.result) == boardSignature(result) then return end -- same answer: the rows on screen stay
+			paintBoard(board, bucket, scope, ok, result)
+		end)
+	end
 
+	local function refreshLeaderboard()
+		updateTabHighlight()
+		local board, bucket, scope = activeBoard, activeBucket, activeScope
+		local key = boardKey(board, bucket, scope)
+		local cached = boardCache[key]
+		if cached and cached.ok and cached.result then
+			paintBoard(board, bucket, scope, cached.ok, cached.result) -- same frame as the click: the last answer, never an empty page
+			if os.clock() - cached.at < CACHE_FRESH_SECONDS then return end
+		else
 			clearRows()
+			endlessBoard = board == "endless"
+			local _, icon, label = boardRemote(board)
+			leaderboardTitle.Text = icon .. " " .. label -- the tab's own title at once, the date joins it with the answer
+			yourBestLabel.Text = ""
+			revivedBadge.Visible = false
+			makeLeaderboardMessage(LBText.LOADING)
+			makeSkeletonRows()
+		end
+		fetchBoard(board, bucket, scope)
+	end
 
-			if not ok or not result then
-				makeLeaderboardMessage(LBText.OFFLINE)
-				return
-			end
-
-			leaderboardTitle.Text = icon .. " " .. label .. ((result.dateKey and result.dateKey ~= "alltime") and (": " .. tostring(result.dateKey)) or "")
-			revivedBadge.Visible = requestedBucket == Leaderboards.REVIVED
-
-			yourBestLabel.Text = LBText.yourBest(activeBoard == "endless", period, result.yourBestOk, result.yourBestOk and result.yourBest or nil)
-
-			if not result.ok then
-				makeLeaderboardMessage(LBText.TOP_FAILED)
-				return
-			end
-
-			local top = result.top or {}
-			if #top == 0 then
-				makeLeaderboardMessage(LBText.empty(requestedScope == Leaderboards.FRIENDS))
-				return
-			end
-
-			local localUserId = localPlayer and localPlayer.UserId
-			for i, entry in ipairs(top) do
-				local flairParts = {}
-				if entry.badgeIcon then table.insert(flairParts, entry.badgeIcon) end
-				if entry.titleText then table.insert(flairParts, entry.titleText) end
-				if entry.cardBackName then table.insert(flairParts, entry.cardBackName .. " back") end
-					if entry.tavernRank then table.insert(flairParts, "Rank " .. tostring(entry.tavernRank)) end
-				makeLeaderboardRow(i, LBText.rank(entry.rank or i), (entry.vip and "\u{2605} " or "") .. (entry.name or "???"), entry.depth or 0, entry.tips or 0, entry.userId ~= nil and entry.userId == localUserId, table.concat(flairParts, ", "))
+	-- the other boards of this bucket and scope are fetched one at a time after the open, so the Daily, Weekly and Endless tabs click through to an answer
+	local function prefetchSiblings()
+		task.spawn(function()
+			for _, board in ipairs({ "daily", "weekly", "endless" }) do
+				task.wait(0.6)
+				if not leaderboardBackdrop.Visible then return end
+				local key = boardKey(board, activeBucket, activeScope)
+				if not boardCache[key] and not fetching[key] then fetchBoard(board, activeBucket, activeScope) end
 			end
 		end)
 	end
@@ -525,6 +562,7 @@ return function(deps)
 		activeScope = Leaderboards.GLOBAL -- and on the Global board
 		refreshLeaderboard()
 		popIn(leaderboardBackdrop, leaderboardPanel)
+		prefetchSiblings()
 	end
 	leaderboardButton.MouseButton1Click:Connect(function() openLeaderboard() end)
 	OverlayManager.registerOpener("dailyLeaderboard", openLeaderboard) -- the Menu's chalkboard hotspot
