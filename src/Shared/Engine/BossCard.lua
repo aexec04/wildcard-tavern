@@ -5,6 +5,7 @@
 	BossCard.health(target, score) -> current, total     boss health = max(0, Target - Score), total = Target (floored)
 	BossCard.healthText(cur, total) -> "300 / 300"
 	BossCard.fraction(cur, total) -> 0..1                 width of the red fill
+	BossCard.portraitRect(r, viewW, viewH) -> rect | nil   the Boss portrait beside the Round plate (never in a Patron seat)
 	BossCard.cardRect(r, viewW, viewH) -> rect | nil      the left Boss card: the same rect as the Patron Power panel (nil = nothing fits)
 	BossCard.cardParts(rect) -> { portrait, title, text } portrait square at the left, name line and rule text at the right (card-local px)
 	BossCard.plateRect(r) -> rect | nil                   the taller boss plate over the scroll (nil when the room is short)
@@ -50,25 +51,37 @@ end
 
 local function hit(a, b) return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h end
 
--- The Boss round row: the boss takes the middle seat (BOSS_SEAT), so the first two Patrons keep seats 1 and 2, the next two move to seats 4 and 5
--- and a fifth Patron stays out of the row for the round (it is still in the My Patrons list and still scores).
-M.BOSS_SEAT = 3
+-- The Boss is never one of the player's Patrons: every Patron keeps its own seat in a boss round, and the five seats show only Patrons and empty seats.
+-- (seatFor stays as the identity map so old callers keep working.)
 function M.active(state)
 	return type(state) == "table" and state.phase == "playing" and state.bossModifier ~= nil and (tonumber(state.round) or 0) >= 3
 end
 
--- seat (1..5) that owned Patron i stands in, or nil when it is out of the row; outside a boss round every Patron keeps its own seat
 function M.seatFor(i, boss)
-	if not boss then return i end
-	if i <= 2 then return i end
-	if i <= 4 then return i + 1 end
-	return nil
+	return i
 end
 
--- the Boss card stands in the middle seat: the same rect as a Patron card
-function M.seatRect(r)
-	local s = r and r.slots and r.slots[M.BOSS_SEAT]
-	return s and s.card or nil
+-- The Boss portrait stands beside the Round plate (the Target and score bar) in the top strip: a square as tall as the plate, just to its right,
+-- clear of every Patron seat, the gear and the Tips plate, and on screen. nil when nothing fits (the Boss card at the left still names the boss).
+M.PORTRAIT_GAP = 6
+M.PORTRAIT_SCREEN_EDGE = 4
+function M.portraitRect(r, viewW, viewH)
+	local R = r and r.round
+	if not R then return nil end
+	local side = math.floor(R.h)
+	local x = R.x + R.w + M.PORTRAIT_GAP
+	local y = R.y
+	if viewW and x + side > viewW - M.PORTRAIT_SCREEN_EDGE then side = math.floor(viewW - M.PORTRAIT_SCREEN_EDGE - x) end
+	if viewH and y + side > viewH - M.PORTRAIT_SCREEN_EDGE then side = math.floor(viewH - M.PORTRAIT_SCREEN_EDGE - y) end
+	if side < 24 then return nil end
+	local try = { x = x, y = y, w = side, h = side }
+	for name, rect in pairs(r) do
+		if name ~= "slots" and name ~= "bar" and name ~= "round" and name ~= "stage" and type(rect) == "table" and rect.x and (rect.w or 0) > 0 and hit(try, rect) then return nil end
+	end
+	for _, s in ipairs(r.slots or {}) do
+		for _, part in ipairs({ s.card, s.label, s.pill }) do if part and hit(try, part) then return nil end end
+	end
+	return try
 end
 
 -- the left panel: just under the top row, level with the Patron row, about 190 px tall on the 957 px screen (reference y 185 to 375, x 20 to 380)

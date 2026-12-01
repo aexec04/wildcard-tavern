@@ -1059,9 +1059,7 @@ function M.install(deps)
 			round = lastState.round, night = lastState.night, nightCap = lastState.nightCap, endless = lastState.endless, bossModifier = lastState.bossModifier }
 		pcall(function() -- a thin gold thread between neighbouring Patrons that share a theme (Client/Gameplay2SynergyFX)
 			local ids = {}
-			if not require(Engine:WaitForChild("BossCard")).active(lastState) then -- a boss round: the Boss card splits the row, no threads
-				for i, o in ipairs(lastState.ownedPatrons or {}) do ids[i] = o.id end
-			end
+			for i, o in ipairs(lastState.ownedPatrons or {}) do ids[i] = o.id end
 			require(script.Parent.Gameplay2SynergyFX).update(layer, Layout.rects(size.X, size.Y), ids, lastState.nightBoon and lastState.nightBoon.id)
 		end)
 		pcall(function() -- the seats of a newly formed Patron set glow once in the set accent (Engine/SetGlow)

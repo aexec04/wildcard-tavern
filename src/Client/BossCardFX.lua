@@ -100,7 +100,7 @@ local function addRings(f, n, step, radius, z)
 	end
 end
 
--- the Boss's own card in the middle Patron seat: portrait filling it, a red BOSS tag where the rarity letter goes, the name on a strip, a crown above
+-- the Boss's own portrait beside the Round plate (never in a Patron seat): portrait filling it, a red BOSS tag on a roomy size
 local function buildSeatCard(layer)
 	local f = Instance.new("Frame")
 	f.Name = "BossSeatCard"
@@ -262,12 +262,14 @@ function M.update(layer, state, rects, viewW, viewH)
 	else
 		card.Visible = false
 	end
-	-- the Boss's own card in the middle Patron seat: same size as a Patron card, crown above, the strongest glow
-	local seat = Rules.seatRect(rects)
+	-- the Boss portrait: a separate square beside the Target and score bar, outside the five Patron seats
+	local seat = Rules.portraitRect(rects, viewW, viewH)
 	if seat then
 		seatCard.Visible = true
 		place(seatCard, seat)
 		seatCard.Title.Text = name
+		seatCard.Crown.Visible = false -- the portrait stands in the top strip: no crown above it
+		seatCard.Tag.Visible = seat.w >= 64 -- the BOSS tag only where it fits
 		seatCard.Title.Visible = false -- portrait and BOSS tag only: the name is on the Boss card
 		seatCard.Title.TextScaled = false -- shrink to fit: 6 px side padding, never under 12 px
 		do
