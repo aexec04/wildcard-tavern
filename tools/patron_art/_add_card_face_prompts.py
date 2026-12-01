@@ -292,7 +292,7 @@ PILOT = "meadow_picnic"
 
 
 def block(s):
-    return "Set look: %s, %s. Paper %s. Palette: %s. Dark ink is %s and red is %s." % (s["name"], s["theme"], s["paper"], s["palette"], s["dark"], s["red"])
+    return "Set look: %s, %s. Paper %s. Palette: %s. Dark ink is %s and red is %s" % (s["name"], s["theme"], s["paper"], s["palette"], s["dark"], s["red"])
 
 
 def suit_ink(s, kind):
@@ -307,15 +307,15 @@ for sid, s in SETS.items():
         "thick: %s. Larger illustrated flourishes grow from all four corners, about 16 percent of the width: %s. The flourishes in the top-left and "
         "bottom-right corners are a little smaller and kept tight to the border, so a clear plain paper area is left just inside those two corners for a "
         "rank letter and a small suit. The ENTIRE centre inside the border is plain empty weathered paper with only a few soft stains and fibre texture, "
-        "nothing drawn there at all: no pips, no suit symbols, no letters, no numbers, no text. %s" % (s["paper"], s["border"], s["corners"], block(s)))
+        "nothing drawn there at all: no pips, no suit symbols, no letters, no numbers, no text. %s." % (s["paper"], s["border"], s["corners"], block(s)))
     for suit, (label, shape, kind) in SUITS.items():
         out["%s__ace_%s" % (sid, suit)] = (
-            "one single large ornamental illustration for the centre of the Ace of %s card: a big, bold, instantly recognisable %s, and %s. "
+            "one single large ornamental illustration for the centre of the Ace of %s card: a big, bold, instantly recognisable symbol: %s, and %s. "
             "Symmetrical, richly detailed ink linework with watercolour washes, painted in %s, a few small details of the set around it, filling about 80 percent "
             "of the canvas, centred with generous margin. No border, no card, no paper, no text, no letters, no numbers. %s. %s"
             % (label, shape, s["ace"][suit], suit_ink(s, kind), block(s), MAGENTA))
         out["%s__pip_%s" % (sid, suit)] = (
-            "one small painted %s pip for number cards: a bold simple perfectly clear %s with a thick confident dark ink outline and a solid %s fill with soft "
+            "one small painted %s pip for number cards: a bold simple perfectly clear symbol: %s with a thick confident dark ink outline and a solid %s fill with soft "
             "watercolour shading, %s. A single isolated symbol centred and filling about 85 percent of the canvas, easy to read when shrunk to 12 pixels, no other "
             "decoration around it, no border, no card, no text, no letters, no numbers. %s. %s"
             % (label, shape, suit_ink(s, kind), s["pip"], block(s), MAGENTA))
