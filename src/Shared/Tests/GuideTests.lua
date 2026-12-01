@@ -280,4 +280,164 @@ table.insert(tests, { name = "Guide art: guide pictures are named in the topics,
 	for _, k in ipairs(CA.planKeys()) do expectTrue(k[1] ~= "guide_icons", "guide art must not load at startup (found in phase " .. k[3] .. ")") end
 end })
 
+local function abs(r, dx, dy) return { x = r.x + (dx or 0), y = r.y + (dy or 0), w = r.w, h = r.h } end
+
+-- Every rect the live guide draws on the panel (Client/HowToPlay uses these same functions), in panel coordinates.
+local function panelRects(GT, GL, W, H, p)
+	local view = GT.pages(W, H)
+	local L = view.layout
+	local page = p or view.pages[1]
+	local head = GL.headRects(L, page.title, page.of)
+	local labels = {}
+	for i, t in ipairs(GT.Topics) do labels[i] = t.label end
+	local tiles = GL.indexTiles(L, labels)
+	local nav = GL.navRects(L)
+	local r = { title = head.title, indicator = head.indicator, dots = head.dots, body = L.body, index = L.index,
+		back = nav.back, next = nav.next, replay = nav.replay, banner = L.banner, ribbon = head.ribbon, finder = L.finder }
+	return view, L, head, tiles, r
+end
+
+table.insert(tests, { name = "Guide noticeboard: at four sizes the banner, ribbon, dots, plaques, finder slot and nav buttons never overlap, taps are 44 px and text is 15 px", fn = function()
+	local GT, GL, TF = require(ENGINE.GuideTopics), require(ENGINE.GuideLayout), require(ENGINE.TextFit)
+	expectTrue(GL.MIN_TEXT >= 14 and GL.NAME_SIZE >= 14, "text sizes are at least 14")
+	for _, finderOn in ipairs({ false, true }) do
+		GL.FINDER_SLOT = finderOn
+		local ok, err = pcall(function()
+			for _, s in ipairs(SIZES) do
+				local W, H = s[1], s[2]
+				local tag = W .. "x" .. H .. (finderOn and " finder" or "")
+				local view0 = GT.pages(W, H)
+				for _, pg in ipairs({ view0.pages[1], view0.pages[view0.firstPage.garnishes], view0.pages[#view0.pages] }) do
+					local view, L, head, tiles, r = panelRects(GT, GL, W, H, pg)
+					local pw, ph = L.panel.w, L.panel.h
+					expectTrue((L.banner ~= nil) == (H >= 560), tag .. " banner only when there is room")
+					expectTrue((L.finder ~= nil) == finderOn, tag .. " finder slot follows FINDER_SLOT")
+					local names, list = {}, {}
+					for k, v in pairs(r) do names[#names + 1] = k; list[#list + 1] = v end
+					for i, a in ipairs(list) do
+						expectTrue(inside(a, pw, ph), tag .. " " .. names[i] .. " inside the panel")
+						for j = i + 1, #list do
+							local b = list[j]
+							local nested = (names[i] == "ribbon" or names[i] == "dots") and names[j] == "banner" or (names[j] == "ribbon" or names[j] == "dots") and names[i] == "banner"
+							if not nested then expectTrue(not overlap(a, b), string.format("%s %s overlaps %s", tag, names[i], names[j])) end
+						end
+					end
+					if r.ribbon then
+						expectTrue(inside(r.ribbon, pw, ph) and r.ribbon.x >= L.banner.x and r.ribbon.x + r.ribbon.w <= L.banner.x + L.banner.w, tag .. " ribbon inside the banner")
+						expectTrue(inside(r.dots, pw, ph) and r.dots.x >= L.banner.x and r.dots.x + r.dots.w <= L.banner.x + L.banner.w, tag .. " dots inside the banner")
+						expectTrue(not overlap(r.ribbon, r.dots), tag .. " ribbon and dots overlap")
+						expectTrue(TF.width(pg.title, 20) * 1.12 + 20 <= r.ribbon.w, tag .. " ribbon fits " .. pg.title)
+					end
+					for _, nm in ipairs({ "back", "next", "replay" }) do expectTrue(r[nm].h >= 44 and r[nm].w >= 44, tag .. " " .. nm .. " tap target") end
+					if r.finder then expectTrue(r.finder.h >= 44 and r.finder.w >= 44, tag .. " finder tap target") end
+					-- plaques (index coordinates): 44 px taps, no overlap, labels fit, inside the index cross axis
+					local box = { x = 0, y = 0, w = L.index.w, h = L.index.h }
+					for i, t in ipairs(tiles) do
+						expectTrue(t.h >= 44 and t.w >= 44, string.format("%s plaque %d tap target %dx%d", tag, i, t.w, t.h))
+						expectTrue(t.icon.w >= 30 and t.label.w >= 40, tag .. " plaque " .. i .. " icon and label")
+						expectTrue(not overlap(t.icon, t.label), tag .. " plaque icon and label overlap")
+						expectTrue(GL.textH(GT.Topics[i].label, GL.MIN_TEXT, t.label.w) <= t.h - 6, tag .. " plaque label " .. GT.Topics[i].label .. " fits")
+						if L.index.vertical then expectTrue(t.x + t.w <= box.w and t.h == GL.PLAQUE_H, tag .. " plaque fits the list width")
+						else expectTrue(t.y + t.h <= box.h, tag .. " strip tile fits the strip height") end
+						if i > 1 then expectTrue(not overlap(t, tiles[i - 1]), tag .. " plaques overlap") end
+					end
+				end
+			end
+		end)
+		GL.FINDER_SLOT = false
+		if not ok then error(err, 0) end
+	end
+end })
+
+table.insert(tests, { name = "Guide cards: at four sizes each Before and After card keeps picture, arrow, seal, name, line and tip tag inside its parchment cell without overlap", fn = function()
+	local GT, GL = require(ENGINE.GuideTopics), require(ENGINE.GuideLayout)
+	for _, s in ipairs(SIZES) do
+		local W, H = s[1], s[2]
+		local tag = W .. "x" .. H
+		local view = GT.pages(W, H)
+		for _, id in ipairs({ "garnishes", "specials", "stamps", "marks" }) do
+			local pg = view.pages[view.firstPage[id]]
+			local plan, m = pg.plan, pg.plan.m
+			for i, it in ipairs(pg.items) do
+				local cell = GL.cellRect(plan, i)
+				local cw, ch = cell.w, cell.h
+				local top = math.floor((ch - m.cardH) / 2)
+				local before = { x = GL.PAD, y = top, w = m.cardW, h = m.cardH }
+				local arrow = { x = GL.PAD + m.cardW, y = top, w = GL.ARROW_W, h = m.cardH }
+				local after = { x = GL.PAD + m.cardW + GL.ARROW_W, y = top, w = m.cardW, h = m.cardH }
+				local nameW = m.textW - GL.SEAL - 4
+				local nh, lh = GL.textH(it.name, GL.NAME_SIZE, nameW), GL.textH(it.line, GL.MIN_TEXT, m.textW)
+				local bh = GL.tipH(it, m.textW, plan.m.tips)
+				expectTrue(bh > 6, tag .. " " .. it.id .. " has a tip ribbon")
+				local row = math.max(nh, GL.SEAL)
+				local y = math.max(2, math.floor((ch - row - lh - bh - 8) / 2))
+				local seal = { x = m.textX, y = y, w = GL.SEAL, h = GL.SEAL }
+				local name = { x = m.textX + GL.SEAL + 4, y = y, w = nameW, h = row }
+				local line = { x = m.textX, y = y + row + 4, w = m.textW, h = lh }
+				local tip = { x = m.textX, y = y + row + lh + 8, w = m.textW, h = bh }
+				local parts = { before = before, arrow = arrow, after = after, seal = seal, name = name, line = line, tip = tip }
+				local names, list = {}, {}
+				for k, v in pairs(parts) do names[#names + 1] = k; list[#list + 1] = v end
+				for a = 1, #list do
+					expectTrue(inside(list[a], cw, ch), string.format("%s %s %s %s leaves its cell (%dx%d at %d,%d in %dx%d)", tag, id, it.id, names[a], list[a].w, list[a].h, list[a].x, list[a].y, cw, ch))
+					for b = a + 1, #list do
+						if not (names[a] == "seal" and names[b] == "name" or names[a] == "name" and names[b] == "seal") then
+							expectTrue(not overlap(list[a], list[b]), string.format("%s %s %s %s overlaps %s", tag, id, it.id, names[a], names[b]))
+						end
+					end
+				end
+				expectTrue(seal.x + seal.w <= name.x, tag .. " seal sits left of the name")
+				expectTrue(seal.h >= 24 and GL.MIN_TEXT >= 14, tag .. " seal and text sizes")
+			end
+		end
+	end
+end })
+
+table.insert(tests, { name = "Guide tips: tiles, lists, hands and the picture pages keep their tip ribbon inside the cell, under the text, at four sizes", fn = function()
+	local GT, GL = require(ENGINE.GuideTopics), require(ENGINE.GuideLayout)
+	local drawn = 0
+	for _, s in ipairs(SIZES) do
+		local W, H = s[1], s[2]
+		local view = GT.pages(W, H)
+		for _, pg in ipairs(view.pages) do
+			local plan, tag = pg.plan, W .. "x" .. H .. " " .. pg.topic
+			if pg.kind == "tiles" or pg.kind == "list" or pg.kind == "hands" then
+				for i, it in ipairs(pg.items) do
+					local cell = GL.cellRect(plan, i)
+					local th = (plan.m.tipH or 0) > 0 and GL.tipH(it, cell.w - 2 * GL.PAD, plan.m.tips) or 0
+					if th > 0 then
+						drawn = drawn + 1
+						local tip = { x = GL.PAD, y = cell.h - th - 6, w = cell.w - 2 * GL.PAD, h = th }
+						expectTrue(inside(tip, cell.w, cell.h), tag .. " tip ribbon inside its cell")
+						local textBottom = pg.kind == "tiles" and (8 + plan.m.icon + 4 + plan.m.textH) or (plan.m.mainH or 0)
+						expectTrue(tip.y >= textBottom - 0.5, string.format("%s tip ribbon (y %d) overlaps the text above it (bottom %d)", tag, tip.y, textBottom))
+					end
+				end
+			elseif pg.kind == "patrons" or pg.kind == "boss" or pg.kind == "tags" then
+				local sc = GL.scene(pg.kind, view.layout, pg.items[1])
+				if sc.tip then
+					drawn = drawn + 1
+					expectTrue(inside(sc.tip, view.layout.body.w, view.layout.body.h), tag .. " scene tip inside the body")
+					if pg.kind == "patrons" then expectTrue(sc.tip.y >= sc.rows[3].y + sc.rows[3].h - 0.5, tag .. " tip under the explain rows") end
+					if pg.kind == "tags" then expectTrue(sc.tip.y >= sc.rows[#sc.rows].y + sc.rows[#sc.rows].h - 0.5, tag .. " tip under the Tag rows") end
+				end
+			end
+		end
+	end
+	expectTrue(drawn > 20, "tips are drawn on many cells (" .. drawn .. ")")
+end })
+
+table.insert(tests, { name = "Guide art and motion: guide_scenes is registered like guide_icons, keyed by topic id, never in the preload plan; page turn and glow go through GameSpeed and stop in Calm mode", fn = function()
+	local GT, CA, GS = require(ENGINE.GuideTopics), require(ENGINE.ContentArt), require(ENGINE.GameSpeed)
+	expectTrue(type(CA.guide_scenes) == "table" and CA.guide_scenes == require(ENGINE.GuideSceneArt), "guide_scenes maps to GuideSceneArt")
+	local ids = {}
+	for _, t in ipairs(GT.Topics) do ids[t.id] = true end
+	for key in pairs(CA.guide_scenes) do expectTrue(ids[key], "scene art key " .. key .. " is a topic id") end
+	for _, k in ipairs(CA.planKeys()) do expectTrue(k[1] ~= "guide_scenes", "guide scenes must not load at startup") end
+	expectTrue(GS.timing("guideTurn", false, false) == 0.18, "page turn is 0.18 s at normal speed")
+	expectTrue(GS.timing("guideTurn", false, true) == 0 and GS.timing("guideGlow", false, true) == 0, "Calm mode: no page turn, no glow")
+	expectTrue(math.abs(GS.timing("guideTurn", true, false) - 0.12) < 1e-9, "Fast Forward divides the page turn by 1.5")
+	expectTrue(GS.timing("guideGlow", false, false) > 0, "the glow has a duration")
+end })
+
 return tests

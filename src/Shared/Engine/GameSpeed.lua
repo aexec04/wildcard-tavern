@@ -31,6 +31,8 @@ M.BASE = {
 	bannerHold = 1.5, -- the Round Complete banner stays up
 	bannerFadeIn = 0.25,
 	bannerFadeOut = 0.4,
+	guideTurn = 0.18, -- How to Play: a page slides and fades in
+	guideGlow = 0.7, -- How to Play: the one soft glow on an After card
 }
 
 function M.isFast(animSpeed, owns)

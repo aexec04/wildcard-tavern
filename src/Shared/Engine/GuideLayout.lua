@@ -23,7 +23,19 @@ M.TITLE_H = 44
 M.NAV_H = 56
 M.PAD = 10
 M.GAP = 8
-M.STRIP_H = 52
+M.STRIP_H = 56
+M.PLAQUE_H = 56 -- one topic plaque in the left noticeboard (a big icon and the topic name)
+M.TILE_ICON = 36 -- the icon on a plaque; 30 on the phone strip
+M.STRIP_ICON = 30
+M.BANNER_H = 64 -- the illustrated scene banner above a topic page (none on short landscape phones)
+M.RIBBON_H = 36
+M.DOT = 10
+M.DOT_GAP = 6
+M.SEAL = 24 -- the numbered wax seal on a Before and After card
+M.TIP_ICON = 22 -- the lightbulb on a "Best when" tip tag
+M.FINDER_SLOT = true -- the "Lost? Tap what confuses you" button (Client/GuideFinder opens from it); reserves L.finder
+M.FINDER_H = 48
+M.FINDER_W = 130
 M.ARROW_W = 30
 M.CARD_ASPECT = 1.45
 M.WIDE_PANEL = 700
@@ -40,6 +52,33 @@ function M.textH(text, size, w)
 	return M.lines(text, size, w) * (size + 4)
 end
 
+-- ===== tip ribbons ("Best when" and "Best with"): the lines an item shows, and how tall the ribbon is =====
+local TIPS_ON = true -- planners drop the extra Best with line (and the tip on non-card cells) when a topic would not fit 3 pages
+
+function M.tipLines(it, withBestWith)
+	local out = {}
+	local first = it.best or (it.tip and ("Best when: " .. it.tip)) or nil
+	if first then out[#out + 1] = first end
+	if it.bestWith and withBestWith ~= false then out[#out + 1] = it.bestWith end
+	return out
+end
+
+-- Height of the ribbon for an item in a ribbon w wide (0 when the item has no tip).
+function M.tipH(it, w, withBestWith)
+	local lines = M.tipLines(it, withBestWith)
+	if #lines == 0 then return 0 end
+	local h = 6
+	for _, l in ipairs(lines) do h = h + M.textH(l, M.MIN_TEXT, w - M.TIP_ICON - 8) end
+	return h
+end
+
+local function maxTipH(items, w)
+	if not TIPS_ON then return 0 end
+	local h = 0
+	for _, it in ipairs(items) do h = math.max(h, M.tipH(it, w)) end
+	return h
+end
+
 function M.layout(vw, vh)
 	local small = vw < 600 or vh < 500
 	local margin = small and 6 or 16
@@ -51,17 +90,88 @@ function M.layout(vw, vh)
 	L.title = { x = 0, y = 0, w = pw, h = M.TITLE_H }
 	L.nav = { x = 0, y = ph - M.NAV_H, w = pw, h = M.NAV_H }
 	local midY, midH = M.TITLE_H, ph - M.TITLE_H - M.NAV_H
+	local finder = M.FINDER_SLOT
+	local colX, colW, by
 	if L.wide then
 		local iw = pw >= 1000 and 200 or 170
-		L.index = { x = M.PAD, y = midY, w = iw, h = midH, vertical = true }
-		local bx = M.PAD + iw + M.GAP
-		L.body = { x = bx, y = midY, w = pw - bx - M.PAD, h = midH }
+		local fh = finder and (M.FINDER_H + M.GAP) or 0
+		L.index = { x = M.PAD, y = midY + fh, w = iw, h = midH - fh, vertical = true }
+		if finder then L.finder = { x = M.PAD, y = midY, w = iw, h = M.FINDER_H } end
+		colX = M.PAD + iw + M.GAP
+		colW, by = pw - colX - M.PAD, midY
 	else
-		L.index = { x = M.PAD, y = midY, w = pw - 2 * M.PAD, h = M.STRIP_H, vertical = false }
-		local by = midY + M.STRIP_H + M.GAP
-		L.body = { x = M.PAD, y = by, w = pw - 2 * M.PAD, h = midY + midH - by }
+		local fw = finder and (M.FINDER_W + M.GAP) or 0
+		L.index = { x = M.PAD + fw, y = midY, w = pw - 2 * M.PAD - fw, h = M.STRIP_H, vertical = false }
+		if finder then L.finder = { x = M.PAD, y = midY + floor((M.STRIP_H - M.FINDER_H) / 2), w = M.FINDER_W, h = M.FINDER_H } end
+		colX, colW, by = M.PAD, pw - 2 * M.PAD, midY + M.STRIP_H + M.GAP
 	end
+	if vh >= 560 then
+		L.banner = { x = colX, y = by, w = colW, h = M.BANNER_H }
+		by = by + M.BANNER_H + M.GAP
+	end
+	L.body = { x = colX, y = by, w = colW, h = midY + midH - by }
 	return L
+end
+
+-- Width of one topic tile on the phone strip: icon, one line of label.
+function M.stripTileW(label)
+	return 8 + M.STRIP_ICON + 6 + math.max(48, floor(TextFit.width(label, M.MIN_TEXT) * 1.12)) + 10
+end
+
+-- Topic plaques in INDEX coordinates (x, y from 0 inside L.index): a vertical stack of PLAQUE_H plaques, or a row of strip
+-- tiles. Each: { x, y, w, h, icon = rect, label = rect }. The same numbers Client/HowToPlay draws.
+function M.indexTiles(L, labels)
+	local out, gap = {}, 6
+	if L.index.vertical then
+		local w = L.index.w - 10 -- room for the scroll bar
+		for i, label in ipairs(labels) do
+			local y = (i - 1) * (M.PLAQUE_H + gap)
+			local lx = 8 + M.TILE_ICON + 8
+			out[i] = { x = 0, y = y, w = w, h = M.PLAQUE_H, icon = { x = 8, y = floor((M.PLAQUE_H - M.TILE_ICON) / 2), w = M.TILE_ICON, h = M.TILE_ICON },
+				label = { x = lx, y = 0, w = w - lx - 8, h = M.PLAQUE_H } }
+		end
+	else
+		local x, h = 0, M.STRIP_H - 8 -- the strip's scroll bar sits in the last 8 px
+		for i, label in ipairs(labels) do
+			local w = M.stripTileW(label)
+			out[i] = { x = x, y = 0, w = w, h = h, icon = { x = 8, y = floor((h - M.STRIP_ICON) / 2), w = M.STRIP_ICON, h = M.STRIP_ICON },
+				label = { x = 8 + M.STRIP_ICON + 6, y = 0, w = w - (8 + M.STRIP_ICON + 6) - 6, h = h } }
+			x = x + w + gap
+		end
+	end
+	return out
+end
+
+function M.dotsW(n) return n * M.DOT + (n - 1) * M.DOT_GAP end
+
+-- Header pieces in PANEL coordinates: the title label, the "Page n of m" text, the page dots and, with a banner, the parchment
+-- title ribbon laid over it. The title band shows the topic name only when there is no banner.
+function M.headRects(L, title, nDots)
+	local pw, dw = L.panel.w, M.dotsW(math.max(1, nDots))
+	local out = { indicator = { x = pw - M.PAD - 116, y = 0, w = 100, h = M.TITLE_H } }
+	if L.banner then
+		local b = L.banner
+		out.title = { x = M.PAD + 4, y = 0, w = out.indicator.x - M.PAD - 4 - 8, h = M.TITLE_H }
+		out.dots = { x = b.x + b.w - M.PAD - dw, y = b.y + floor((b.h - M.DOT) / 2), w = dw, h = M.DOT }
+		local rw = math.min(b.w - dw - 3 * M.PAD, math.max(160, floor(TextFit.width(title, 20) * 1.12) + 56))
+		out.ribbon = { x = b.x + M.PAD, y = b.y + floor((b.h - M.RIBBON_H) / 2), w = rw, h = M.RIBBON_H }
+	else
+		out.dots = { x = out.indicator.x - 8 - dw, y = floor((M.TITLE_H - M.DOT) / 2), w = dw, h = M.DOT }
+		out.title = { x = M.PAD + 4, y = 0, w = out.dots.x - 8 - M.PAD - 4, h = M.TITLE_H }
+	end
+	return out
+end
+
+-- Back, Next and Replay tutorial buttons in panel coordinates.
+function M.navRects(L)
+	local pw = L.panel.w
+	local btnW, replayW = L.narrow and 84 or 120, L.narrow and 150 or 190
+	local y = L.nav.y + floor((L.nav.h - M.BTN) / 2)
+	return {
+		back = { x = M.PAD, y = y, w = btnW, h = M.BTN },
+		next = { x = pw - M.PAD - btnW, y = y, w = btnW, h = M.BTN },
+		replay = { x = pw - M.PAD - btnW - M.GAP - replayW, y = y, w = replayW, h = M.BTN },
+	}
 end
 
 -- Width of one topic button on the strip (the vertical list uses the full index width).
@@ -107,7 +217,9 @@ end
 local function pairCellH(m, items)
 	local h = 0
 	for _, it in ipairs(items) do
-		local t = M.textH(it.name, M.NAME_SIZE, m.textW) + M.textH(it.line, M.MIN_TEXT, m.textW) + M.textH(it.best, M.MIN_TEXT, m.textW) + 8
+		-- the name sits beside the wax seal, the tip inside a ribbon tag with a lightbulb (8 px of tag padding)
+		local t = math.max(M.SEAL, M.textH(it.name, M.NAME_SIZE, m.textW - M.SEAL - 4)) + M.textH(it.line, M.MIN_TEXT, m.textW)
+			+ M.tipH(it, m.textW, TIPS_ON) + 8
 		if t > h then h = t end
 	end
 	return math.max(m.cardH + 12, h + 10)
@@ -143,8 +255,9 @@ local function planList(L, items)
 					local t = M.textH(it.name, M.NAME_SIZE, textW) + M.textH(it.line, M.MIN_TEXT, textW) + 8
 					if t > h then h = t end
 				end
-				tries[#tries + 1] = finish({ cols = cols, cellW = cellW, cellH = math.max(pic + 12, h + 10),
-					m = { pic = pic, textX = textX, textW = textW } }, L, #items)
+				local tipH = maxTipH(items, cellW - 2 * M.PAD)
+				tries[#tries + 1] = finish({ cols = cols, cellW = cellW, cellH = math.max(pic + 12, h + 10) + (tipH > 0 and tipH + 6 or 0),
+					m = { pic = pic, textX = textX, textW = textW, tipH = tipH, mainH = math.max(pic + 12, h + 10) } }, L, #items)
 			end
 		end
 	end
@@ -165,7 +278,9 @@ local function planTiles(L, items)
 				local t = M.textH(it.title, M.NAME_SIZE, textW) + M.textH(it.text, M.MIN_TEXT, textW)
 				if t > h then h = t end
 			end
-			tries[#tries + 1] = finish({ cols = cols, cellW = cellW, cellH = 8 + icon + 4 + h + 10, m = { icon = icon, textW = textW } }, L, #items)
+			local tipH = maxTipH(items, textW)
+			tries[#tries + 1] = finish({ cols = cols, cellW = cellW, cellH = 8 + icon + 4 + h + 10 + (tipH > 0 and tipH + 6 or 0),
+				m = { icon = icon, textW = textW, tipH = tipH, textH = h } }, L, #items)
 		end
 	end
 	return chooseBest(tries)
@@ -195,7 +310,9 @@ local function planHands(L, items)
 					local t = M.textH(it.name, M.NAME_SIZE, m.textW) + M.textH(it.score, M.MIN_TEXT, m.textW)
 					if t > h then h = t end
 				end
-				tries[#tries + 1] = finish({ cols = cols, cellW = cellW, cellH = math.max(ch + 8, h + 8), m = m }, L, #items)
+				m.tipH = maxTipH(items, cellW - 2 * M.PAD)
+				m.mainH = math.max(ch + 8, h + 8)
+				tries[#tries + 1] = finish({ cols = cols, cellW = cellW, cellH = m.mainH + (m.tipH > 0 and m.tipH + 6 or 0), m = m }, L, #items)
 			end
 		end
 	end
@@ -248,10 +365,24 @@ local PLANNERS = {
 	patrons = planScene, boss = planScene, tags = planScene,
 }
 
+-- Where a cell's tip ribbon goes (tiles, lists, hands): along the bottom of the cell. nil when the plan carries no tips.
+function M.tipRect(c, cellH)
+	if not c.m.tipH or c.m.tipH <= 0 then return nil end
+	return { x = M.PAD, y = (cellH or c.cellH) - c.m.tipH - 6, w = c.cellW - 2 * M.PAD, h = c.m.tipH }
+end
+
 function M.plan(kind, L, items)
 	local f = PLANNERS[kind]
 	if not f then return nil end
-	return f(L, items)
+	TIPS_ON = true
+	local c = f(L, items)
+	if c and (c.pages > M.MAX_PAGES or not c.valid) then -- too tall with tips: plan again without the extras (cards keep their Best when line)
+		TIPS_ON = false
+		c = f(L, items)
+	end
+	if c then c.m.tips = TIPS_ON end
+	TIPS_ON = true
+	return c
 end
 
 -- Rects for the picture pages; all inside the body (x, y from 0).
@@ -265,8 +396,11 @@ function M.scene(kind, L, data)
 		seatW = math.min(seatW, floor(seatH / 1.1))
 		local rowsTop = seatH + 14
 		local rem = bh - rowsTop
-		local rowH = math.max(40, math.min(64, floor((rem - 2 * G) / 3)))
+		local tipH = data.tip and M.tipH(data, bw) or 0
+		local reserve = (tipH > 0 and rem - tipH - G >= 3 * 40 + 2 * G) and (tipH + G) or 0
+		local rowH = math.max(40, math.min(64, floor((rem - reserve - 2 * G) / 3)))
 		local out = { seatW = seatW, seatH = seatH, seats = {}, rows = {} }
+		if reserve > 0 then out.tip = { x = 0, y = bh - tipH, w = bw, h = tipH } end
 		local startX = floor((bw - (n * seatW + (n - 1) * G)) / 2)
 		for i = 1, n do out.seats[i] = { x = startX + (i - 1) * (seatW + G), y = 0, w = seatW, h = seatH } end
 		local pillW = 84
@@ -277,14 +411,22 @@ function M.scene(kind, L, data)
 		end
 		return out
 	elseif kind == "boss" then
+		local out
 		if bw < 560 then
 			local ps = math.min(floor(bw * 0.62), floor(bh * 0.46))
-			return { stacked = true, portrait = { x = floor((bw - ps) / 2), y = 0, w = ps, h = ps },
+			out = { stacked = true, portrait = { x = floor((bw - ps) / 2), y = 0, w = ps, h = ps },
 				text = { x = 0, y = ps + 12, w = bw, h = bh - ps - 12 } }
+		else
+			local ps = math.min(bh, floor(bw * 0.4), 320)
+			out = { stacked = false, portrait = { x = 0, y = floor((bh - ps) / 2), w = ps, h = ps },
+				text = { x = ps + 18, y = 0, w = bw - ps - 18, h = bh } }
 		end
-		local ps = math.min(bh, floor(bw * 0.4), 320)
-		return { stacked = false, portrait = { x = 0, y = floor((bh - ps) / 2), w = ps, h = ps },
-			text = { x = ps + 18, y = 0, w = bw - ps - 18, h = bh } }
+		-- the tip ribbon sits at the bottom of the text block, only when the text above it still fits
+		local t = out.text
+		local tipH = data.tip and M.tipH(data, t.w) or 0
+		local need = M.textH(data.boss.name, 20, t.w) + M.textH(data.boss.rule, M.MIN_TEXT, t.w) + M.textH(data.line, M.MIN_TEXT, t.w) + 24
+		if tipH > 0 and need + tipH + 8 <= t.h then out.tip = { x = t.x, y = t.y + t.h - tipH, w = t.w, h = tipH } end
+		return out
 	elseif kind == "tags" then
 		local btnH, btnW = M.BTN + 6, math.min(170, floor(bw * 0.4))
 		local plate = math.min(88, floor(bw * 0.22), floor(bh * 0.26))
@@ -310,6 +452,8 @@ function M.scene(kind, L, data)
 			y = y + h + 6
 		end
 		out.bottom = y
+		local tipH = data.tip and M.tipH(data, bw) or 0
+		if tipH > 0 and y + tipH <= bh then out.tip = { x = 0, y = y, w = bw, h = tipH }; out.bottom = y + tipH end
 		return out
 	end
 	return nil

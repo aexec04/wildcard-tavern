@@ -6,7 +6,7 @@
 
 	GuideCard.make(parent, card, w, h, zIndex, opts) -> Frame
 	  card   { rank = 7, suit = "Hearts", garnish = id?, special = id?, stamp = id? }
-	  opts   { dim = bool (kicker card, drawn faded), name = string }
+	  opts   { dim = bool (kicker card, drawn faded), name = string, gold = bool (thicker gold edge) }
 ]]
 
 local CardFace = require(script.Parent.CardFace)
@@ -31,8 +31,8 @@ function M.make(parent, card, w, h, zIndex, opts)
 	corner.CornerRadius = UDim.new(0, 6)
 	corner.Parent = f
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(90, 60, 30)
-	stroke.Thickness = 1
+	stroke.Color = opts.gold and Color3.fromRGB(214, 172, 88) or Color3.fromRGB(90, 60, 30) -- the After card wears a gold edge
+	stroke.Thickness = opts.gold and 2 or 1
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = f
 	pcall(function()
