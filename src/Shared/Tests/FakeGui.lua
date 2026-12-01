@@ -22,6 +22,13 @@
 
 local FakeGui = {}
 
+-- Client modules every page may require without a test stubbing them: the painted Strongbox room is off here (no art id), so each page keeps its plain look
+FakeGui.DEFAULT_STUBS = {
+	StrongboxRoom = { attach = function()
+		return { arm = function() end, fit = function() return nil end, fill = function() end, hide = function() end, mode = function() return nil end }
+	end },
+}
+
 local GUI = {
 	Frame = true, ImageLabel = true, ImageButton = true, TextLabel = true, TextButton = true,
 	ScrollingFrame = true, ViewportFrame = true, CanvasGroup = true, VideoFrame = true,
@@ -398,7 +405,7 @@ function FakeGui.env(opts)
 			state.prints[#state.prints + 1] = table.concat(parts, " ")
 		end,
 		game = { GetService = function(_, name) return services[name] or {} end },
-		script = { Parent = setmetatable({}, { __index = function(_, name) return { __module = stubs[name], __name = name } end }) },
+		script = { Parent = setmetatable({}, { __index = function(_, name) return { __module = stubs[name] or FakeGui.DEFAULT_STUBS[name], __name = name } end }) },
 		require = function(m)
 			if type(m) == "table" and m.__name ~= nil then
 				if m.__module == nil then error("FakeGui: no stub for script.Parent." .. m.__name, 2) end

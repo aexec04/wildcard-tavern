@@ -237,11 +237,14 @@ function QuestsPanel.init(deps)
 	local constraint = Instance.new("UISizeConstraint")
 	constraint.MaxSize = Vector2.new(QuestsPanel.PANEL_W, QuestsPanel.PANEL_H)
 	constraint.Parent = panel
+	local room = require(script.Parent.StrongboxRoom).attach(backdrop, panel, "quests", { centered = true, limit = constraint }) -- the painted notice board wall (art strongbox_scenes); no art keeps the plain panel
 	local function resize() -- the panel is as big as the window allows at full size text; the list scrolls what does not fit
 		local size = screenGui.AbsoluteSize
 		local vw = size.X > 0 and size.X or QuestsPanel.PANEL_W + 16
 		local vh = size.Y > 0 and size.Y or QuestsPanel.PANEL_H + 16
 		local pw, ph = QuestsPanel.panelSize(vw, vh)
+		local onBoard = room.fit(vw, vh) -- the notice board's rect when the page sits on it (the room placed the panel), else nil
+		if onBoard then pw, ph = onBoard.w, onBoard.h end
 		panel.Size = UDim2.fromOffset(pw, ph)
 		if ui then
 			local narrow = pw - 40 < QuestsPanel.NARROW_W
@@ -291,16 +294,20 @@ function QuestsPanel.init(deps)
 	deps.polishButton(close, 10)
 
 	ui = {
-		backdrop = backdrop, panel = panel, list = list, footer = footer, header = header,
+		backdrop = backdrop, panel = panel, list = list, footer = footer, header = header, room = room, resize = resize,
 		getLatestState = deps.getLatestState, roundCorner = roundCorner,
 	}
 
 	local function open()
 		deps.playClickSfx()
 		OverlayManager.closeAllExcept("quests")
+		room.arm()
+		resize() -- the painted room and the notice board place the panel before it shows
 		refresh()
 		deps.popIn(backdrop, panel)
-		pcall(function() require(script.Parent.FullScreenSkin).apply(panel, { title = header }) end) -- the Card Set's plate (classic keeps the wood)
+		if room.mode() ~= "prop" then -- on the painted board the page keeps the room, not a Card Set plate
+			pcall(function() require(script.Parent.FullScreenSkin).apply(panel, { title = header }) end) -- the Card Set's plate (classic keeps the wood)
+		end
 	end
 	local function closePanel()
 		deps.playClickSfx()

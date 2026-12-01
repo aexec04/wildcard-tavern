@@ -84,7 +84,7 @@ local function refresh()
 		local tile = Instance.new("Frame")
 		tile.Name = "Day" .. i
 		tile.LayoutOrder = i
-		tile.Size = UDim2.new(0, DailyPlateLayout.TILE_W, 1, 0) -- seven fixed tiles: they fit the 760 plate and scroll sideways on a phone
+		tile.Size = UDim2.new(0, DailyPlateLayout.tileW(ui.panel.Size.X.Offset, ui.room and ui.room.mode() == "prop"), 1, 0) -- seven tiles (96 px; wider on the painted day board): they fit the 760 plate and scroll sideways on a phone
 		tile.BackgroundColor3 = skin and (r.today and skin.hot or skin.row) or (r.claimed and CLAIMED_TILE or (r.today and PARCHMENT or PARCHMENT_DIM))
 		tile.ZIndex = 32
 		tile.Parent = ui.row
@@ -169,6 +169,8 @@ function DailyRewardsPanel.init(deps)
 	constraint.MaxSize = Vector2.new(DailyPlateLayout.PANEL_W, DailyRewardsPanel.PANEL_H)
 	constraint.Parent = panel
 
+	local room = require(script.Parent.StrongboxRoom).attach(backdrop, panel, "daily", { centered = true, limit = constraint }) -- the painted bar calendar wall (art strongbox_scenes); no art keeps the plain panel
+
 	local R = DailyPlateLayout.rows()
 	local titleLabel = label(panel, { Size = UDim2.new(1, -112, 0, 44), Position = UDim2.fromOffset(56, 8), Text = "Daily Rewards", TextSize = 26 }) -- 56 px clear each side: the round X sits at the right
 	local streak = label(panel, { Name = "Streak", Size = UDim2.new(1, -40, 0, R.streak.h), Position = UDim2.fromOffset(20, R.streak.y), Text = "", TextSize = 18, TextColor3 = GOLD })
@@ -200,7 +202,10 @@ function DailyRewardsPanel.init(deps)
 	-- fit to the window: as big as it allows, the rows re-spaced for the height and the Next reward line given room on a phone
 	local function fit()
 		local sz = screenGui.AbsoluteSize
-		local p = DailyPlateLayout.panel(sz.X > 0 and sz.X or DailyPlateLayout.PANEL_W + 16, sz.Y > 0 and sz.Y or DailyPlateLayout.PANEL_H + 16)
+		local vw, vh = sz.X > 0 and sz.X or DailyPlateLayout.PANEL_W + 16, sz.Y > 0 and sz.Y or DailyPlateLayout.PANEL_H + 16
+		local p = DailyPlateLayout.panel(vw, vh)
+		local onBoard = room.fit(vw, vh) -- the room's day board rect when the page sits on it (it set the panel's place), else nil
+		if onBoard then p = { w = onBoard.w, h = onBoard.h, narrow = onBoard.w < DailyPlateLayout.NARROW_W } end
 		panel.Size = UDim2.fromOffset(p.w, p.h)
 		local rr = DailyPlateLayout.rows(p.h, p.narrow)
 		streak.Position = UDim2.fromOffset(20, rr.streak.y)
@@ -209,7 +214,10 @@ function DailyRewardsPanel.init(deps)
 		countdown.Position = UDim2.fromOffset(20, rr.countdown.y)
 	end
 	fit()
-	screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		fit()
+		if backdrop.Visible then refresh() end -- the day cards follow the board's width
+	end)
 
 	local close = Instance.new("TextButton")
 	close.Name = "Close"
@@ -226,7 +234,7 @@ function DailyRewardsPanel.init(deps)
 	deps.polishButton(close, 10)
 
 	ui = {
-		backdrop = backdrop, panel = panel, title = titleLabel, row = row, streak = streak, next = nextLabel, countdown = countdown,
+		backdrop = backdrop, panel = panel, room = room, fit = fit, title = titleLabel, row = row, streak = streak, next = nextLabel, countdown = countdown,
 		getLatestState = deps.getLatestState, roundCorner = deps.roundCorner, playClickSfx = deps.playClickSfx,
 		popIn = deps.popIn, popOut = deps.popOut,
 	}
@@ -252,9 +260,13 @@ function DailyRewardsPanel.open()
 	if not ui then return end
 	ui.playClickSfx()
 	OverlayManager.closeAllExcept("dailyRewards")
+	ui.room.arm()
+	ui.fit() -- the painted room and the day board place the panel before it shows
 	refresh()
 	ui.popIn(ui.backdrop, ui.panel)
-	pcall(function() require(script.Parent.FullScreenSkin).apply(ui.panel, { title = ui.title }) end) -- the Card Set's plate (classic keeps the wood)
+	if ui.room.mode() ~= "prop" then -- on the painted board the page keeps the room, not a Card Set plate
+		pcall(function() require(script.Parent.FullScreenSkin).apply(ui.panel, { title = ui.title }) end) -- the Card Set's plate (classic keeps the wood)
+	end
 end
 
 function DailyRewardsPanel.update(_state)

@@ -83,6 +83,7 @@ function SeasonPanel.init(deps)
 	deps.addSoftShadow(panel, 18)
 	local panelScale = Instance.new("UIScale") -- short screens scale the whole panel (SeasonTrack.fit), never below 0.8
 	panelScale.Parent = panel
+	local room = require(script.Parent.StrongboxRoom).attach(backdrop, panel, "season", { centered = true }) -- the painted banner hall (art strongbox_scenes); no art keeps the plain panel
 
 	-- wood banner: season name, days left (number + clock)
 	local banner = Instance.new("Frame")
@@ -502,6 +503,7 @@ function SeasonPanel.init(deps)
 		panel.AnchorPoint = Vector2.new(0.5, 0.5)
 		panel.Position = UDim2.new(0.5, 0, 0.5, require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("PanelLayout")).STRIP_NUDGE) -- below the strip, as PanelTabs left it
 		panel:SetAttribute("TabShifted", true)
+		banner.AnchorPoint = Vector2.new(0, 0)
 		banner.Position, banner.Size = UDim2.fromOffset(15, 10), UDim2.new(1, -30, 0, 46)
 		nameLabel.Position, nameLabel.Size, nameLabel.TextSize = UDim2.fromOffset(14, 0), UDim2.new(1, -220, 1, 0), 22
 		nameLabel.TextTruncate = Enum.TextTruncate.None
@@ -532,6 +534,7 @@ function SeasonPanel.init(deps)
 		panel.AnchorPoint = Vector2.new(0, 0)
 		panel.Position = UDim2.fromOffset(L.panel.x, L.panel.y)
 		panel.Size = UDim2.fromOffset(L.panel.w, L.panel.h)
+		banner.AnchorPoint = Vector2.new(0, 0)
 		banner.Position, banner.Size = UDim2.fromOffset(L.banner.x, L.banner.y), UDim2.fromOffset(L.banner.w, L.banner.h)
 		nameLabel.Position, nameLabel.Size, nameLabel.TextSize = UDim2.fromOffset(L.nameRect.x, L.nameRect.y), UDim2.fromOffset(L.nameRect.w, L.nameRect.h), L.nameRect.size
 		nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
@@ -619,6 +622,7 @@ function SeasonPanel.init(deps)
 			tile(row, view.tiers[i - 1], hasPremium)
 		end
 		if phoneL then
+			room.fill(true) -- the painted hall behind the phone page, which has placed its own panel
 			-- bring the row of the first tile that still needs attention into view (no tween)
 			local focus = math.max(0, math.min(view.tier, 30) - 2)
 			local row = math.floor(focus / phoneL.cols)
@@ -633,6 +637,11 @@ function SeasonPanel.init(deps)
 		track.Size = UDim2.new(1, -30, 0, trackH)
 		panel.Size = UDim2.fromOffset(fit.panelW, fit.panelH)
 		panelScale.Scale = fit.scale
+		-- on the painted hall the page keeps its own size and centres on the long reward table; the season name hangs as a banner plaque, not a full width bar
+		local onTable = room.fit(viewSize.X, viewSize.Y, { w = fit.shownW, h = fit.shownH })
+		banner.AnchorPoint = onTable and Vector2.new(0.5, 0) or Vector2.new(0, 0)
+		banner.Position = onTable and UDim2.new(0.5, 0, 0, 10) or UDim2.fromOffset(15, 10)
+		banner.Size = onTable and UDim2.fromOffset(math.min(520, fit.panelW - 30), 46) or UDim2.new(1, -30, 0, 46)
 		local bh = SeasonTrack.touchH(fit.scale) -- stays 44 px on screen when a short screen shrinks the panel
 		local by = SeasonTrack.buttonTop(bh)
 		claimAll.Size = UDim2.fromOffset(190, bh)
@@ -673,6 +682,7 @@ function SeasonPanel.init(deps)
 	local function openThisPanel()
 		deps.playClickSfx()
 		OverlayManager.closeAllExcept("season")
+		room.arm()
 		refresh()
 		deps.popIn(backdrop, panel)
 	end

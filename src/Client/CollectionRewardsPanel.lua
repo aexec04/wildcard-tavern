@@ -60,12 +60,15 @@ function CollectionRewardsPanel.init(deps)
 	panel.AnchorPoint = Vector2.new(0, 0.5)
 	panel.Size = UDim2.fromScale(0.66, 0.78)
 	panel.Position = UDim2.fromScale(0.17, 0.5)
-	local function placePanel() -- Collection's left edge, never over the left HUD, at every window size
+	local room -- Client/StrongboxRoom: the painted vault (art strongbox_scenes), made once the panel is dressed; nil until then
+	local function placePanel() -- the vault's shelving unit when the room is on, else the Collection's left edge, never over the left HUD, at every window size
 		local cam = workspace.CurrentCamera
 		local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+		if room and room.fit(vp.X, vp.Y) then return end -- the room placed and sized the panel on its prop
+		panel.AnchorPoint = Vector2.new(0, 0.5)
 		local fit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ResponsiveLayout")).badgesPanel(vp.X, vp.Y)
 		panel.Size = UDim2.fromOffset(fit.w, math.max(fit.h, math.floor(vp.Y * 0.84)))
-		panel.Position = UDim2.new(0, fit.x, 0.5, 0)
+		panel.Position = UDim2.new(0, fit.x, 0.5, panel:GetAttribute("TabShifted") and require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("PanelLayout")).STRIP_NUDGE or 0) -- below the strip once PanelTabs has nudged it
 	end
 	placePanel()
 	if workspace.CurrentCamera then workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(placePanel) end
@@ -74,6 +77,7 @@ function CollectionRewardsPanel.init(deps)
 	panel.Parent = backdrop
 	deps.polishPanel(panel, 16, "parchment")
 	deps.addSoftShadow(panel, 18)
+	room = require(script.Parent.StrongboxRoom).attach(backdrop, panel, "rewards", {})
 
 	do
 		local sign = Instance.new("Frame")
@@ -315,6 +319,8 @@ function CollectionRewardsPanel.init(deps)
 	local function openThisPanel()
 		deps.playClickSfx()
 		OverlayManager.closeAllExcept("collectionRewards")
+		room.arm()
+		placePanel() -- the painted vault places the panel before it shows
 		refresh()
 		deps.popIn(backdrop, panel)
 	end

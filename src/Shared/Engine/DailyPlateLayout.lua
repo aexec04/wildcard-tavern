@@ -25,6 +25,16 @@ DailyPlateLayout.TILE_W = 96
 DailyPlateLayout.TILE_GAP = 8
 DailyPlateLayout.SIDE_MARGIN = 8
 
+-- Day card width: the classic 96 px, or wider (up to 150) when the panel is a wide day board in a painted room, so seven cards fill the board.
+-- `prop` = the panel sits on a painted prop (Client/StrongboxRoom); otherwise the width never changes.
+DailyPlateLayout.TILE_W_MAX = 150
+function DailyPlateLayout.tileW(panelW, prop)
+	local L = DailyPlateLayout
+	if not prop then return L.TILE_W end
+	local inner = (panelW or L.PANEL_W) - 32 - 8 -- the ladder's 16 px sides and its 4 px padding
+	return math.max(L.TILE_W, math.min(L.TILE_W_MAX, math.floor((inner - 6 * L.TILE_GAP) / 7)))
+end
+
 -- The panel as big as the window allows: 8 px clear each side. narrow = a phone width.
 function DailyPlateLayout.panel(viewW, viewH)
 	local L = DailyPlateLayout

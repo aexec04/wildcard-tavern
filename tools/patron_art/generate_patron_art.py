@@ -98,6 +98,7 @@ CATEGORIES = {
     "collection_scene": ("collection_scene_subjects", "collection_scene", "CollectionSceneArt.lua", "Collection Scene"),
     "play_scene": ("play_scene_subjects", "play_scene", "PlaySceneArt.lua", "Play Scene"),
     "panel_scene": ("panel_scene_subjects", "panel_scene", "PanelSceneArt.lua", "Panel Scene"),
+    "strongbox_scenes": ("strongbox_scene_subjects", "strongbox_scenes", "StrongboxSceneArt.lua", "Strongbox Scene"),
     "ambient": ("ambient_subjects", "ambient", "AmbientArt.lua", "Ambient"),
     "menu_bayou": ("bayou_subjects", "menu_bayou", "BayouArt.lua", "Bayou"),
     "menu_world": ("menu_world_subjects", "menu_world", "MenuWorldArt.lua", "Menu World"),
@@ -222,6 +223,12 @@ CATEGORY_OPTS = {
                     "sizes": {"flair_room_a": "1536x1024", "flair_room_b": "1536x1024"},
                     "references": {"flair_room_a": "art-wip/menu_room/menu_room_wall.png",
                                    "flair_room_b": "art-wip/menu_room/menu_room_wall.png"}},
+    # four full-bleed rooms behind The Strongbox pages (Rewards, Daily, Quests, Season): opaque 3:2 paintings in the Menu room's style, props at the
+    # fractions Engine/StrongboxSceneLayout reads (loaded when the page opens, never in the preload plan)
+    "strongbox_scenes": {"quality": "high", "style_key": "house_style", "transparent": True,
+                         "opaque": ["strongbox_rewards", "strongbox_daily", "strongbox_quests", "strongbox_season"],
+                         "sizes": {"strongbox_rewards": "1536x1024", "strongbox_daily": "1536x1024", "strongbox_quests": "1536x1024", "strongbox_season": "1536x1024"},
+                         "references": dict((k, "art-wip/menu_room/menu_room_wall.png") for k in ("strongbox_rewards", "strongbox_daily", "strongbox_quests", "strongbox_season"))},
     "blessing_icons": {"quality": "low", "style_key": "house_style", "transparent": True},
     "mark_badges": {"quality": "low", "style_key": "house_style", "transparent": True},
     "guide_icons": {"quality": "low", "style_key": "house_style", "transparent": True, "sizes": {"skip_plate": "1536x1024"}},
