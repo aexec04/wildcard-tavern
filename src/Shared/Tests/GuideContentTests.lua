@@ -1,5 +1,5 @@
 -- Guide content: every guide item is checked against the real engine so the guide can never drift from the game.
--- Item ids exist in the engine, every item has a tip and a bestWith line (under 10 words) naming a real partner, text length limits,
+-- Item ids exist in the engine, every item has a tip, bestWith is optional and names a real partner, text length limits,
 -- no banned words, the First Night is a 6 step picture sequence with 5 word captions, and the Scoring Math numbers equal what
 -- Scoring.calculate returns for the same cards.
 local tests = {}
@@ -52,27 +52,35 @@ table.insert(tests, { name = "Guide content: every item id exists in the engine 
 	expectTrue(found, "guide boss is not in BossRounds")
 end })
 
-table.insert(tests, { name = "Guide content: every item has a nonempty tip and a bestWith under 10 words that names a partner found in the engine", fn = function()
+table.insert(tests, { name = "Guide content: every item has a nonempty tip; bestWith is optional but must name a real engine partner, never the same partner twice in a row, and at most 40 percent of items carry it", fn = function()
 	local GT = require(ENGINE.GuideTopics)
 	local skip = { controls = true, scoringmath = true, firstnight = true }
-	local count = 0
+	local count, withCount, lastTopic, lastWith = 0, 0, nil, nil
 	eachItem(GT, function(topic, it)
 		if skip[topic.id] or topic.kind == "keys" then return end
 		if topic.kind == "tags" and it.tags then return end -- the Tags page's own tips live on its rows
 		local who = topic.id .. " " .. tostring(it.id or it.key or it.name)
 		expectTrue(type(it.tip) == "string" and #it.tip > 0, who .. " has no tip")
 		expectTrue(words(it.tip) < 10, who .. " tip too long: " .. it.tip)
-		expectTrue(type(it.bestWith) == "string" and #it.bestWith > 0, who .. " has no bestWith")
-		expectTrue(words(it.bestWith) < 10, who .. " bestWith too long: " .. it.bestWith)
-		expectTrue(it.with and GT.partner(it.with), who .. " partner " .. tostring(it.with) .. " does not exist in the engine")
-		expectTrue(it.bestWith:find(GT.partner(it.with).name, 1, true), who .. " bestWith does not name its partner")
+		if it.bestWith ~= nil or it.with ~= nil then
+			withCount = withCount + 1
+			expectTrue(type(it.bestWith) == "string" and #it.bestWith > 0, who .. " has with but no bestWith")
+			expectTrue(words(it.bestWith) < 10, who .. " bestWith too long: " .. it.bestWith)
+			expectTrue(it.with and GT.partner(it.with), who .. " partner " .. tostring(it.with) .. " does not exist in the engine")
+			expectTrue(it.bestWith:find(GT.partner(it.with).name, 1, true), who .. " bestWith does not name its partner")
+			expectTrue(not (lastTopic == topic.id and lastWith == it.with), who .. " points at the same partner as the item before it")
+			lastTopic, lastWith = topic.id, it.with
+		else
+			lastTopic, lastWith = nil, nil
+		end
 		count = count + 1
 	end)
+	expectTrue(withCount <= count * 0.4, withCount .. " of " .. count .. " items have bestWith (cap is 40 percent)")
 	expectTrue(count >= 40, "only " .. count .. " items carry tips")
 	-- the tip table has no dead entries
 	for group, entries in pairs(GT.Tips) do
 		for key, t in pairs(entries) do
-			expectTrue(GT.partner(t.with), group .. " " .. key .. " partner " .. t.with .. " is missing from the engine")
+			expectTrue(t.with == nil or GT.partner(t.with), group .. " " .. key .. " partner " .. tostring(t.with) .. " is missing from the engine")
 		end
 	end
 end })

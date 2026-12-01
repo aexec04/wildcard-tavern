@@ -69,73 +69,73 @@ M.Lines = {
 	},
 }
 
--- One tip per id: tip = when to use it (under 10 words), with = the real partner ("kind:id", checked against the engine by
--- tests/GuideContentTests), bestWith = how to get the most out of it (built from the partner's real name, under 10 words).
+-- One tip per id: tip = when to use it (under 10 words), with = an OPTIONAL real strategy partner ("kind:id", checked against the engine by
+-- tests/GuideContentTests), only where a genuine combo exists. bestWith is built from the partner's real name.
 M.Tips = {
 	garnish = {
-		sweet = { tip = "you play it in most hands", with = "stamp:encore" },
-		zesty = { tip = "you play it with a high Chip hand", with = "special:rainbow" },
-		houseBlend = { tip = "you chase a Flush or suit bonuses", with = "patron:suit_yourself" },
-		brittle = { tip = "you can afford to lose the card", with = "stamp:encore" },
+		sweet = { tip = "you play it in most hands" },
+		zesty = { tip = "you play it with a high Chip hand" },
+		houseBlend = { tip = "you chase a Flush or suit bonuses" },
+		brittle = { tip = "you can afford to lose the card" },
 		iron = { tip = "you hold it in hand, not played", with = "patron:house_favorite" },
-		houseToken = { tip = "you want Chips without a rank", with = "recipe:house_token_order" },
-		golden = { tip = "you keep it in hand for tips", with = "patron:nest_egg" },
-		lucky = { tip = "you play it every round", with = "stamp:encore" },
+		houseToken = { tip = "you want Chips without a rank" },
+		golden = { tip = "you keep it in hand for tips" },
+		lucky = { tip = "you play it every round" },
 	},
 	special = {
-		silver = { tip = "you play many low cards", with = "garnish:houseToken" },
-		gold = { tip = "your hand is already strong", with = "stamp:encore" },
-		rainbow = { tip = "your Mult is already high", with = "garnish:zesty" },
+		silver = { tip = "you play many low cards" },
+		gold = { tip = "your hand is already strong" },
+		rainbow = { tip = "your Mult is already high" },
 		reserved = { tip = "all your seats are full", with = "patron:full_house_crowd" },
 	},
 	stamp = {
 		gold = { tip = "you play it often", with = "patron:tab_regulars" },
 		encore = { tip = "the card also has a Garnish", with = "garnish:sweet" },
-		blue = { tip = "you hold it through the round", with = "recipe:level_pair" },
-		purple = { tip = "you have cards you want to dump", with = "patron:discard_special" },
+		blue = { tip = "you hold it through the round" },
+		purple = { tip = "you have cards you want to dump" },
 	},
 	mark = {
 		gilded = { tip = "you play the card every round", with = "patron:duke_goldleaf" },
-		lucky = { tip = "you want steady extra Mult", with = "stamp:encore" },
-		lively = { tip = "your Mult is already high", with = "garnish:zesty" },
+		lucky = { tip = "you want steady extra Mult" },
+		lively = { tip = "your Mult is already high" },
 	},
 	hand = {
-		["High Card"] = { tip = "nothing better is in your hand", with = "patron:the_regular" },
-		["Pair"] = { tip = "you need a quick, cheap score", with = "patron:regulars_round" },
-		["Two Pair"] = { tip = "you hold two matching sets", with = "patron:double_down" },
-		["Three of a Kind"] = { tip = "three cards share a rank", with = "patron:threes_company" },
+		["High Card"] = { tip = "nothing better is in your hand" },
+		["Pair"] = { tip = "you need a quick, cheap score" },
+		["Two Pair"] = { tip = "you hold two matching sets" },
+		["Three of a Kind"] = { tip = "three cards share a rank" },
 		["Straight"] = { tip = "you hold five ranks in a row", with = "patron:straight_shooter" },
 		["Flush"] = { tip = "five cards share one suit", with = "patron:all_matching" },
-		["Full House"] = { tip = "you hold three and two together", with = "patron:house_special" },
-		["Four of a Kind"] = { tip = "four cards share a rank", with = "patron:all_hands_in" },
-		["Straight Flush"] = { tip = "a run shares one suit", with = "patron:straight_shooter" },
+		["Full House"] = { tip = "you hold three and two together" },
+		["Four of a Kind"] = { tip = "four cards share a rank" },
+		["Straight Flush"] = { tip = "a run shares one suit" },
 	},
 	recipe = {
-		house = { tip = "a card you play often needs a boost", with = "garnish:sweet" },
-		menu = { tip = "level the hand you play most", with = "patron:regulars_round" },
-		secret = { tip = "you can risk it for a big swing", with = "garnish:lucky" },
+		house = { tip = "a card you play often needs a boost" },
+		menu = { tip = "level the hand you play most" },
+		secret = { tip = "you can risk it for a big swing" },
 	},
 	counter = {
-		patrons = { tip = "buy one early so it scores all night", with = "patron:the_regular" },
-		packs = { tip = "you have room for a new card", with = "tag:sale_day" },
-		reroll = { tip = "no offer fits your build", with = "patron:bargain_hunter" },
-		next = { tip = "your build feels ready", with = "patron:nest_egg" },
+		patrons = { tip = "buy one early so it scores all night" },
+		packs = { tip = "you have room for a new card" },
+		reroll = { tip = "no offer fits your build" },
+		next = { tip = "your build feels ready" },
 	},
 	tag = {
-		tip_jar = { tip = "you are short on Tips", with = "patron:nest_egg" },
-		on_the_house = { tip = "you have an empty seat", with = "special:reserved" },
-		sale_day = { tip = "you plan to buy a Patron", with = "patron:house_favorite" },
+		tip_jar = { tip = "you are short on Tips" },
+		on_the_house = { tip = "you have an empty seat" },
+		sale_day = { tip = "you plan to buy a Patron" },
 	},
 	tile = {
-		select_cards = { tip = "five cards make the biggest hand", with = "hand:Flush" },
-		play_hand = { tip = "your best hand beats the target", with = "hand:Full House" },
-		discard = { tip = "your hand is one card from a combo", with = "stamp:purple" },
-		target = { tip = "check the target before every play", with = "patron:the_regular" },
-		shop = { tip = "after every round you clear", with = "counter:patrons" },
-		endless = { tip = "you clear all eight Nights", with = "patron:nest_egg" },
+		select_cards = { tip = "five cards make the biggest hand" },
+		play_hand = { tip = "your best hand beats the target" },
+		discard = { tip = "your hand is one card from a combo" },
+		target = { tip = "check the target before every play" },
+		shop = { tip = "after every round you clear" },
+		endless = { tip = "you clear all eight Nights" },
 	},
-	patron = { patrons = { tip = "fill every seat before hard Nights", with = "special:reserved" } },
-	boss = { boss = { tip = "read the rule before you play", with = "patron:boss_bane" } },
+	patron = { patrons = { tip = "fill every seat before hard Nights" } },
+	boss = { boss = { tip = "read the rule before you play" } },
 }
 
 local function find(list, id)
@@ -164,9 +164,9 @@ end
 local function addTip(item, group, key)
 	local t = M.Tips[group] and M.Tips[group][key]
 	if not t then return item end
-	local def = M.partner(t.with)
+	local def = t.with and M.partner(t.with) or nil
 	item.tip = t.tip
-	item.with = t.with
+	item.with = def and t.with or nil
 	item.bestWith = def and ("Best with " .. def.name) or nil
 	return item
 end
@@ -274,16 +274,16 @@ local function mathItems()
 	return {
 		{ key = "base", icon = "🃏", name = plain.hand .. " starts here", math = plain, cards = pic(plain.cards),
 			line = n(plain.baseChips) .. " Chips x " .. n(plain.baseMult) .. " Mult.",
-			tip = "learn each hand's start", bestWith = "Best with Hand Rankings" },
+			tip = "learn each hand's start" },
 		{ key = "cards", icon = "➕", name = "Scoring cards add Chips", math = plain, cards = pic(plain.cards),
 			line = "Your cards add " .. n(plain.cardChips) .. ". Now " .. n(plain.chips) .. " Chips.",
-			tip = "play high cards for more Chips", bestWith = "Best with Sweet Garnish" },
+			tip = "play high cards for more Chips" },
 		{ key = "total", icon = "✖️", name = "Chips x Mult", math = plain, cards = pic(plain.cards),
 			line = n(plain.chips) .. " x " .. n(plain.mult) .. " = " .. n(plain.score) .. " points.",
-			tip = "Mult is the bigger lever", bestWith = "Best with Zesty Garnish" },
+			tip = "Mult is the bigger lever" },
 		{ key = "boost", icon = "🌶️", name = "Add a Zesty Garnish", math = zesty, cards = pic(zesty.cards),
 			line = n(zesty.chips) .. " x " .. n(zesty.mult) .. " = " .. n(zesty.score) .. " points.",
-			tip = "add Mult before Chips", bestWith = "Best with Rainbow Special" },
+			tip = "add Mult before Chips" },
 	}
 end
 
