@@ -250,9 +250,13 @@ local function saveProfile(player, release, force)
 	end
 	-- The final save (release) retries a DataStore error a couple of times; the timer save just waits for the next tick.
 	local delays = (release == true and not RunService:IsStudio()) and SaveLock.SAVE_RETRY_DELAYS or {}
-	local status = SaveLock.save(ProfileStore, profileKey(player), profile, game.JobId, os.time, release, delays, task.wait, PlayerProfile.versionGuard)
+	local status
+	-- the dirty flag is cleared BEFORE the write (SaveLock.trackDirty): a change made while the write yields stays dirty
+	local saved = SaveLock.trackDirty(profileDirty, player, function()
+		status = SaveLock.save(ProfileStore, profileKey(player), profile, game.JobId, os.time, release, delays, task.wait, PlayerProfile.versionGuard)
+		return status == "ok"
+	end)
 	if status == "ok" then
-		profileDirty[player] = nil
 		lastSaveAt[player] = os.time()
 	elseif status == "newer" then
 		SaveHealth.newer[player] = true
@@ -261,9 +265,10 @@ local function saveProfile(player, release, force)
 	elseif status == "locked" and release ~= true then
 		SaveHealth.markLost(player, "save refused")
 	else
-		warn(string.format("PlayerProfile save failed for %s: %s", player.Name, status))
-		-- Leave profileDirty set -- the next autosave tick (or the final PlayerRemoving/BindToClose attempt) will retry.
+		warn(string.format("PlayerProfile save failed for %s: %s", player.Name, tostring(status)))
+		-- profileDirty stays set (SaveLock.trackDirty): the next autosave tick (or the final PlayerRemoving/BindToClose attempt) retries.
 	end
+	return saved
 end
 
 -- syncProfileFromSession (needs `sessions`, declared just below) is defined
@@ -1704,9 +1709,10 @@ local function refreshOwnedGamePasses(player)
 			end
 		elseif pass.gamePassId and pass.gamePassId > 0 then
 			task.spawn(function()
-				local ok, owns = pcall(function()
+				-- a transient Marketplace failure must not leave a paying player without their pass all session: retry a few times
+				local ok, owns = SaveLock.retryCall(function()
 					return MarketplaceService:UserOwnsGamePassAsync(player.UserId, pass.gamePassId)
-				end)
+				end, { 2, 5, 10 }, task.wait)
 				if not player.Parent then
 					return -- left the game while this lookup was in flight
 				end
@@ -1808,8 +1814,8 @@ MarketplaceService.ProcessReceipt = function(receiptInfo)
 			local boughtItem = Store.getByProductId(receiptInfo.ProductId)
 			Analytics.single(buyer, "store_bought", 1, { item = boughtItem and boughtItem.id or "unknown" }) -- tuning data
 			profileDirty[buyer] = true
-			pcall(saveProfile, buyer, false, true)
-			if profileDirty[buyer] then
+			local okSave, saved = pcall(saveProfile, buyer, false, true)
+			if not (okSave and saved == true) then
 				return Enum.ProductPurchaseDecision.NotProcessedYet -- not saved yet: Roblox retries, the grant is idempotent
 			end
 			grantedReceipts[receiptInfo.PurchaseId] = true
@@ -2131,10 +2137,12 @@ Players.PlayerRemoving:Connect(function(player)
 		local watchedPlayer = watchedBefore and Players:GetPlayerByUserId(watchedBefore)
 		if watchedPlayer then Spec.notifyCount(watchedPlayer) end
 	end)
-	saveProfile(player, true) -- final save also releases the session lease
-	saveDailyScore(player) -- DAILY CHALLENGE (Phase 11)
-	saveWeeklyScore(player) -- WEEKLY CHALLENGE (Phase 16)
-	saveEndlessScore(player)
+	-- each step is guarded: one failing save must not skip the others or the cleanup below
+	local function warnLeave(err) warn("[Leave] save step failed for " .. player.Name .. ": " .. err) end
+	SaveLock.safely(warnLeave, function() saveProfile(player, true) end) -- final save also releases the session lease
+	SaveLock.safely(warnLeave, saveDailyScore, player) -- DAILY CHALLENGE (Phase 11)
+	SaveLock.safely(warnLeave, saveWeeklyScore, player) -- WEEKLY CHALLENGE (Phase 16)
+	SaveLock.safely(warnLeave, saveEndlessScore, player)
 	RateLimit.forget(player.UserId)
 	saveBlocked[player] = nil
 	SaveHealth.newer[player] = nil
@@ -2177,15 +2185,17 @@ task.spawn(function()
 	while true do
 		task.wait(AUTOSAVE_INTERVAL)
 		for _, player in ipairs(Players:GetPlayers()) do
+			-- guarded: an error for one player (or one step) must never end the autosave loop for everyone
+			local function warnTick(err) warn("[Autosave] " .. player.Name .. ": " .. err) end
 			if profileDirty[player] then
-				saveProfile(player)
+				SaveLock.safely(warnTick, saveProfile, player)
 			end
 			if dailyDirty[player] then
-				saveDailyScore(player)
+				SaveLock.safely(warnTick, saveDailyScore, player)
 			end
 			if weeklyDirty[player] or endlessDirty[player] then
-				saveWeeklyScore(player)
-				saveEndlessScore(player)
+				SaveLock.safely(warnTick, saveWeeklyScore, player)
+				SaveLock.safely(warnTick, saveEndlessScore, player)
 			end
 		end
 	end
@@ -2210,22 +2220,22 @@ game:BindToClose(function()
 		if profiles[player] then
 			pending = pending + 1
 			task.spawn(function()
-				saveProfile(player, true)
+				pcall(saveProfile, player, true) -- pending must drop even when the save throws
 				pending = pending - 1
 			end)
 		end
 		if dailyDirty[player] then
 			pending = pending + 1
 			task.spawn(function()
-				saveDailyScore(player)
+				pcall(saveDailyScore, player)
 				pending = pending - 1
 			end)
 		end
 		if weeklyDirty[player] or endlessDirty[player] then
 			pending = pending + 1
 			task.spawn(function()
-				saveWeeklyScore(player)
-				saveEndlessScore(player)
+				pcall(saveWeeklyScore, player)
+				pcall(saveEndlessScore, player)
 				pending = pending - 1
 			end)
 		end
@@ -3809,7 +3819,7 @@ Rem.RequestContinue.OnServerEvent:Connect(function(player)
 			profileDirty[player] = true
 			-- Save now, so leaving and rejoining can't hand out a second
 			-- free continue today.
-			task.spawn(saveProfile, player)
+			task.spawn(saveProfile, player, false, true) -- forced: the 15 second save gap must never skip this one
 		end
 		return
 	end

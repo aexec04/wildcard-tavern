@@ -188,4 +188,6 @@ table.insert(tests, { name = "LoadingLayout: on a tall phone (390x844, 360x640) 
 	end
 end })
 
+for _, t in ipairs(require(script.Parent.SecurityAuditTests)) do table.insert(tests, t) end
+
 return tests

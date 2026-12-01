@@ -181,4 +181,44 @@ function SaveLock.save(store, key, profile, jobId, now, release, delays, wait, g
 	return ok and "locked" or "error"
 end
 
+-- Runs `doSave` (returns true when the write landed) around a dirty flag. The flag is cleared BEFORE the write, so anything
+-- that changes the profile while the write is in flight sets it again and is saved next time (clearing it after the write
+-- used to lose that change). A failed or thrown save puts the flag back if it was set. Returns true only when saved.
+function SaveLock.trackDirty(dirty, key, doSave)
+	local was = dirty[key]
+	dirty[key] = nil
+	local ok, saved = pcall(doSave)
+	if ok and saved == true then
+		return true
+	end
+	if was then
+		dirty[key] = true
+	end
+	return false
+end
+
+-- Calls `fn` (inside pcall) until it succeeds, waiting delays[i] between attempts. Returns true, value or false, lastError.
+function SaveLock.retryCall(fn, delays, wait)
+	local ok, value
+	for attempt = 1, #delays + 1 do
+		ok, value = pcall(fn)
+		if ok then
+			return true, value
+		end
+		if attempt <= #delays then
+			wait(delays[attempt])
+		end
+	end
+	return false, value
+end
+
+-- pcall that reports instead of throwing: one bad save must not stop a loop or skip the cleanup after it.
+function SaveLock.safely(warnFn, fn, ...)
+	local ok, err = pcall(fn, ...)
+	if not ok and warnFn then
+		pcall(warnFn, tostring(err))
+	end
+	return ok
+end
+
 return SaveLock
