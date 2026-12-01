@@ -58,11 +58,12 @@ function PlayMotion.fadeStep(a)
 	return math.floor(PlayMotion.clamp(a, 0, 1) * PlayMotion.FADE_STEPS + 0.5)
 end
 
--- discard flight: each discarded card arcs to the deck pile, 0.05 s apart, shrinking to endScale; calm and Fast speed skip it
+-- discard flight: each discarded card arcs to the deck pile, 0.05 s apart, shrinking to endScale; calm skips it, Fast Forward divides its times by 1.5
 function PlayMotion.flight(order, count, calm, fast)
-	if calm or fast then return nil end
+	if calm then return nil end
 	order, count = math.max(1, order or 1), math.max(1, count or 1)
-	return { delay = (order - 1) * 0.05, dur = 0.3, arc = 70, endScale = 0.45 } -- same numbers as HandFlow.TABLE
+	local f = require(script.Parent.GameSpeed).factor(fast)
+	return { delay = (order - 1) * 0.05 / f, dur = require(script.Parent.HandFlow).TABLE.discardDur / f, arc = 70, endScale = 0.45 } -- HandFlow.TABLE numbers, Fast Forward divides them once
 end
 
 -- a played card slides toward the table centre, a discarded one toward the deck pile (offsets from the card's slot)

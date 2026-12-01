@@ -41,7 +41,7 @@ function M.spec(tier, calm, fast)
 		return { hop = 0, ring = 0, sweep = 0, sparks = 0, crown = 0, rays = 0, edge = 0, dur = 0, static = true,
 			pill = { rise = 0, dur = 0.4 } }
 	end
-	local k = fast and 0.5 or 1
+	local k = 1 / require(script.Parent.GameSpeed).factor(fast) -- Fast Forward: the one 1.5 factor
 	return {
 		hop = 6 * (n >= 1 and 1 or 0),
 		ring = n >= 2 and 0.3 * k or 0,

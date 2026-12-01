@@ -20,6 +20,9 @@ local PlayerProfile = require(ReplicatedStorage:WaitForChild("Shared"):WaitForCh
 
 local Accessibility = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("Accessibility"))
 
+local GameSpeed = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("GameSpeed"))
+local ownsFastForward = false
+
 local ClientSettings = {}
 
 local SAVE_DEBOUNCE = 0.4
@@ -61,7 +64,22 @@ function ClientSettings.get(key)
 	if key == "reduceShake" then
 		return Accessibility.calm(values)
 	end
+	if key == "animSpeed" then -- Fast speed is the Fast Forward pass: without it the game always plays at the normal pace (Engine/GameSpeed)
+		return GameSpeed.isFast(values.animSpeed, ownsFastForward) and "fast" or "normal"
+	end
 	return values[key]
+end
+
+-- Client/init.client.lua tells us on every state push whether the player owns the Fast Forward pass.
+function ClientSettings.setOwnsFastForward(owns)
+	owns = owns == true
+	if owns == ownsFastForward then return end
+	ownsFastForward = owns
+	notify("animSpeed", ClientSettings.get("animSpeed"))
+end
+
+function ClientSettings.ownsFastForward()
+	return ownsFastForward
 end
 
 function ClientSettings.getRaw(key)

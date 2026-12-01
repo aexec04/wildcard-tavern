@@ -2,7 +2,7 @@
 	Client/CardFlights.lua
 	Discard flight: a ghost copy of each discarded hand card arcs to the deck pile and shrinks (numbers in
 	Engine/PlayMotion.flight, tested). The ghosts live under the screen root, so the hand rebuild that follows the server
-	reply cannot cut them off. Calm mode (Reduce Motion / Reduce Shake) and Fast speed make no ghosts and no tweens.
+	reply cannot cut them off. Calm mode (Reduce Motion / Reduce Shake) makes no ghosts and no tweens; Fast Forward divides the flight times by 1.5 (Engine/GameSpeed).
 
 	discard(root, buttons, deckFrame, point) -> number of flights started
 ]]
@@ -16,7 +16,7 @@ local M = {}
 function M.discard(root, buttons, deckFrame, point)
 	local calm = ClientSettings.get("reduceShake") == true
 	local fast = ClientSettings.get("animSpeed") == "fast"
-	if calm or fast or not root or not deckFrame or not deckFrame.Parent then return 0 end
+	if calm or not root or not deckFrame or not deckFrame.Parent then return 0 end
 	local origin = root.AbsolutePosition
 	local ex = deckFrame.AbsolutePosition.X + deckFrame.AbsoluteSize.X / 2 - origin.X
 	local ey = deckFrame.AbsolutePosition.Y + deckFrame.AbsoluteSize.Y / 2 - origin.Y

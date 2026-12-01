@@ -95,14 +95,15 @@ PlayerProfile.SETTING_SPECS = {
 	boardCollapsed = { default = false, kind = "boolean" }, -- the left board is slid away (Client/BoardDrawer)
 	roundHints = { default = true, kind = "boolean" }, -- the three table hint plates of the first rounds (Engine/RoundHints)
 	musicTrack = { default = "auto", kind = "choice", choices = { auto = true, gameplay = true, menu = true, shop = true, boss = true, lantern_waltz = true, midnight_fiddle = true, harvest_jig = true, dragons_breath_inn = true, dragon_hearth = true, through_the_trees = true, would_have_followed = true, folk_tavern = true, victory_fanfare = true } }, -- Music panel (Engine/MusicPicker)
-	fastScoring = { default = false, kind = "boolean" }, -- Settings > Display: the score tally takes half the time (scoringPaceDivisor)
+	fastScoring = { default = false, kind = "boolean" }, -- retired: no longer read (one pace factor, Engine/GameSpeed); kept so saved profiles still load
 	allowSpectators = { default = true, kind = "boolean" }, -- friends in the same server may watch your run (Engine/Spectate.lua)
 }
 
--- Animation pace divisors. The free "fast" speed is milder than the
--- Fast Forward Game Pass, which upgrades "fast" to the full speed-up.
-PlayerProfile.FAST_PACE_DIVISOR = 1.35
-PlayerProfile.FAST_FORWARD_PACE_DIVISOR = 1.8
+-- Animation pace: ONE factor (Engine/GameSpeed.FAST_FACTOR, 1.5). Fast speed is the Fast Forward Game Pass; Client/ClientSettings only
+-- reports animSpeed "fast" to the game when the player owns it, so a free player always plays at the normal pace.
+local GameSpeed = require(script.Parent.GameSpeed)
+PlayerProfile.FAST_FORWARD_PACE_DIVISOR = GameSpeed.FAST_FACTOR
+PlayerProfile.FAST_PACE_DIVISOR = GameSpeed.FAST_FACTOR
 
 function PlayerProfile.defaultSettings()
 	local settings = {}
@@ -630,26 +631,15 @@ function PlayerProfile.setSetting(profile, key, value)
 	return true, "Saved."
 end
 
--- How much to divide animation durations by (1 = normal speed).
-function PlayerProfile.animationPaceDivisor(animSpeed, hasFastForwardPass)
-	if animSpeed ~= "fast" then
-		return 1
-	end
-	if hasFastForwardPass then
-		return PlayerProfile.FAST_FORWARD_PACE_DIVISOR
-	end
-	return PlayerProfile.FAST_PACE_DIVISOR
+-- How much to divide animation durations by (1 = normal pace, 1.5 = Fast Forward). The second argument is kept for old callers: ownership
+-- is decided once, in Client/ClientSettings, so "fast" here already means "fast and owned". The old Fast Scoring switch (a second divisor
+-- of 2 on top) is gone: it stacked with Fast and made Fast Forward feel like 4x.
+function PlayerProfile.animationPaceDivisor(animSpeed, _hasFastForwardPass)
+	return GameSpeed.factor(animSpeed == "fast")
 end
 
--- Divisor for the score tally: Fast scoring halves it; Animation Speed and the
--- Fast Forward pass can still make it quicker, never slower.
-PlayerProfile.FAST_SCORING_DIVISOR = 2
-function PlayerProfile.scoringPaceDivisor(animSpeed, hasFastForwardPass, fastScoring)
-	local d = PlayerProfile.animationPaceDivisor(animSpeed, hasFastForwardPass)
-	if fastScoring == true and d < PlayerProfile.FAST_SCORING_DIVISOR then
-		return PlayerProfile.FAST_SCORING_DIVISOR
-	end
-	return d
+function PlayerProfile.scoringPaceDivisor(animSpeed, hasFastForwardPass, _fastScoring)
+	return PlayerProfile.animationPaceDivisor(animSpeed, hasFastForwardPass)
 end
 
 -- ONE MORE ROUND: every player gets one free continue per day (the UTC day

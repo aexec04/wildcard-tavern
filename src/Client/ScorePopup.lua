@@ -201,9 +201,9 @@ return function(deps)
 	-- hold long enough to read on its own, not just relative to a longer
 	-- sequence. Bumped again to 1.3s.
 	local ENTRY_STAGGER = 0.9 -- seconds each scoring line stays up (Engine/ScorePopupRules.HOLD, tested)
-	local ANTICIPATION_PAUSE = 0.3 -- a short breath before a big xmult lands
+	local ANTICIPATION_PAUSE = 0.4 -- a short breath before a big xmult lands
 	local FLY_DURATION = 0.4 -- < ENTRY_STAGGER, so a flying number always lands before the next entry starts
-	local GHOST_LIFT_DURATION = 0.35 -- played row "lift out of hand" tween
+	local GHOST_LIFT_DURATION = 0.4 -- played row "lift out of hand" tween
 	local DROPOFF_DURATION = 0.4 -- played row "drop into discard" tween at the end
 	-- BUGFIX (report: "the sound effect... with the explosions doesn't
 	-- fit"): dropOffPlayedGhosts used to fire in the exact same instant as
@@ -223,7 +223,7 @@ return function(deps)
 	-- of leaving them frozen at the deck for the rest of this linger, the
 	-- dead-air problem is smaller, but the linger itself still doesn't need
 	-- to run the full 2.6s to be readable.
-	local FINALE_LINGER = 0.7
+	local FINALE_LINGER = 1.0 -- Engine/GameSpeed.BASE.finale
 
 	-- QoL Game Pass (Fast Forward, Phase 9): every task.wait/tween duration
 	-- above gets funneled through pace() rather than used directly, so
@@ -1135,11 +1135,8 @@ return function(deps)
 		-- Settings > Display > Animation Speed, decided once per hand (see
 		-- pace()). "fast" is a free mild speed-up; owning the Fast Forward
 		-- pass upgrades it to the full one (PlayerProfile.animationPaceDivisor).
-		currentPaceDivisor = PlayerProfileEngine.scoringPaceDivisor(
-			ClientSettings.get("animSpeed"),
-			hasFastForwardPass ~= nil and hasFastForwardPass(),
-			ClientSettings.get("fastScoring") == true -- Settings > Display > Fast scoring halves the tally
-		)
+		-- ONE factor (Engine/GameSpeed): 1 at normal speed, 1.5 on Fast Forward. pace() applies it once; nothing below divides again.
+		currentPaceDivisor = PlayerProfileEngine.scoringPaceDivisor(ClientSettings.get("animSpeed"), false, false)
 
 		do -- pacing: the same hand again and again plays its Patron beats quicker, and a tap or click plays the rest at once
 			local Pacing = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ScorePacing"))

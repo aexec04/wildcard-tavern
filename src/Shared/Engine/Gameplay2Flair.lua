@@ -62,7 +62,7 @@ function M.spec(handName, calm, fast, over)
 	if calm then
 		return { tier = tier, static = true, slam = nil, sweep = 0, underline = 0, burst = 0, vignette = 0, overkill = over == true, total = 1.0, hold = 1.0 }
 	end
-	local k = fast and 0.5 or 1
+	local k = 1 / require(script.Parent.GameSpeed).factor(fast) -- Fast Forward: the one 1.5 factor
 	return {
 		tier = tier, static = false,
 		slam = { from = 1.4, down = 0.13 * k, settle = 0.17 * k }, -- 0.3 s in all, like the hand name slam elsewhere

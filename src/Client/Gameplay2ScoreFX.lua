@@ -3,7 +3,7 @@
 	Plays Engine/Gameplay2Score on the centre score of the Gameplay v2 table: a 0.25 s hold, then the number counts up in 12 quick steps
 	with a tick and slams in (1.4x or more down to 1, Engine/ScoreSnap.finalPlan: thick gold edge, flash, a shake and a confetti burst that
 	grow with the hand against the Target still to beat; Client/ScoreSnapFX draws them). A tap or click skips to the end value.
-	Calm mode and Reduce motion: the end value is set at once, no tween, no burst. Fast speed halves the times.
+	Calm mode and Reduce motion: the end value is set at once, no tween, no burst. Fast Forward divides the times by 1.5.
 
 	Gameplay2ScoreFX.play(scoreNum, burstParent, oldScore, newScore, setText)
 	  scoreNum    the TextLabel that shows the number; setText(n) writes it (so the caller keeps its own format)
@@ -32,7 +32,7 @@ end
 function M.cancel() running = running + 1 end -- a running count stops where it is (the caller then writes the final total)
 
 function M.play(scoreNum, burstParent, oldScore, newScore, setText, target)
-	local fast = PlayerProfile.scoringPaceDivisor(ClientSettings.get("animSpeed"), false, ClientSettings.get("fastScoring") == true) > 1
+	local fast = ClientSettings.get("animSpeed") == "fast" -- one factor, applied once inside Rules.plan and Snap.finalPlan
 	local plan = Rules.plan(oldScore, newScore, { calm = calm(), fast = fast, target = target })
 	running = running + 1
 	local id = running

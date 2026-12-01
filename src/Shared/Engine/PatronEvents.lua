@@ -12,13 +12,13 @@
 	  PatronEvents.tavernNotes(bossRules, isFirstHand, bargainPct) -> { {kind, factor, label} ... }
 	      score changes the table makes AFTER the breakdown (Boss Round chip or mult factors, Sleepy Cook, a Dealer's
 	      Bargain); shown as grey or red pills on the tavern plate, never on a Patron.
-	  PatronEvents.gap(fast, repeats) -> seconds between beats (0.24, quicker on repeats, never under 0.2)
+	  PatronEvents.gap(fast, repeats) -> seconds between beats (0.45, or 0.3 on Fast Forward; Engine/GameSpeed)
 ]]
 
 local PatronEvents = {}
 
 local ScorePacing = require(script.Parent.ScorePacing)
-PatronEvents.GAP, PatronEvents.GAP_FAST = ScorePacing.GAP, ScorePacing.FAST_CAP -- 240 ms between beats
+PatronEvents.GAP, PatronEvents.GAP_FAST = ScorePacing.GAP, ScorePacing.FAST_CAP -- 450 ms between beats, 300 ms on Fast Forward
 
 local KIND = { chips = "chips", mult = "mult", xmult = "xmult", tips = "money" }
 
@@ -36,7 +36,7 @@ end
 
 function PatronEvents.slowMode() return slowMode end
 
--- repeats = how many times in a row this hand was played (Engine/ScorePacing: each repeat is 30 ms quicker, never under 60 ms)
+-- repeats is kept for callers but no longer speeds the beats up (Engine/ScorePacing)
 function PatronEvents.gap(fast, repeats)
 	if slowMode then return PatronEvents.GAP_SLOW end
 	return ScorePacing.gap(repeats, fast, false)

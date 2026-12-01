@@ -5,7 +5,7 @@
 	something is nil (the client then sets the end value at once and creates no tween).
 
 	TABLE            the numbers (tuned to the reference game's feel)
-	cadence(n, fast, skipped)   seconds one scoring card or extra holds before the next, n = animated entries (never over 1.4 s together)
+	cadence(n, fast, skipped)   seconds one scoring card or extra holds before the next: 0.45 s (Engine/GameSpeed beat), 0.3 s on Fast Forward, half when a tap skips
 	total(n, fast, skipped)     seconds n entries take together
 	popPlan(calm)               scoring card pop { peak 1.2, up, settle, wiggle 4 deg } (0.18 s in all), nil in Calm mode
 	floatText(kind, amount)     "+11", "+4 Mult", "x1.5", "+3 Tips": the label that floats up from the source
@@ -13,14 +13,16 @@
 	punchPlan(amount, calm)     xmult punch { shake px 2 to 4, dur 0.15, ring, sparks }, nil in Calm mode or under x1.5
 	countSteps(from, to, n)     the numbers a box ticks through, last one is exactly `to`
 	tierOf(score, remaining)    "normal" under half the remaining Target, "big" from half, "huge" from all of it
-	finalPlan(score, remaining, calm, fast)  the total's slam: { tier, hold 0.25, peak 1.4+, stroke, flash, shake, parts (huge only, <= MAX_PARTS) }
+	finalPlan(score, remaining, calm, fast)  the total's slam: { tier, hold 0.4, peak 1.4+, stroke, flash, shake, parts (huge only, <= MAX_PARTS) }
 	TABLE.select / TABLE.hover   lift and scale of a picked or hovered hand card
 ]]
+
+local GameSpeed = require(script.Parent.GameSpeed)
 
 local M = {}
 
 M.TABLE = {
-	cadenceMax = 0.25, cadenceMin = 0.12, budget = 1.4, skipFactor = 0.5, fastFactor = 0.5,
+	skipFactor = 0.5, -- the cadence is GameSpeed.BASE.beat; Fast Forward divides it by GameSpeed.FAST_FACTOR
 	pop = { peak = 1.2, up = 0.09, settle = 0.09, wiggle = 4 },
 	float = { rise = 40, dur = 0.5, size = 26 },
 	bump = {
@@ -31,7 +33,7 @@ M.TABLE = {
 	},
 	punch = { minAmount = 1.5, shakeMin = 2, shakeMax = 4, shakeDur = 0.15, ring = 0.3, sparks = 8 },
 	final = {
-		hold = 0.25, from = 1.4, settle = 0.22, stepDur = 0.045, steps = 12,
+		hold = 0.4, from = 1.4, settle = 0.3, stepDur = 0.06, steps = 12,
 		normal = { peak = 1.4, stroke = 3, flash = 0.5, shake = 3, shakeDur = 0.2, parts = 0 },
 		big = { peak = 1.55, stroke = 4, flash = 0.7, shake = 6, shakeDur = 0.25, parts = 0 },
 		huge = { peak = 1.75, stroke = 5, flash = 1.0, shake = 10, shakeDur = 0.32, parts = 24 },
@@ -48,8 +50,7 @@ local function clamp(x, lo, hi) return math.max(lo, math.min(hi, x)) end
 function M.cadence(n, fast, skipped)
 	local T = M.TABLE
 	n = math.max(1, math.floor(tonumber(n) or 1))
-	local c = clamp(T.budget / n, T.cadenceMin, T.cadenceMax)
-	if fast then c = c * T.fastFactor end
+	local c = GameSpeed.dur(GameSpeed.BASE.beat, fast)
 	if skipped then c = c * T.skipFactor end
 	return c
 end
@@ -129,7 +130,7 @@ function M.finalPlan(score, remaining, calm, fast)
 	local tier = M.tierOf(score, remaining)
 	if calm then return { tier = tier, hold = 0, calm = true, stepDur = 0, steps = 1, parts = 0 } end
 	local t = F[tier]
-	local k = fast and 0.5 or 1
+	local k = 1 / GameSpeed.factor(fast)
 	return {
 		tier = tier, hold = F.hold * k, from = F.from, peak = t.peak, settle = F.settle * k, stroke = t.stroke, flash = t.flash,
 		shake = t.shake, shakeDur = t.shakeDur, parts = math.min(t.parts, M.MAX_PARTS), stepDur = F.stepDur * k, steps = F.steps,

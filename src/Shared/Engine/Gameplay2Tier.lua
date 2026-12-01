@@ -51,7 +51,7 @@ function M.spec(tier, triggers, calm, fast)
 		return { tier = tier, label = M.LABELS[tier] or comboText, combo = nil, comboText = nil, pulse = 0, burst = 0, shake = 0, coins = 0,
 			banner = tier == 3, hold = 1.0, static = true }
 	end
-	local k = fast and 0.5 or 1
+	local k = 1 / require(script.Parent.GameSpeed).factor(fast) -- Fast Forward: the one 1.5 factor
 	return {
 		tier = tier, label = M.LABELS[tier], combo = combo, comboText = comboText, static = false,
 		pulse = tier >= 1 and 0.5 * k or 0,

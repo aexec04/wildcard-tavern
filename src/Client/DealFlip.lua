@@ -3,7 +3,7 @@
 	Cosmetic deal flip: a newly dealt card briefly shows the equipped card back, then flips to its face.
 	The overlay is a non-interactive child of the card button (Active=false, destroyed after the flip).
 	It never changes the button's own properties, input, selection or hand state.
-	Skipped when Animation Speed is Fast.
+	Fast Forward divides the flip time by 1.5 (Engine/GameSpeed).
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,7 +14,7 @@ local CardBacks = require(Engine:WaitForChild("CardBacks"))
 local ClientSettings = require(script.Parent.ClientSettings)
 local CardBackView = require(script.Parent.CardBackView)
 
-local FLIP_TIME = 0.15-- seconds to close the back
+local FLIP_TIME = 0.25 -- seconds to close the back at normal speed
 local STAGGER = 0.04 -- extra delay per card
 local FLY_TIME = 0.24 -- the existing deal tween; the flip starts once the card has landed
 
@@ -22,9 +22,6 @@ local M = {}
 
 -- button: the freshly built card TextButton; order: 1-based position among dealt cards.
 function M.play(button, order, backId)
-	if ClientSettings.get("animSpeed") == "fast" then
-		return
-	end
 	if ClientSettings.get("reduceShake") == true then -- calm mode: no flip tween, just the soft deal sound
 		if (order or 1) == 1 then require(script.Parent.Cue).play("card_deal") end
 		return
@@ -68,7 +65,7 @@ function M.play(button, order, backId)
 			return
 		end
 		if (order or 1) == 1 then require(script.Parent.Cue).play("card_flip") end -- once per batch
-		local tween = TweenService:Create(overlay, TweenInfo.new(FLIP_TIME, Enum.EasingStyle.Sine), { Size = UDim2.fromScale(0, 1) })
+		local tween = TweenService:Create(overlay, TweenInfo.new(require(Engine:WaitForChild("GameSpeed")).dur(FLIP_TIME, ClientSettings.get("animSpeed") == "fast"), Enum.EasingStyle.Sine), { Size = UDim2.fromScale(0, 1) })
 		tween.Completed:Once(function()
 			overlay:Destroy()
 		end)

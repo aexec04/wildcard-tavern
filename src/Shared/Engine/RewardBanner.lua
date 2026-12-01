@@ -4,7 +4,7 @@
 	fades out by itself. Pure Lua, tested. The economy is untouched: the amounts come from Engine/RoundPayout.
 
 	RewardBanner.plan(animSpeed, calm)     { hold, fadeIn, fadeOut, countUp, stagger, animated }
-	    normal: holds 2.2 s; fast animation: 1.2 s; calm mode (Reduce screen shake): the plate just appears and goes, no fades, no count
+	    normal: holds 1.5 s; Fast Forward: every time divided by 1.5; calm mode (Reduce screen shake): the plate just appears and goes, no fades, no count
 	RewardBanner.phaseAt(plan, t, dismissedAt)   "in" | "hold" | "out" | "done" and an alpha (1 = fully shown)
 	RewardBanner.shownLines(plan, count, t)      how many of the payout lines are revealed at time t
 	RewardBanner.countAt(plan, total, t)         the Total counted up to its value (an integer)
@@ -13,18 +13,18 @@
 
 local RewardBanner = {}
 
-RewardBanner.HOLD = 0.65 -- with the 0.2 s fade in and 0.35 s fade out the toast is gone after 1.2 s (the Counter summary plate keeps the facts)
-RewardBanner.HOLD_FAST = 0.4
+local GameSpeed = require(script.Parent.GameSpeed)
+RewardBanner.HOLD = GameSpeed.BASE.bannerHold -- 1.5 s: with the fades the toast is gone after about 2.2 s (the Counter summary plate keeps the facts)
+RewardBanner.HOLD_FAST = GameSpeed.timing("bannerHold", true)
 RewardBanner.GRACE = 0.4 -- the click or key that played the winning hand must not close the banner at once
 
 function RewardBanner.plan(animSpeed, calm)
 	if calm then
 		return { hold = RewardBanner.HOLD, fadeIn = 0, fadeOut = 0, countUp = 0, stagger = 0, animated = false }
 	end
-	if animSpeed == "fast" then
-		return { hold = RewardBanner.HOLD_FAST, fadeIn = 0.1, fadeOut = 0.15, countUp = 0.25, stagger = 0.1, animated = true }
-	end
-	return { hold = RewardBanner.HOLD, fadeIn = 0.2, fadeOut = 0.35, countUp = 0.6, stagger = 0.25, animated = true }
+	local f = GameSpeed.factor(animSpeed == "fast") -- one factor, applied once to every time below
+	local B = GameSpeed.BASE
+	return { hold = B.bannerHold / f, fadeIn = B.bannerFadeIn / f, fadeOut = B.bannerFadeOut / f, countUp = 0.6 / f, stagger = 0.25 / f, animated = true }
 end
 
 -- t = seconds since the banner opened; dismissedAt = the time of an early click or key press (nil when none)

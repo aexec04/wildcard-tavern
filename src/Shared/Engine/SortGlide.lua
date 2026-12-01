@@ -28,7 +28,7 @@ end
 
 function M.timing(calm, fast)
 	if calm then return nil end
-	local k = fast and 0.5 or 1
+	local k = 1 / require(script.Parent.GameSpeed).factor(fast) -- Fast Forward: the one 1.5 factor
 	return { time = M.TIME * k, stagger = M.STAGGER * k }
 end
 

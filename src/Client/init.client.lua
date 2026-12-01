@@ -2267,6 +2267,7 @@ end
 local function render(state)
 	state = require(script.PreviewMode).filter(state) -- Card Set Preview is look-only: a sample hand and numbers while it runs
 	latestState = state
+	pcall(function() require(script.ClientSettings).setOwnsFastForward(type(state) == "table" and type(state.ownedGamePassIds) == "table" and table.find(state.ownedGamePassIds, "fast_forward") ~= nil) end) -- Fast speed needs the pass (Engine/GameSpeed)
 	pcall(function() require(script.MusicPanel).setState(state, SoundModule) end) -- Music pack ownership and the chosen track
 
 	-- INTERACTIVE TUTORIAL: started only from the menu's "Tutorial"

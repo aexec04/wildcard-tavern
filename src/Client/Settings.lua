@@ -342,10 +342,24 @@ return function(deps)
 
 	-- ===== Display =====
 	makeHeader("Display")
-	makeChoiceRow("fastScoring", "Fast Scoring", S("settings.fastScoring.hint"), OFF_ON)
-	makeChoiceRow("animSpeed", "Animation Speed", S("settings.animSpeed.hint"), {
+	makeChoiceRow("animSpeed", "Game Speed", S("settings.animSpeed.hint"), {
 		{ "normal", "Normal" },
 		{ "fast", "Fast" },
+	}, { -- Fast is the Fast Forward pass: without it the switch shows Normal and a tap opens the Store
+		keys = { animSpeed = true },
+		get = function() return (ClientSettings.ownsFastForward and ClientSettings.ownsFastForward() == true) and ClientSettings.getRaw("animSpeed") or "normal" end,
+		set = function(v)
+			if v == "fast" and not (ClientSettings.ownsFastForward and ClientSettings.ownsFastForward() == true) then
+				ClientSettings.set("animSpeed", "normal")
+				pcall(function()
+					local Store = require(script.Parent.StorePanel)
+					if Store.lazyBuild then Store.lazyBuild() end
+					require(script.Parent.OverlayManager).open("store")
+				end)
+				return
+			end
+			ClientSettings.set("animSpeed", v)
+		end,
 	})
 	makeChoiceRow("performanceMode", "Performance Mode", S("settings.performanceMode.hint"), OFF_ON)
 

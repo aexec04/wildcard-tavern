@@ -129,7 +129,7 @@ end
 
 function M.clearTiming(calm, fast)
 	if calm then return { slide = 0, hold = 1.2, fade = 0, count = false } end
-	local k = fast and 0.5 or 1
+	local k = 1 / require(script.Parent.GameSpeed).factor(fast) -- Fast Forward: the one 1.5 factor
 	return { slide = 0.4 * k, hold = 1.4 * k, fade = 0.4 * k, count = true }
 end
 
@@ -327,7 +327,7 @@ end
 
 function M.bossEntrance(calm, fast)
 	if calm then return { slide = 0, hold = 0, settle = 0 } end
-	local k = fast and 0.5 or 1
+	local k = 1 / require(script.Parent.GameSpeed).factor(fast) -- Fast Forward: the one 1.5 factor
 	return { slide = 0.4 * k, hold = 1.2 * k, settle = 0.4 * k }
 end
 
@@ -337,7 +337,7 @@ end
 M.INTRO_DIM = 0.5 -- background transparency of the dim (0.5 = half dark)
 function M.bossIntro(calm, fast)
 	if calm then return nil end
-	local k = fast and 0.5 or 1
+	local k = 1 / require(script.Parent.GameSpeed).factor(fast) -- Fast Forward: the one 1.5 factor
 	return { slide = 0.3 * k, hold = 0.9 * k, fade = 0.3 * k, dim = M.INTRO_DIM } -- 1.5 s on screen (name, portrait, reward; no rule sentence), then the one chip is the only boss rule text
 end
 
@@ -419,7 +419,7 @@ end
 
 function M.nightIntro(calm, fast)
 	if calm then return nil end
-	local k = fast and 0.5 or 1
+	local k = 1 / require(script.Parent.GameSpeed).factor(fast) -- Fast Forward: the one 1.5 factor
 	return { fadeIn = 0.2 * k, hold = 0.7 * k, fade = 0.3 * k, total = 1.2 * k, dim = M.NIGHT_INTRO_DIM }
 end
 

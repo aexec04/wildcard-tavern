@@ -20,7 +20,7 @@ local M = {}
 -- the Account plates and Restart Run (built by Client/Settings.lua, not listed as rows here).
 M.SECTIONS = {
 	{ id = "accessibility", title = "Accessibility", rows = { "calmMode", "reduceMotion", "reduceFlashing", "reduceShake", "largerText", "colorblindSuits" } },
-	{ id = "display", title = "Display", rows = { "fastScoring", "animSpeed", "performanceMode" } },
+	{ id = "display", title = "Display", rows = { "animSpeed", "performanceMode" } },
 	{ id = "gameplay", title = "Gameplay", rows = { "roundHints", "confirmDiscard", "holdConfirmSeconds" } },
 	{ id = "account", title = "Account", rows = { "allowSpectators", "replayTutorial", "replayHints" } },
 }

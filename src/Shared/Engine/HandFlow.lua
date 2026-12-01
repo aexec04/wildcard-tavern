@@ -14,11 +14,11 @@
 local M = {}
 
 M.TABLE = {
-	playDur = 0.25, playStagger = 0.04,
+	playDur = 0.4, playStagger = 0.04,
 	tickLiftPx = 14,
 	totalPeak = 1.15, totalUp = 0.06, totalSettle = 0.12,
-	discardDur = 0.3, discardStagger = 0.05,
-	dealStagger = 0.06, dealCap = 0.6, dealDur = 0.3, flipFrom = 0.1,
+	discardDur = 0.4, discardStagger = 0.05,
+	dealStagger = 0.06, dealCap = 0.6, dealDur = 0.4, flipFrom = 0.1,
 }
 
 function M.playSlide(i, n, calm)

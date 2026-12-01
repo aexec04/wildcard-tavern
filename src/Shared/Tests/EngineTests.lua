@@ -5288,27 +5288,20 @@ table.insert(tests, { name = "Boss rule chip tap: one kind line of 60 characters
 	end
 end })
 
-table.insert(tests, { name = "Fast scoring: default off, saves and loads, halves the tally and never slows a faster pace", fn = function()
+table.insert(tests, { name = "Fast scoring (retired): the setting still saves and loads, but it no longer changes the pace", fn = function()
 	local profile = PlayerProfile.new()
 	expectEqual(profile.settings.fastScoring, false)
 	expectTrue((PlayerProfile.setSetting(profile, "fastScoring", true)))
 	expectEqual(PlayerProfile.migrate(profile).settings.fastScoring, true)
-	expectEqual(PlayerProfile.migrate({}).settings.fastScoring, false)
-	expectEqual(PlayerProfile.scoringPaceDivisor("normal", false, false), 1)
-	expectEqual(PlayerProfile.scoringPaceDivisor("normal", false, true), 2)
-	expectEqual(PlayerProfile.scoringPaceDivisor("normal", true, true), 2)
-	expectTrue(PlayerProfile.scoringPaceDivisor("fast", true, true) >= PlayerProfile.FAST_FORWARD_PACE_DIVISOR)
-	expectTrue(PlayerProfile.scoringPaceDivisor("fast", true, true) >= 2)
-	expectEqual(PlayerProfile.scoringPaceDivisor("fast", false, false), PlayerProfile.FAST_PACE_DIVISOR)
+	expectEqual(PlayerProfile.scoringPaceDivisor("normal", false, true), 1, "no second divisor")
+	expectEqual(PlayerProfile.scoringPaceDivisor("fast", true, true), 1.5, "Fast Forward is one factor of 1.5, never 2 or 4")
 end })
 
-table.insert(tests, { name = "PlayerProfile.animationPaceDivisor: free Fast is milder than the Fast Forward pass", fn = function()
+table.insert(tests, { name = "PlayerProfile.animationPaceDivisor: normal is 1, Fast Forward is the single 1.5 factor", fn = function()
 	expectEqual(PlayerProfile.animationPaceDivisor("normal", false), 1)
 	expectEqual(PlayerProfile.animationPaceDivisor("normal", true), 1)
-	expectEqual(PlayerProfile.animationPaceDivisor("fast", false), PlayerProfile.FAST_PACE_DIVISOR)
-	expectEqual(PlayerProfile.animationPaceDivisor("fast", true), PlayerProfile.FAST_FORWARD_PACE_DIVISOR)
-	expectTrue(PlayerProfile.FAST_PACE_DIVISOR > 1)
-	expectTrue(PlayerProfile.FAST_FORWARD_PACE_DIVISOR > PlayerProfile.FAST_PACE_DIVISOR)
+	expectEqual(PlayerProfile.animationPaceDivisor("fast", true), require(script.Parent.Parent.Engine.GameSpeed).FAST_FACTOR)
+	expectEqual(PlayerProfile.FAST_PACE_DIVISOR, PlayerProfile.FAST_FORWARD_PACE_DIVISOR)
 end })
 
 -- ===== Collection (CollectionBook + PlayerProfile discovery) =====
@@ -24755,7 +24748,7 @@ table.insert(tests, { name = "Round Complete is a one line toast (no Continue, g
 	expectTrue(t2.main == "Round Complete  +4 Tips" and t2.sub == "Round reward 3 + Interest 1", "with interest a small second line names the parts")
 	local B = require(script.Parent.Parent.Engine.RewardBanner)
 	local n = B.plan("normal", false)
-	expectTrue(n.fadeIn + n.hold + n.fadeOut <= 1.2 + 1e-9, "the toast fades itself out after 1.2 s")
+	expectTrue(n.fadeIn + n.hold + n.fadeOut <= 2.2 + 1e-9, "the toast fades itself out after 2.2 s")
 	local R = require(script.Parent.Parent.Engine.OverlayQueueRules)
 	expectEqual(R.plateMaxWidth("roundComplete", 1920), 520, "at 1920 wide the cap of 520 px applies (27 percent)")
 	expectEqual(R.plateMaxWidth("roundComplete", 800), 440, "at 800 wide the plate is 55 percent of the screen")
@@ -25005,7 +24998,7 @@ end })
 table.insert(tests, { name = "Round Complete banner: 1.2 s, no repeat of the summary facts, confetti falls under the plates", fn = function()
 	local B = require(script.Parent.Parent.Engine.RewardBanner)
 	local n = B.plan("normal", false)
-	expectTrue(n.fadeIn + n.hold + n.fadeOut <= 1.2 + 1e-9, "gone within 1.2 s")
+	expectTrue(n.fadeIn + n.hold + n.fadeOut <= 2.2 + 1e-9, "gone within 2.2 s")
 	if not io then return end
 	local function read(p) local f = io.open(p, "r"); if not f then return nil end local t = f:read("a"); f:close(); return t end
 	local rb, cf, sp = read("src/Client/RoundRewardBanner.lua"), read("src/Client/ConfettiFX.lua"), read("src/Client/ShopSummaryPlate.lua")
@@ -25017,14 +25010,14 @@ table.insert(tests, { name = "Round Complete banner: 1.2 s, no repeat of the sum
 	expectTrue(cf:find("z or 54", 1, true) ~= nil, "other bursts keep their layer")
 end })
 
-table.insert(tests, { name = "RewardBanner: holds 2.2 s (1.2 fast), fades by itself, early click closes it after the grace, calm mode has no animation, count-up reaches the total", fn = function()
+table.insert(tests, { name = "RewardBanner: holds 1.5 s (1.0 Fast Forward), fades by itself, early click closes it after the grace, calm mode has no animation, count-up reaches the total", fn = function()
 	local B = require(script.Parent.Parent.Engine.RewardBanner)
 	local n = B.plan("normal", false)
 	local f = B.plan("fast", false)
 	local c = B.plan("normal", true)
-	expectEqual(n.hold, 0.65, "normal hold is 0.65 s")
-	expectTrue(n.fadeIn + n.hold + n.fadeOut <= 1.2 + 1e-9, "the toast is gone after 1.2 s at most")
-	expectEqual(f.hold, 0.4, "fast animation holds 0.4 s")
+	expectEqual(n.hold, 1.5, "normal hold is 1.5 s")
+	expectTrue(n.fadeIn + n.hold + n.fadeOut <= 2.2 + 1e-9, "the toast is gone after 2.2 s at most")
+	expectTrue(math.abs(f.hold * 1.5 - n.hold) < 1e-9 and math.abs(f.fadeIn * 1.5 - n.fadeIn) < 1e-9 and math.abs(f.fadeOut * 1.5 - n.fadeOut) < 1e-9, "Fast Forward divides every banner time by 1.5")
 	expectTrue(c.animated == false and c.fadeIn == 0 and c.fadeOut == 0 and c.countUp == 0 and c.stagger == 0, "calm mode: no fades, no count, no stagger")
 	local ph = B.phaseAt(n, 0.05)
 	expectEqual(ph, "in", "it fades in first")
@@ -27102,7 +27095,7 @@ table.insert(tests, { name = "beatslow: parses on/freeze/off, slows the Patron b
 		expectTrue(t ~= nil and t.kind == "beatslow" and t.mode == m, "beatslow:" .. m .. " parses")
 	end
 	expectTrue(R.parse("beatslow:maybe") == nil, "junk mode is nil")
-	expectEqual(PE.gap(false), 0.24, "normal gap")
+	expectEqual(PE.gap(false), 0.45, "normal gap")
 	expectTrue(PE.hold() == nil, "no hold normally")
 	PE.setSlow("on")
 	expectEqual(PE.gap(false), 2.0, "slow gap")
@@ -27112,7 +27105,7 @@ table.insert(tests, { name = "beatslow: parses on/freeze/off, slows the Patron b
 	PE.setSlow("freeze")
 	expectTrue(PE.slowMode() == "freeze", "mode freeze")
 	PE.setSlow("off")
-	expectEqual(PE.gap(false), 0.24, "off restores the gap")
+	expectEqual(PE.gap(false), 0.45, "off restores the gap")
 	expectTrue(PE.slowMode() == nil and PE.hold() == nil, "off clears the mode")
 end })
 
@@ -27131,9 +27124,10 @@ table.insert(tests, { name = "PatronEvents: every rarity has its own pill rim an
 end })
 table.insert(tests, { name = "PlayMotion.flight: staggered arc to the deck pile, none in calm mode or Fast speed", fn = function()
 	local PM = require(script.Parent.Parent.Engine.PlayMotion)
-	assert(PM.flight(1, 3, true, false) == nil and PM.flight(1, 3, false, true) == nil)
+	assert(PM.flight(1, 3, true, false) == nil and PM.flight(1, 3, true, true) == nil and PM.flight(1, 3, false, true) ~= nil)
+	assert(math.abs(PM.flight(1, 3, false, true).dur * 1.5 - PM.flight(1, 3, false, false).dur) < 1e-9, "Fast Forward divides the flight once by 1.5")
 	local a, b = PM.flight(1, 3, false, false), PM.flight(3, 3, false, false)
-	assert(a.delay == 0 and b.delay > a.delay and a.dur > 0.2 and a.dur < 0.5 and a.arc > 0 and a.endScale < 1)
+	assert(a.delay == 0 and b.delay > a.delay and a.dur > 0.2 and a.dur <= 0.5 and a.arc > 0 and a.endScale < 1)
 	local x0, y0 = PM.arc(0, 0, 100, 0, 0, a.arc)
 	local x1, y1 = PM.arc(0, 0, 100, 0, 1, a.arc)
 	local xm, ym = PM.arc(0, 0, 100, 0, 0.5, a.arc)
@@ -27143,12 +27137,12 @@ table.insert(tests, { name = "HandFlow: play slide, tick lift, total pop, discar
 	local HF = require(script.Parent.Parent.Engine.HandFlow)
 	local PM = require(script.Parent.Parent.Engine.PlayMotion)
 	local a, c = HF.playSlide(1, 5, false), HF.playSlide(5, 5, false)
-	assert(a.delay == 0 and a.dur == 0.25 and math.abs(c.delay - 0.16) < 1e-9, "0.25 s slide, 0.04 s stagger")
+	assert(a.delay == 0 and a.dur == 0.4 and math.abs(c.delay - 0.16) < 1e-9, "0.4 s slide, 0.04 s stagger")
 	assert(HF.playSlide(3, 5, true).delay == 0 and HF.playSlide(3, 5, true).dur == 0, "calm: instant")
 	assert(HF.tickLift(true, false) == 14 and HF.tickLift(false, false) == 0 and HF.tickLift(true, true) == 0, "14 px lift on the scoring card only")
 	assert(HF.totalPop(false).peak == 1.15 and HF.totalPop(true) == nil, "total pops to 1.15, none in calm")
 	local d = HF.discardFlight(2, 3, false)
-	assert(d.dur == 0.3 and math.abs(d.delay - 0.05) < 1e-9 and HF.discardFlight(1, 3, true) == nil, "discard 0.3 s, 0.05 s apart")
+	assert(d.dur == 0.4 and math.abs(d.delay - 0.05) < 1e-9 and HF.discardFlight(1, 3, true) == nil, "discard 0.4 s, 0.05 s apart")
 	assert(PM.flight(1, 3, false, false).dur == HF.TABLE.discardDur, "PlayMotion.flight uses the table")
 	local f = HF.dealFlip(3, 7, false)
 	assert(math.abs(f.delay - 0.12) < 1e-9 and f.flipFrom < 1 and HF.dealFlip(3, 7, true) == nil, "deal 0.06 s stagger with a flip")
@@ -27750,22 +27744,19 @@ table.insert(tests, { name = "CollectionCards: count pill, locked glyph, page cu
 	for _, tab in ipairs(CB.Tabs) do tabs[tab.id] = true end
 	assert(tabs.patrons and tabs.housePasses, "glyph tabs exist in the book")
 end })
-table.insert(tests, { name = "ScorePacing: 240 ms beats, never under 200 ms, quicker on repeats, a tap skips, the flourish grows past Target, callouts fit their card", fn = function()
+table.insert(tests, { name = "ScorePacing: 450 ms beats (300 ms Fast Forward), never under 150 ms, a tap skips, the flourish grows past Target, callouts fit their card", fn = function()
 	local P = require(script.Parent.Parent.Engine.ScorePacing)
 	local PE = require(script.Parent.Parent.Engine.PatronEvents)
 	local G = require(script.Parent.Parent.Engine.Gameplay2Score)
-	expectEqual(P.gap(1, false, false), 0.24)
-	expectEqual(P.gap(nil, false, false), 0.24)
-	expectTrue(P.gap(2, false, false) < P.gap(1, false, false), "a repeat is quicker")
-	expectTrue(P.gap(3, false, false) < P.gap(2, false, false))
-	expectTrue(P.FLOOR >= 0.2 and P.FAST_CAP >= 0.2, "no step under 0.2 s")
-	expectEqual(P.gap(50, false, false), P.FLOOR, "never under the floor")
-	expectEqual(P.gap(1, true, false), 0.2, "fast speed caps the gap at the 0.2 s minimum")
-	expectEqual(P.gap(5, true, false), P.FLOOR)
+	expectEqual(P.gap(1, false, false), 0.45)
+	expectEqual(P.gap(nil, false, false), 0.45)
+	expectEqual(P.gap(9, false, false), 0.45, "repeating a hand no longer speeds it up")
+	expectTrue(math.abs(P.gap(1, true, false) * 1.5 - P.gap(1, false, false)) < 1e-9, "Fast Forward is the base gap divided by 1.5")
+	expectTrue(P.gap(1, true, false) >= 0.15 and P.FAST_CAP >= 0.15, "no step under 0.15 s")
 	expectEqual(P.gap(1, false, true), 0, "calm mode: no wait")
 	expectEqual(P.skipGap(), 0)
-	expectEqual(PE.gap(false, 1), 0.24)
-	expectTrue(PE.gap(false, 4) < 0.24 and PE.gap(false, 99) >= 0.2)
+	expectEqual(PE.gap(false, 1), 0.45)
+	expectEqual(PE.gap(false, 99), 0.45)
 	-- repeat counting
 	expectEqual(P.nextRepeats(nil, 0, "Pair"), 1)
 	expectEqual(P.nextRepeats("Pair", 1, "Pair"), 2)
@@ -27835,8 +27826,8 @@ table.insert(tests, { name = "PatronEvents: the Patron beats come in engine orde
 		end
 	end
 	expectTrue(checked > 0 and withEvents > 0, "some sample hands trigger Patrons")
-	expectEqual(PE.gap(false), 0.24, "normal gap")
-	expectEqual(PE.gap(true), 0.2, "fast gap")
+	expectEqual(PE.gap(false), 0.45, "normal gap")
+	expectEqual(PE.gap(true), 0.3, "fast gap is the normal gap divided by 1.5")
 	expectEqual(PE.text({ kind = "xmult", amount = 1.5 }), "x1.5 Mult", "xmult pill")
 	expectEqual(PE.text({ kind = "money", amount = 2 }), "+$2", "money pill")
 	expectEqual(#PE.tavernNotes({ chipsMultiplier = 0.5, firstHandMultiplier = 0.5 }, true, -20), 3, "boss chips factor, first hand and bargain")
@@ -33657,9 +33648,9 @@ table.insert(tests, { name = "Gameplay v2 scoring: centre score counts up in 12 
 	assert(#p.steps == 12 and p.steps[12] == 310 and p.final == 310 and p.burst > 0 and p.hold == 1.0)
 	for i = 2, #p.steps do assert(p.steps[i] >= p.steps[i - 1], "steps never go down") end
 	assert(p.slam.peak > 1.2 and p.slam.peak <= 1.3, "slam scales up about 1.25")
-	assert(math.abs(p.total - (12 * 0.07 + 0.15 + 0.2 + 1.0)) < 1e-9)
+	assert(math.abs(p.total - (12 * 0.09 + 0.2 + 0.25 + 1.0)) < 1e-9)
 	local f = S.plan(0, 310, { fast = true })
-	assert(math.abs(f.total - p.total / 2) < 1e-9 and f.hold == 0.5, "Fast halves every time")
+	assert(math.abs(f.total - p.total / 1.5) < 1e-9 and math.abs(f.hold - 1.0 / 1.5) < 1e-9, "Fast Forward divides every time by 1.5")
 	local c = S.plan(0, 310, { calm = true })
 	assert(#c.steps == 1 and c.steps[1] == 310 and c.slam == nil and c.burst == 0 and c.total == 0, "Calm mode: the end value, no motion")
 	assert(S.skipTo(p) == 310 and S.skipTo(nil) == nil)
@@ -33709,7 +33700,7 @@ table.insert(tests, { name = "Gameplay v2 moments: Target cleared plate lines an
 	assert(M.clearLines({ phase = "playing", targetScore = 300, roundScore = 400, tips = 5 }, { phase = "gameover", targetScore = 300, roundScore = 400, tips = 5 }) == nil, "no plate over Run Over")
 	assert(M.clearLines(nil, {}) == nil and M.clearLines({ phase = "shop" }, { phase = "shop" }) == nil)
 	local t, tc, tf = M.clearTiming(false, false), M.clearTiming(true, false), M.clearTiming(false, true)
-	assert(t.slide == 0.4 and t.count and tc.slide == 0 and tc.fade == 0 and not tc.count and math.abs(tf.slide - 0.2) < 1e-9, "0.4 s slide, Calm none, Fast half")
+	assert(t.slide == 0.4 and t.count and tc.slide == 0 and tc.fade == 0 and not tc.count and math.abs(tf.slide - 0.4 / 1.5) < 1e-9, "0.4 s slide, Calm none, Fast Forward 1.5x quicker")
 	local boss = M.bossText({ round = 3, bossModifier = { name = "The Tax Man", description = "Hearts score nothing." } })
 	assert(boss == "The Tax Man" and select(2, M.bossText({ round = 3, bossModifier = { name = "The Tax Man", description = "Hearts score nothing." } })) == "Hearts score nothing.")
 	assert(M.bossText({ round = 1, bossModifier = { name = "x" } }) == nil and M.bossText({ round = 3 }) == nil)
@@ -33767,7 +33758,7 @@ table.insert(tests, { name = "Gameplay v2 boss entrance: icon per rule family, 0
 	local n = M.bossEntrance(false, false)
 	assert(n.slide == 0.4 and n.hold == 1.2)
 	local f = M.bossEntrance(false, true)
-	assert(f.slide == 0.2 and f.hold == 0.6)
+	assert(math.abs(f.slide - 0.4 / 1.5) < 1e-9 and math.abs(f.hold - 1.2 / 1.5) < 1e-9)
 	local c = M.bossEntrance(true, false)
 	assert(c.slide == 0 and c.hold == 0, "no motion in Calm mode")
 	assert(M.bossEntranceKey({ night = 2, round = 3, bossModifier = { id = "bouncer" } }) ~= M.bossEntranceKey({ night = 3, round = 3, bossModifier = { id = "bouncer" } }))
@@ -34772,7 +34763,7 @@ table.insert(tests, { name = "Night intro: shown once per Night and Round while 
 	local t = R.nightIntro(false, false)
 	assert(math.abs(t.fadeIn + t.hold + t.fade - 1.2) < 1e-9 and t.total == 1.2 and t.dim > 0 and t.dim < 1)
 	local f = R.nightIntro(false, true)
-	assert(math.abs(f.fadeIn + f.hold + f.fade - 0.6) < 1e-9, "Fast halves it")
+	assert(math.abs(f.fadeIn + f.hold + f.fade - 1.2 / 1.5) < 1e-9, "Fast Forward divides it by 1.5")
 	local l = R.nightIntroLines(st, J.getNight(3).name)
 	assert(l.title == "Night 3" and l.room == "The Lantern Garden" and l.rule == "Score 1200 in 4 hands.")
 	assert(R.nightIntroLines({ night = 1, targetScore = 300, handsRemaining = 1 }, "x").rule == "Score 300 in 1 hand.")
@@ -35660,7 +35651,7 @@ table.insert(tests, { name = "Boss intro cinematic: 1.5 s slide and hold, none i
 	local t = M.bossIntro(false, false)
 	expectTrue(math.abs(t.slide + t.hold + t.fade - 1.5) < 1e-9 and t.fade > 0 and t.dim > 0 and t.dim < 1, "gone within 1.5 s")
 	local f = M.bossIntro(false, true)
-	expectTrue(math.abs(f.slide + f.hold - 0.6) < 1e-9, "Fast halves it")
+	expectTrue(math.abs((f.slide + f.hold) * 1.5 - (t.slide + t.hold)) < 1e-9, "Fast Forward divides it by 1.5")
 	expectEqual(M.victoryReward({ lastRoundReward = 12 }), "+12 Tips", "reward line")
 	expectEqual(M.victoryReward({ lastRoundReward = 0 }), nil, "nothing paid, no line")
 	expectEqual(M.victoryReward({ lastRoundReward = 7.9 }), "+7 Tips", "whole numbers only")
@@ -43233,7 +43224,7 @@ table.insert(tests, { name = "TableKeyMap: keys map to table actions, guards blo
 end })
 
 table.insert(tests, { name = "Run feel: deal, slide, slam and flip times sit in 0.15 to 0.35 s, Calm mode has no motion", fn = function()
-	local lo, hi = 0.15 - 1e-9, 0.35 + 1e-9
+	local lo, hi = 0.15 - 1e-9, 0.5 + 1e-9
 	local PM = require(script.Parent.Parent.Engine.PlayMotion)
 	for n = 1, 8 do
 		for i = 1, n do
@@ -43253,7 +43244,7 @@ table.insert(tests, { name = "Run feel: deal, slide, slam and flip times sit in 
 	expectTrue(S.plan(0, 500, { calm = true }).total == 0, "Calm: score lands at once")
 	if not io then return end
 	local function read(path) local f = io.open(path, "r"); local t = f:read("*a"); f:close(); return t end
-	expectTrue(read("src/Client/DealFlip.lua"):find("FLIP_TIME = 0.15", 1, true) ~= nil, "flip 0.15 s")
+	expectTrue(read("src/Client/DealFlip.lua"):find("FLIP_TIME = 0.25", 1, true) ~= nil, "flip 0.25 s")
 	-- the 0.35 s burst literal was replaced by Engine/ScoreSnap.finalPlan, driven by the slam times checked above
 	expectTrue(read("src/Client/Gameplay2ScoreFX.lua"):find("ScoreSnap", 1, true) ~= nil, "the final burst follows ScoreSnap.finalPlan")
 end })
@@ -43847,7 +43838,7 @@ table.insert(tests, { name = "Score pop-ups: floating numbers are at least 16 px
 	for size in seg:gmatch("label%.TextSize = (%d+)") do expectTrue(tonumber(size) >= 16, "pop-up text is 16 px or more") end
 	expectTrue(not seg:find("TextStrokeTransparency = 0.4", 1, true), "outline is the strong one")
 	local cf = read("src/Client/CardFlights.lua")
-	expectTrue(cf:find("TextTransparency", 1, true) ~= nil and cf:find("ImageTransparency", 1, true) ~= nil and cf:find("calm or fast", 1, true) ~= nil, "discard ghosts fade and calm mode makes none")
+	expectTrue(cf:find("TextTransparency", 1, true) ~= nil and cf:find("ImageTransparency", 1, true) ~= nil and cf:find("calm or not root", 1, true) ~= nil, "discard ghosts fade and calm mode makes none")
 	local df = read("src/Client/DealFlip.lua")
 	expectTrue(df:find('ClientSettings.get("reduceShake")', 1, true) ~= nil, "deal flip skipped in calm mode")
 end })
@@ -45668,7 +45659,7 @@ table.insert(tests, { name = "Settings sections: Accessibility, Display, Gamepla
 	expectEqual(SL.rowOrder()[1], "calmMode", "Calm mode stays the first row")
 	local seen, n = {}, 0
 	for _, id in ipairs(SL.rowOrder()) do expectFalse(seen[id], "row once: " .. id); seen[id] = true; n = n + 1 end
-	expectEqual(n, 15, "every Settings row is listed")
+	expectEqual(n, 14, "every Settings row is listed")
 	for _, sec in ipairs(SL.SECTIONS) do expectTrue(#sec.rows >= 1, sec.title .. " has rows") end
 	expectTrue(SL.PANEL.rowH >= 44 and SL.MIN_TOUCH == 44 and SL.SWITCH.h >= 44 and SL.CLOSE.h >= 44, "44 px rows and controls")
 	expectEqual(SL.HEADER_SIZE, 16, "section headers are 16 px")
@@ -49075,7 +49066,7 @@ table.insert(tests, { name = "Settings audit: every saved option has a Settings 
 	local SL = require(script.Parent.Parent.Engine.SettingsLayout)
 	local rows = {}
 	for _, id in ipairs(SL.rowOrder()) do rows[id] = true end
-	local ownedElsewhere = { musicVolume = "the speaker icon", sfxVolume = "the speaker icon", muted = "the speaker icon", boardCollapsed = "the board drawer", musicTrack = "the Music panel" }
+	local ownedElsewhere = { musicVolume = "the speaker icon", sfxVolume = "the speaker icon", muted = "the speaker icon", boardCollapsed = "the board drawer", musicTrack = "the Music panel", fastScoring = "retired: one Game Speed row (Engine/GameSpeed)" }
 	local keys = 0
 	for key, spec in pairs(PP.SETTING_SPECS) do
 		keys = keys + 1
@@ -57057,22 +57048,17 @@ table.insert(tests, { name = "SetFaceTheme: all 14 themed sets resolve a face, s
 end })
 
 -- ===== Play and score feel (Engine/ScoreSnap, Client/ScoreSnapFX) =====
-table.insert(tests, { name = "ScoreSnap: scoring cadence stays inside 1.4 s, the pop is 1.2 for 0.18 s, labels, bumps, xmult punch, tiers at 50 and 100 percent, select and hover numbers", fn = function()
+table.insert(tests, { name = "ScoreSnap: scoring cadence is one 0.45 s beat, the pop is 1.2 for 0.18 s, labels, bumps, xmult punch, tiers at 50 and 100 percent, select and hover numbers", fn = function()
 	local S = require(script.Parent.Parent.Engine.ScoreSnap)
 	local F = require(script.Parent.Parent.Engine.FeelTuning)
-	-- cadence: 0.18 to 0.25 s per card, never over 1.4 s in all, faster with many entries, Fast and a tap halve it
-	expectEqual(S.cadence(1), 0.25, "one card holds 0.25 s")
-	expectEqual(S.cadence(5), 0.25, "five cards hold 0.25 s each")
-	expectTrue(math.abs(S.total(5) - 1.25) < 1e-9, "5 cards take 1.25 s")
-	local last = 1
+	-- cadence: one 0.45 s beat per card or line (Engine/GameSpeed), Fast Forward divides it by 1.5 once, a tap halves it
+	expectEqual(S.cadence(1), 0.45, "one card holds 0.45 s")
+	expectEqual(S.cadence(5), 0.45, "five cards hold 0.45 s each")
+	expectTrue(math.abs(S.total(5) - 2.25) < 1e-9, "5 cards take 2.25 s")
 	for n = 1, 8 do
 		local c = S.cadence(n)
-		expectTrue(c >= 0.17 and c <= 0.25 + 1e-9, "cadence for " .. n .. " entries is 0.17 to 0.25 s")
-		expectTrue(c <= last + 1e-9, "more entries are never slower per entry")
-		expectTrue(S.total(n) <= 1.4 + 1e-9, n .. " entries take at most 1.4 s")
-		expectTrue(math.abs(S.cadence(n, true) - c / 2) < 1e-9 and math.abs(S.cadence(n, false, true) - c / 2) < 1e-9, "Fast speed and a tap halve it")
-		expectTrue(S.total(n, true, true) <= 0.7 + 1e-9, "Fast and tapped is under 0.7 s")
-		last = c
+		expectTrue(math.abs(S.cadence(n, true) * 1.5 - c) < 1e-9, "Fast Forward is the base cadence divided by 1.5")
+		expectTrue(math.abs(S.cadence(n, false, true) - c / 2) < 1e-9, "a tap halves it")
 	end
 	expectEqual(S.total(0), 0, "no entries, no time")
 	-- the card pop: 1.2, 4 degrees, 0.18 s; Calm mode has no pop
@@ -57116,12 +57102,12 @@ table.insert(tests, { name = "ScoreSnap: scoring cadence stays inside 1.4 s, the
 	expectEqual(S.tierOf(500, 0), "normal", "nothing left to beat is a plain landing")
 	expectEqual(S.tierOf(500, nil), "normal", "no Target is a plain landing")
 	local n, b, h = S.finalPlan(10, 100, false), S.finalPlan(60, 100, false), S.finalPlan(150, 100, false)
-	expectTrue(n.hold == 0.25 and b.hold == 0.25 and h.hold == 0.25, "the total holds 0.25 s")
+	expectTrue(n.hold == 0.4 and b.hold == 0.4 and h.hold == 0.4, "the total holds 0.4 s")
 	expectTrue(n.peak >= 1.4 and b.peak > n.peak and h.peak > b.peak, "the slam starts at 1.4 or more and grows with the hand")
 	expectTrue(n.shake < b.shake and b.shake < h.shake, "the shake grows with the hand")
 	expectTrue(n.stroke < b.stroke and b.stroke < h.stroke and n.flash <= b.flash and b.flash <= h.flash, "stroke and flash grow too")
 	expectTrue(n.parts == 0 and b.parts == 0 and h.parts > 0 and h.parts <= S.MAX_PARTS and S.MAX_PARTS <= 24, "confetti only on a huge hand, at most 24 parts")
-	expectEqual(S.finalPlan(150, 100, false, true).hold, 0.125, "Fast halves the hold")
+	expectTrue(math.abs(S.finalPlan(150, 100, false, true).hold * 1.5 - 0.4) < 1e-9, "Fast Forward divides the hold by 1.5")
 	local c = S.finalPlan(150, 100, true)
 	expectTrue(c.calm == true and c.hold == 0 and c.parts == 0 and c.peak == nil, "Calm mode: no hold, no slam, no parts")
 	-- select and hover
@@ -57838,6 +57824,7 @@ table.insert(tests, { name = "Set plates: the middle of every set's wide button 
 	end
 end })
 
+for _, t in ipairs(require(script.Parent.GameSpeedTests)) do table.insert(tests, t) end -- one pace table (Tests/GameSpeedTests)
 for _, t in ipairs(require(script.Parent.MapBeatTests)) do table.insert(tests, t) end -- map beat and road fork tests (Tests/MapBeatTests)
 
 table.insert(tests, { name = "Music areas: shop, map, run over and menu each have their own song, a change fades out in 0.4 s and in over 0.6 s, a repeat request never restarts a fade, and the shop song never becomes the table song", fn = function()
