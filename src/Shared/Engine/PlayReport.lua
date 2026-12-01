@@ -8,7 +8,7 @@
 	the report (cards named by position) back into the shape Client/ScorePopup already plays (cards named by table).
 
 	PlayReport.split(hand, indices) -> played, held
-	    the hand's cards the way the server splits them: the played cards in hand order, then the cards kept in hand order
+	    the hand's cards the way the server splits them: the played cards in the order sent (left to right), the cards kept in hand order
 	PlayReport.isNew(report, seqBefore) -> bool
 	    true when the report is a newer hand than the one the client had when Play was pressed
 	PlayReport.apply(preview, report, played, held, patronById) -> preview-shaped table
@@ -61,15 +61,16 @@ function M.ghostFace(card, isPlayed, wild)
 end
 
 function M.split(hand, indices)
-	local chosen = {}
+	local chosen, played, held = {}, {}, {}
+	hand = hand or {}
 	for _, i in ipairs(indices or {}) do
-		chosen[i] = true
+		if hand[i] and not chosen[i] then
+			chosen[i] = true
+			played[#played + 1] = hand[i] -- the order sent: left to right on screen
+		end
 	end
-	local played, held = {}, {}
-	for i, card in ipairs(hand or {}) do
-		if chosen[i] then
-			played[#played + 1] = card
-		else
+	for i, card in ipairs(hand) do
+		if not chosen[i] then
 			held[#held + 1] = card
 		end
 	end

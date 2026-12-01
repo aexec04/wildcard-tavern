@@ -3,7 +3,7 @@
 	Draws Engine/Gameplay2Moments on the Gameplay v2 table.
 
 	clear(root, lines)               centred "Target cleared" plate: slides in, tips count up, fades out. Takes no input.
-	boss(layer, rects, state, w, h)  a static red candle tint and the 1.5 s boss intro popup (portrait, name, rule, reward) once per boss round;
+	boss(layer, rects, state, w, h)  a static red candle tint (no plate: the boss_intro cue and the portrait tooltip tell the boss and its rule);
 	                                 hides when not a boss round. There is NO persistent rule chip on the table: the rule is read in the Boss
 	                                 portrait tooltip (Client/BossCardFX, Engine/BossTooltipLayout). Calm mode and Reduce motion: no intro.
 	Calm mode and Reduce motion: the plate just shows, then goes; no tween, no count, no slide. Fast speed halves the times.
@@ -192,135 +192,8 @@ function M.clear(root, lines)
 	end)
 end
 
--- BOSS INTRO: dim the table, slide a plate (portrait, name, rule) in, hold, fade. Once per boss round, never in Calm mode or Reduce
--- motion (Rules.bossIntro is nil). Takes no input (nothing here is Active), so it can never trap a click.
-local function introCinematic(layer, bdef, name, rule, tint, w, h, rects)
-	local timing = Rules.bossIntro(calm(), fast())
-	if not timing or not layer.Parent then return end
-	local old = layer:FindFirstChild("BossIntro")
-	if old then old:Destroy() end
-	local holder = Instance.new("Frame")
-	holder.Name = "BossIntro"
-	holder.BackgroundTransparency = 1
-	holder.Size = UDim2.fromScale(1, 1)
-	holder.Active = false
-	holder.ZIndex = 34
-	holder:SetAttribute("Born", os.clock())
-	holder.Parent = layer
-	local dim = Instance.new("Frame")
-	dim.Name = "Dim"
-	dim.BorderSizePixel = 0
-	dim.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-	dim.BackgroundTransparency = 1
-	dim.Size = UDim2.fromScale(1, 1)
-	dim.Active = false
-	dim.ZIndex = 34
-	dim.Parent = holder
-	local rect = Rules.bossIntroPlateFor(rects, w, h)
-	local plate = Instance.new("Frame")
-	plate.Name = "Plate"
-	plate.BorderSizePixel = 0
-	plate.BackgroundColor3 = Color3.fromRGB(tint.fill[1], tint.fill[2], tint.fill[3])
-	plate.BackgroundTransparency = 0.05
-	plate.Active = false
-	plate.ZIndex = 35
-	plate.Size = UDim2.fromOffset(rect.w, rect.h)
-	local rest = UDim2.fromOffset(rect.x, rect.y)
-	plate.Position = UDim2.fromOffset(rect.x, rect.y - 40)
-	local pc = Instance.new("UICorner"); pc.CornerRadius = UDim.new(0, 12); pc.Parent = plate
-	local st = Instance.new("UIStroke"); st.Color = Color3.fromRGB(tint.edge[1], tint.edge[2], tint.edge[3]); st.Thickness = 3; st.Parent = plate
-	plate.Parent = holder
-	pcall(function() Kit.painted(plate, "orn_wide") end) -- the ornate wide plate of the table (the flat tinted plate and its stroke come back if the picture is missing)
-	local portraitRect, textRect = Rules.bossIntroParts(rect)
-	local chip = Instance.new("Frame")
-	chip.Name = "Portrait"
-	chip.BorderSizePixel = 0
-	chip.BackgroundColor3 = Color3.fromRGB(tint.edge[1], tint.edge[2], tint.edge[3])
-	chip.Active = false
-	chip.ZIndex = 36
-	chip.Position = UDim2.fromOffset(portraitRect.x, portraitRect.y)
-	chip.Size = UDim2.fromOffset(portraitRect.w, portraitRect.h)
-	local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 10); cc.Parent = chip
-	chip.Parent = plate
-	local letter = Instance.new("TextLabel") -- the rule family letter, shown when the boss has no painted portrait
-	letter.Name = "Letter"
-	letter.BackgroundTransparency = 1
-	letter.Size = UDim2.fromScale(1, 1)
-	letter.Font = Enum.Font[Style.FONTS.title]
-	letter.TextSize = 32
-	letter.Text = Rules.bossIcon(bdef and bdef.rules)
-	letter.TextColor3 = color("cream")
-	letter.TextTransparency = 0
-	letter.TextStrokeTransparency = 0.4
-	letter.TextStrokeColor3 = color("outline")
-	letter.ZIndex = 37
-	letter.Parent = chip
-	if bdef and bdef.id then
-		pcall(function()
-			local art = require(script.Parent.PatronPlaque).apply(chip, bdef.id, { category = "bosses", zIndex = 38, cornerRadius = 10 })
-			if art then letter.Visible = false end
-		end)
-	end
-	local function line(nm, str, size, colorName, font, y, hh)
-		local t = Instance.new("TextLabel")
-		t.Name = nm
-		t.BackgroundTransparency = 1
-		t.Position = UDim2.fromOffset(textRect.x, textRect.y + y)
-		t.Size = UDim2.fromOffset(textRect.w, hh)
-		t.Font = Enum.Font[font]
-		t.TextSize = size
-		t.Text = str
-		t.TextColor3 = color(colorName)
-		t.TextTransparency = 0
-		t.TextStrokeTransparency = 0.4
-		t.TextStrokeColor3 = color("outline")
-		t.TextXAlignment = Enum.TextXAlignment.Left
-		t.TextWrapped = true
-		t.TextScaled = true -- a long rule shrinks to fit two lines (never below 14 px), it is never cut with dots
-		local lim = Instance.new("UITextSizeConstraint"); lim.MaxTextSize = size; lim.MinTextSize = 14; lim.Parent = t
-		t.ZIndex = 36
-		t.Active = false
-		t.Parent = plate
-		return t
-	end
-	local nameRow, ruleRow, rewardRow = Rules.bossIntroRows(textRect) -- name, the rule sentence (this 1.5 s popup and the portrait tooltip are the only places on the table), the reward line
-	local nameL = line("Name", name, 28, "gold", Style.FONTS.title, nameRow.y, nameRow.h)
-	local ruleL
-	if rule and rule ~= "" then ruleL = line("Rule", rule, 17, "cream", Style.FONTS.ui, ruleRow.y, ruleRow.h) end
-	local rewardL
-	do -- the reward mirrors the payout of a Boss round (the Sidebar shows the same number)
-		local cfg = require(Engine:WaitForChild("RunState")).DefaultConfig
-		local rewardText = Rules.bossRewardLine((cfg.tipsPerRoundWin or 0) * 2)
-		if rewardText then rewardL = line("Reward", rewardText, 16, "gold", Style.FONTS.ui, rewardRow.y, rewardRow.h) end
-	end
-	-- the intro plate wears the equipped Card Set plate, accent edge and ink at 7:1 (CosmeticSets.hintStyleOf); classic keeps the boss rule tint
-	pcall(function()
-		local style = require(Engine:WaitForChild("CosmeticSets")).hintStyleOf(Kit.plateSetId())
-		if not style then return end
-		local ink = Color3.fromRGB(style.ink[1], style.ink[2], style.ink[3])
-		plate.BackgroundColor3 = Color3.fromRGB(style.plate[1], style.plate[2], style.plate[3])
-		st.Color = Color3.fromRGB(style.edge[1], style.edge[2], style.edge[3])
-		chip.BackgroundColor3 = st.Color
-		for _, l in ipairs({ nameL, ruleL, rewardL }) do if l then l.TextColor3 = ink end end
-	end)
-	TweenService:Create(dim, TweenInfo.new(timing.slide), { BackgroundTransparency = timing.dim }):Play()
-	TweenService:Create(plate, TweenInfo.new(timing.slide, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = rest }):Play()
-	task.delay(timing.slide + timing.hold, function()
-		if not holder.Parent then return end
-		TweenService:Create(dim, TweenInfo.new(timing.fade), { BackgroundTransparency = 1 }):Play()
-		TweenService:Create(plate, TweenInfo.new(timing.fade), { BackgroundTransparency = 1 }):Play()
-		for _, d in ipairs(plate:GetDescendants()) do
-			if d:IsA("TextLabel") then
-				TweenService:Create(d, TweenInfo.new(timing.fade), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-			elseif d:IsA("ImageLabel") then
-				TweenService:Create(d, TweenInfo.new(timing.fade), { ImageTransparency = 1 }):Play()
-			elseif d:IsA("Frame") then
-				TweenService:Create(d, TweenInfo.new(timing.fade), { BackgroundTransparency = 1 }):Play()
-			end
-		end
-		task.delay(timing.fade + 0.1, function() if holder.Parent then holder:Destroy() end end)
-	end)
-end
+-- BOSS INTRO: the table plate (portrait, name, rule, reward) is retired. A Boss round announces itself with the crimson room wash and the boss_intro
+-- cue; the rule is read from the Boss portrait tooltip (BossCardFX). Nothing is drawn in the middle of the table.
 
 -- the banner and tint live inside the Gameplay2 layer so they hide with it
 function M.boss(layer, rects, state, w, h)
@@ -367,9 +240,10 @@ function M.boss(layer, rects, state, w, h)
 	if introKey and tint:GetAttribute("IntroKey") ~= introKey then
 		tint:SetAttribute("IntroKey", introKey)
 		pcall(function() require(script.Parent.Cue).play("boss_intro") end) -- silent until the cue has an id
-		pcall(introCinematic, layer, bdef, name, rule, tintSet, w, h, rects)
+		local stray = layer:FindFirstChild("BossIntro") -- an older build's plate is never left behind
+		if stray then stray:Destroy() end
 	end
-	-- ONE boss display: the intro cinematic announces the boss, then the slim rule plate under the Patron rows is the only plate left.
+	-- no boss plate on the table: the crimson wash and the cue announce the boss, the portrait tooltip carries the rule.
 	-- The old strip under the top bar (BossBanner) is gone; remove one that an earlier build left in the layer.
 	if banner then banner:Destroy() end
 end

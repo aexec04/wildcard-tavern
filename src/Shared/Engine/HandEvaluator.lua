@@ -159,7 +159,7 @@ end
 	Evaluate a played set of 1-5 cards.
 	Returns { name = string, scoringCards = {Card, ...} }
 ]]
-function HandEvaluator.evaluate(cards)
+local function evaluateGrouped(cards)
 	assert(type(cards) == "table" and #cards >= 1 and #cards <= 5, "Play between 1 and 5 cards")
 
 	local rankCounts = countBy(cards, "rank")
@@ -206,6 +206,28 @@ function HandEvaluator.evaluate(cards)
 	end
 
 	return { name = "High Card", scoringCards = { highestCard(cards) } }
+end
+
+-- The scoring cards keep the order the cards were played in (left to right on screen). Two Pair and Full House find the cards
+-- rank by rank, so a pair could score its right card before its left one or one pair before the other: put them back in play order.
+function HandEvaluator.evaluate(cards)
+	local result = evaluateGrouped(cards)
+	local place = {}
+	for i, card in ipairs(cards) do
+		place[card] = i
+	end
+	local list = result.scoringCards
+	if list ~= cards and #list > 1 then
+		local ordered = {}
+		for i, card in ipairs(list) do
+			ordered[i] = card
+		end
+		table.sort(ordered, function(a, b)
+			return (place[a] or 0) < (place[b] or 0)
+		end)
+		result.scoringCards = ordered
+	end
+	return result
 end
 
 return HandEvaluator

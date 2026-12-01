@@ -56,8 +56,11 @@ function M.check(p)
 		local gap = math.min(p.inlay.x - p.felt.x, p.inlay.y - p.felt.y, p.felt.x + p.felt.w - p.inlay.x - p.inlay.w, p.felt.y + p.felt.h - p.inlay.y - p.inlay.h)
 		if gap < m then warns[#warns + 1] = string.format("the inlay is only %d px inside the felt (needs %d): ", math.floor(gap + 0.5), m) .. fmt("inlay", p.inlay) end
 	end
-	if not CT.insideFelt(p.deck, p.tilt or CT.DECK_TILT, p.w, p.h, 0) then
-		warns[#warns + 1] = "the deck leaves the felt: " .. fmt("deck", p.deck)
+	-- the deck stands upright straight above its count plate, wherever that plate sits (it may overhang the felt's curved corner),
+	-- so the check is that the whole pile stays on screen
+	local hull = CT.hullOf(p.deck, p.tilt or CT.DECK_TILT)
+	if hull.x < 0 or hull.y < 0 or hull.x + hull.w > p.w or hull.y + hull.h > p.h then
+		warns[#warns + 1] = "the deck leaves the screen: " .. fmt("deck", p.deck)
 	end
 	for _, c in ipairs(M.capRects(p.rail, p.w)) do
 		for _, pl in ipairs(p.plates or {}) do

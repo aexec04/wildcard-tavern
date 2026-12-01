@@ -684,7 +684,7 @@ end
 -- THE PLAY REPORT (state.lastPlay): what a played hand really scored, entry by entry, as plain data the server can
 -- send. The client's score reveal plays this, so a lucky hit, a shattered card or a Bargain on screen is always the
 -- one the server rolled, never a second roll made on the client. Cards are named by position, not by table:
---   source.played = position among the played cards (hand order), source.held = position among the cards kept in hand.
+--   source.played = position among the played cards (the order sent, left to right), source.held = position among the cards kept in hand.
 --   { seq, handName, chips, mult, score, entries = { { kind, amount, label, source = { type, played, held, patronId, bond } } },
 --     broken = { played positions that shattered }, wildcard = { rank, suit } or nil }
 -- seq goes up by one per played hand, so the client can tell a new report from the one it has already shown.
@@ -745,7 +745,7 @@ local function transact(state, action, cardIndices)
 	error(result, 0)
 end
 
-local function removeIndicesFromHand(state, indices)
+local function removeIndicesFromHand(state, indices, keepSentOrder)
 	-- indices: array of 1-based positions into state.hand, must be unique.
 	-- Defence in depth (the server checks the same shape first): a repeat, a card not in the hand or a fraction is refused and
 	-- transact() puts the state back, so a bad list can never play fewer cards than it counts.
@@ -756,10 +756,21 @@ local function removeIndicesFromHand(state, indices)
 	end
 	local played, kept = {}, {}
 	for i, card in ipairs(state.hand) do
-		if indexSet[i] then
-			table.insert(played, card)
-		else
+		if not indexSet[i] then
 			table.insert(kept, card)
+		end
+	end
+	if keepSentOrder then
+		-- Play Hand: the list is the on-screen order, left to right (the client sorts it by where the cards sit, after any Rank or
+		-- Suit sort). It was checked to be a set of different, in-range indices, so it is a permutation of the picked cards.
+		for _, i in ipairs(indices) do
+			table.insert(played, state.hand[i])
+		end
+	else
+		for i, card in ipairs(state.hand) do
+			if indexSet[i] then
+				table.insert(played, card)
+			end
 		end
 	end
 	state.hand = kept
@@ -843,7 +854,7 @@ local function playHandNow(state, cardIndices)
 	end
 	assert(state.handsRemaining > 0, "No hands remaining this round")
 
-	local playedCards = removeIndicesFromHand(state, cardIndices)
+	local playedCards = removeIndicesFromHand(state, cardIndices, true) -- the sent order is the left to right order they score in
 
 	-- PHASE C ("mind-blowing plan" Signature Mechanic): TRUE WILDCARD.
 	-- The FIRST time the run's one True Wildcard card (see RunState.new)

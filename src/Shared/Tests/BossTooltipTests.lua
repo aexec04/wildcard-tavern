@@ -164,7 +164,7 @@ table.insert(tests, { name = "Boss rule on the table: no persistent left rule ch
 	local function read(path) local f = assert(io.open(path, "r")); local c = f:read("a"); f:close(); return c end
 	local fx = read("src/Client/Gameplay2MomentsFX.lua")
 	expectTrue(not fx:find("rulePlate", 1, true) and not fx:find("Rules.ruleChip", 1, true) and not fx:find("Rules.tapRects", 1, true), "Gameplay2MomentsFX builds no rule plate, chip or tap line")
-	expectTrue(fx:find('line("Rule", rule', 1, true) and fx:find("Rules.bossIntro(calm(), fast())", 1, true), "the round start popup keeps the rule line")
+	expectTrue(not fx:find('line("Rule", rule', 1, true) and not fx:find("Rules.bossIntro(calm(), fast())", 1, true), "no round start popup carries the rule any more (the portrait tooltip does)")
 	expectTrue(fx:find('"BossRulePlate", "BossRuleHit", "BossRuleTip"', 1, true), "an old chip left in the layer is removed")
 	for _, p in ipairs({ "src/Client/RoundHintsFX.lua", "src/Client/PatronPowerPanelFX.lua" }) do
 		expectTrue(not read(p):find("BossRulePlate", 1, true), p .. " no longer dodges a chip that does not exist")

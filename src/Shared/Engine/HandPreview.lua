@@ -27,17 +27,18 @@ local TrueWildcard = require(script.Parent.TrueWildcard)
 
 local HandPreview = {}
 
--- The cards at `cardIndices` and the cards left behind, both in hand order: the order RunState.playHand takes them in.
+-- The cards at `cardIndices` (in the order given: left to right as they sit on screen, the order RunState.playHand scores them in)
+-- and the cards left behind in hand order.
 local function split(hand, cardIndices)
-	local picked = {}
+	local picked, played, held = {}, {}, {}
 	for _, index in ipairs(cardIndices or {}) do
-		picked[index] = true
+		if hand[index] and not picked[index] then
+			picked[index] = true
+			played[#played + 1] = hand[index]
+		end
 	end
-	local played, held = {}, {}
 	for index, card in ipairs(hand) do
-		if picked[index] then
-			played[#played + 1] = card
-		else
+		if not picked[index] then
 			held[#held + 1] = card
 		end
 	end

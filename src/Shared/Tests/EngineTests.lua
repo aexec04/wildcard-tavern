@@ -27328,38 +27328,132 @@ table.insert(tests, { name = "Gameplay2 table furniture: the rail runs full widt
 		assert(not t:find("ct_deck_tray", 1, true) and not t:find("TrayShadow", 1, true), "Gameplay2 builds no tray or tray shadow")
 	end
 end })
-table.insert(tests, { name = "Gameplay2 deck on the felt: pile 0.9 size turned 10 degrees, on the felt, clear of the fan, hint strip and 44/52 plate (four sizes)", fn = function()
+table.insert(tests, { name = "Gameplay2 deck: upright (no turn), straight above the Deck N / M plate, centred on it, clear of the hand, buttons and plates (four sizes)", fn = function()
 	local L = require(script.Parent.Parent.Engine.ConceptTLayout)
 	local G = require(script.Parent.Parent.Engine.Gameplay2Layout)
-	local RH = require(script.Parent.Parent.Engine.RoundHints)
-	assert(L.DECK_TILT <= -8 and L.DECK_TILT >= -12, "turned 8 to 12 degrees, top leaning toward the table centre")
+	assert(L.DECK_TILT == 0, "the pile is not turned")
 	assert(L.DECK_SCALE == 0.9, "pile scaled by 0.9")
-	for _, sz in ipairs({ { 1920, 957 }, { 1920, 1080 }, { 1506, 751 }, { 1280, 720 } }) do
+	local function hit(a, b) return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h end
+	local checked = 0
+	for _, sz in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 844, 390 }, { 390, 844 } }) do
 		local w, h = sz[1], sz[2]
 		local tag = w .. "x" .. h
-		local r = G.rects(w, h)
-		assert(L.insideFelt(r.deck, L.DECK_TILT, w, h, 0), tag .. " the whole pile is inside the felt ellipse")
-		local hull = L.hullOf(r.deck, L.DECK_TILT)
-		assert(hull.x + hull.w <= w and hull.y + hull.h <= r.deckCount.y + r.deckCount.h, tag .. " pile stays on screen")
-		assert(hull.y + hull.h <= r.deckCount.y + 20, tag .. " pile ends near the 44/52 plate")
-		assert(r.deck.x >= r.hand.x + r.hand.w + 24, tag .. " the hand frame ends 24 px before the pile")
-		local strip = RH.strip(r, w, h)
-		if strip and strip.kind == "strip" and strip.plate.y + strip.plate.h > r.deck.y - 30 and strip.plate.y < r.deck.y + r.deck.h then
-			assert(strip.plate.x + strip.plate.w + 24 <= hull.x, tag .. " hint strip keeps 24 px from the pile")
+		if G.fits(w, h) then
+			checked = checked + 1
+			local r = G.rects(w, h)
+			local gap = r.deckCount.y - (r.deck.y + r.deck.h)
+			assert(gap >= 4 and gap <= 8, tag .. " the pile ends 4 to 8 px above the plate, got " .. gap)
+			assert(math.abs((r.deck.x + r.deck.w / 2) - (r.deckCount.x + r.deckCount.w / 2)) <= 1.5, tag .. " the pile is centred on the plate")
+			assert(not hit(r.deck, r.deckCount), tag .. " pile and plate do not overlap")
+			assert(r.deck.x >= 0 and r.deck.y >= 0 and r.deck.x + r.deck.w <= w and r.deckCount.x + r.deckCount.w <= w and r.deckCount.y + r.deckCount.h <= h, tag .. " on screen")
+			for _, k in ipairs({ "hand", "play", "discard", "sortRank", "sortSuit" }) do
+				assert(r[k] == nil or not hit(r.deck, r[k]), tag .. " the pile is clear of " .. k)
+			end
+			local hit0 = G.deckHit(r, w, h)
+			assert(hit0.x <= r.deck.x and hit0.y <= r.deck.y and hit0.x + hit0.w >= r.deckCount.x + r.deckCount.w, tag .. " the tap rect still holds the pile and the plate")
+			local sh = L.deckShadow(r.deck)
+			assert(sh.w == r.deck.w + 14 and sh.h == r.deck.h + 14, tag .. " shadow 14 px bigger")
 		end
-		local pic = L.deckPicture(r.deck)
-		assert(pic.w > r.deck.w and pic.x < r.deck.x and pic.y < r.deck.y, tag .. " the picture is drawn larger than the pile (clear padding)")
-		local sh = L.deckShadow(r.deck)
-		assert(sh.w == r.deck.w + 14 and sh.h == r.deck.h + 14, tag .. " shadow 14 px bigger")
-		assert(sh.y + sh.h / 2 == r.deck.y + r.deck.h / 2 + 5 and sh.x + sh.w / 2 == r.deck.x + r.deck.w / 2 + 5, tag .. " shadow offset 5 px down and toward the rim")
 	end
-	local r = G.rects(1920, 957)
-	assert(math.abs(r.deck.x + r.deck.w / 2 - 1735) <= 25 and math.abs(r.deck.y + r.deck.h / 2 - 660) <= 10, "pile centre about x1735 y660 at 1920x957 (20 px under the 640 asked for so the pile stays on the felt)")
+	assert(checked >= 2, "the table layout was checked at two sizes or more")
 	local src = io and io.open("src/Client/Gameplay2.lua")
 	if src then
 		local t = src:read("*a"); src:close()
-		assert(t:find("deckImg.Rotation = CTLayout.DECK_TILT", 1, true), "Gameplay2 turns the deck")
+		assert(t:find("deckImg.Rotation = CTLayout.DECK_TILT", 1, true), "Gameplay2 sets the deck turn from the layout (0)")
 	end
+end })
+table.insert(tests, { name = "Play order: cards score left to right as they sit on screen (any click order, after Rank or Suit sort), the preview agrees with the play, first card effects follow it", fn = function()
+	local HandOrder = require(script.Parent.Parent.Engine.HandOrder)
+	local HandPreview = require(script.Parent.Parent.Engine.HandPreview)
+	local PlayReport = require(script.Parent.Parent.Engine.PlayReport)
+	local SeededRng = require(script.Parent.Parent.Engine.SeededRng)
+	local function cards()
+		return { C(9, "Hearts"), C(4, "Spades"), C(13, "Clubs"), C(9, "Spades"), C(4, "Hearts"), C(2, "Diamonds"), C(9, "Hearts"), C(7, "Clubs") }
+	end
+	local function boot(bossId)
+		local state = RunState.new(nil, SeededRng.new(5))
+		if bossId then
+			state.bossRoundsEnabled = true
+			state.night, state.round = 7, state.config.roundsPerNight - 1
+			state.nightBossModifier = BossRounds.getById(bossId)
+			state.roundOver = true
+			RunState.advanceToNextRound(state)
+		end
+		state.rng = function(n) return n end
+		state.hand = cards()
+		state.targetScore = 1e12
+		return state
+	end
+	-- the played position of each card that scored, in the order its first breakdown line appears
+	local function scoredSequence(breakdown, playedCards)
+		local at = {}
+		for i, card in ipairs(playedCards) do at[card] = i end
+		local seq, seen = {}, {}
+		for _, e in ipairs(breakdown) do
+			local c = e.source and e.source.type == "card" and e.source.card
+			if c and not seen[c] then seen[c] = true; seq[#seq + 1] = at[c] end
+		end
+		return seq
+	end
+	local function ascending(list) for i = 2, #list do if list[i] <= list[i - 1] then return false end end return true end
+	-- the same five cards (a Full House of Nines and Fours), picked in three different click orders
+	local scrambles = { { 7, 1, 5, 2, 4 }, { 4, 2, 5, 1, 7 }, { 5, 7, 4, 1, 2 } }
+	for _, mode in ipairs({ "hand", "rank", "suit" }) do
+		local ref = boot()
+		local display = HandOrder.sortedIndices(ref.hand, mode)
+		local again = HandOrder.sortedIndices(ref.hand, mode)
+		local position = {}
+		for slot, index in ipairs(display) do position[index] = slot; assert(again[slot] == index, mode .. " sort is deterministic") end
+		if mode == "rank" then
+			for slot = 2, #display do assert(ref.hand[display[slot - 1]].rank >= ref.hand[display[slot]].rank, "Rank sort is high to low") end
+		elseif mode == "suit" then
+			local seenSuit, last = {}, nil
+			for slot = 1, #display do
+				local suit = ref.hand[display[slot]].suit
+				if suit ~= last then assert(not seenSuit[suit], "Suit sort groups each suit once"); seenSuit[suit] = true; last = suit end
+			end
+		end
+		assert(position[1] < position[7], mode .. " equal cards keep their hand order (index 1 stays left of index 7, both 9 of Hearts)")
+		local expected
+		for _, clicks in ipairs(scrambles) do
+			local selected = {}
+			for _, index in ipairs(clicks) do selected[index] = true end -- a set: the click order is gone
+			local order = HandOrder.playOrder(selected, position)
+			for i = 2, #order do assert(position[order[i - 1]] < position[order[i]], mode .. " the sent order is left to right on screen") end
+			expected = expected or order
+			for i = 1, #order do assert(order[i] == expected[i], mode .. " every click order sends the same list") end
+			local state = boot()
+			local playedCards = PlayReport.split(state.hand, order)
+			for i, index in ipairs(order) do assert(playedCards[i] == state.hand[index], mode .. " the cards are taken in the order sent") end
+			local preview = HandPreview.compute(state, order)
+			local previewSeq = scoredSequence(preview.breakdown, playedCards)
+			assert(ascending(previewSeq) and #previewSeq == 5, mode .. " the preview scores the Full House cards (Nines and Fours mixed) left to right, got " .. table.concat(previewSeq, ","))
+			local result = RunState.playHand(state, order)
+			local seq = {}
+			for _, e in ipairs(state.lastPlay.entries) do
+				if e.source.type == "card" and e.source.played and seq[#seq] ~= e.source.played then seq[#seq + 1] = e.source.played end
+			end
+			assert(ascending(seq), mode .. " the server scores left to right, got " .. table.concat(seq, ","))
+			for i = 1, #seq do assert(seq[i] == previewSeq[i], mode .. " preview and play score the same card in step " .. i) end
+			assert(result.score == preview.score and result.handName == preview.name, mode .. " preview == play: " .. tostring(preview.score) .. " vs " .. tostring(result.score))
+		end
+	end
+	-- a first card effect (Frozen Hand) takes the leftmost card on screen, not the lowest hand index
+	local frozen = boot("frozen_hand")
+	frozen.hand = cards()
+	local position, display = {}, HandOrder.sortedIndices(frozen.hand, "rank")
+	for slot, index in ipairs(display) do position[index] = slot end
+	local order = HandOrder.playOrder({ [8] = true, [3] = true, [1] = true }, position) -- 7 of Clubs, King, 9 of Hearts
+	assert(order[1] == 3 and order[2] == 1 and order[3] == 8, "Rank sort puts King, Nine, Seven left to right")
+	local preview = HandPreview.compute(frozen, order)
+	local result = RunState.playHand(frozen, order)
+	assert(result.score == preview.score, "Frozen Hand: preview == play")
+	-- the King is leftmost, so it is the frozen card and the High Card (the King) scores no card chips; with the Seven leftmost the King still scores
+	local rev = boot("frozen_hand")
+	local revOrder = { 8, 1, 3 }
+	local revPreview = HandPreview.compute(rev, revOrder)
+	local reversed = RunState.playHand(rev, revOrder)
+	assert(reversed.score == revPreview.score and reversed.score > result.score, "first card out follows the sent order: leftmost King frozen scores less than leftmost Seven frozen")
 end })
 table.insert(tests, { name = "DecorCheck: decorcheck parses, the live table passes at four sizes, and a bad inlay, deck or rail cap each warn", fn = function()
 	local R = require(script.Parent.Parent.Engine.DebugGotoRules)
@@ -27395,9 +27489,12 @@ table.insert(tests, { name = "DecorCheck: decorcheck parses, the live table pass
 	local l0, w0 = D.check(p)
 	assert(#l0 == 4 and #w0 == 0, "an absent inlay is valid")
 	p = params(1920, 957)
-	p.deck = { x = p.felt.x + p.felt.w - 40, y = p.deck.y, w = p.deck.w, h = p.deck.h }
+	p.deck = { x = p.w - p.deck.w - 10, y = p.deck.y, w = p.deck.w, h = p.deck.h }
 	local _, w2 = D.check(p)
-	assert(#w2 == 1 and w2[1]:find("deck leaves the felt", 1, true), "a deck past the felt warns")
+	assert(#w2 == 0, "a deck over the felt edge is fine (it stands above its count plate)")
+	p.deck = { x = p.w - 40, y = p.deck.y, w = p.deck.w, h = p.deck.h }
+	local _, w2b = D.check(p)
+	assert(#w2b == 1 and w2b[1]:find("deck leaves the screen", 1, true), "a deck past the screen edge warns")
 	p = params(1920, 957)
 	p.rail = { x = 0, w = 1536, box = p.rail.box } -- no overscan: the carved caps stand on screen over Rank and the count plate
 	local _, w3 = D.check(p)
@@ -28896,9 +28993,9 @@ end })
 table.insert(tests, { name = "PlayReport: the reveal plays the server's report (cards put back by position), falls back only on a timeout, legendary rule unchanged", fn = function()
 	local PR = require(script.Parent.Parent.Engine.PlayReport)
 	local hand = { C(2, "Hearts"), C(5, "Spades"), C(9, "Clubs"), C(9, "Diamonds"), C(13, "Hearts") }
-	local played, held = PR.split(hand, { 4, 2 }) -- selection order does not matter: the server plays in hand order
+	local played, held = PR.split(hand, { 4, 2 }) -- the order sent is the order played: left to right as the cards sit on screen
 	expectEqual(#played, 2); expectEqual(#held, 3)
-	expectTrue(played[1] == hand[2] and played[2] == hand[4], "played cards in hand order")
+	expectTrue(played[1] == hand[4] and played[2] == hand[2], "played cards in the order sent")
 	expectTrue(held[1] == hand[1] and held[2] == hand[3] and held[3] == hand[5], "held cards in hand order")
 	expectFalse(PR.isNew(nil, nil), "no report yet")
 	expectFalse(PR.isNew({ seq = 3 }, 3), "the report the client already had")
@@ -28924,11 +29021,11 @@ table.insert(tests, { name = "PlayReport: the reveal plays the server's report (
 	expectEqual(final.targetScore, 65, "the preview's own fields are kept")
 	expectEqual(final.tavernNotes[1], "n")
 	expectEqual(#final.breakdown, 6, "every server entry")
-	expectTrue(final.breakdown[3].source.card == hand[4], "a played card entry points at the client's own card table")
+	expectTrue(final.breakdown[3].source.card == played[2] and played[2] == hand[2], "a played card entry (position 2 of the order sent) points at the client's own card table")
 	expectTrue(final.breakdown[5].source.card == hand[5], "a held card entry points at the kept card")
 	expectEqual(final.breakdown[6].source.patronId, "the_regular")
 	expectEqual(final.breakdown[6].source.patron.id, "the_regular", "the Patron definition is looked up on the client")
-	expectTrue(final.brokenCards[1] == hand[4], "the shattered card is the server's, by position")
+	expectTrue(final.brokenCards[1] == hand[2], "the shattered card is the server's, by position")
 	expectEqual(final.wildcardResolution.rank, 9)
 	expectTrue(final.fromServer == true)
 	expectEqual(preview.score, 9, "the preview itself is not changed")
@@ -35729,8 +35826,8 @@ table.insert(tests, { name = "Boss intro cinematic: 1.5 s slide and hold, none i
 	local f2 = io.open("src/Client/Gameplay2MomentsFX.lua", "r")
 	if f2 then
 		local src = f2:read("*a"); f2:close()
-		expectTrue(src:find("Rules.bossIntro(calm(), fast())", 1, true) ~= nil, "the cinematic asks the Calm mode rule")
-		expectTrue(src:find("IntroKey", 1, true) ~= nil, "once per boss round")
+		expectTrue(src:find("Rules.bossIntro(calm(), fast())", 1, true) == nil and src:find("introCinematic(", 1, true) == nil, "the middle boss plate is retired: no cinematic is built")
+		expectTrue(src:find("IntroKey", 1, true) ~= nil and src:find('play("boss_intro")', 1, true) ~= nil, "the boss cue still plays once per boss round")
 		expectTrue(src:find('"score_tick"', 1, true) ~= nil, "the Night tally ticks")
 	end
 end })
@@ -36912,7 +37009,7 @@ table.insert(tests, { name = "Boss round: the scroll is the one rule element, th
 	expectTrue(g2:find('roundLabel:SetAttribute("RuleInScroll", false)', 1, true) ~= nil, "the table says the scroll carries no boss rule on a boss round")
 	local fx = read("src/Client/Gameplay2MomentsFX.lua")
 	expectTrue(fx:find("nameSlot:GetAttribute", 1, true) == nil, "there is no separate rule plate left to hide")
-	expectTrue(fx:find('Kit.painted(plate, "orn_wide")', 1, true) ~= nil, "the boss intro plate is ornate")
+	expectTrue(fx:find('Kit.painted(plate, "orn_wide")', 1, true) == nil, "no boss intro plate is built on the table")
 	local jr = read("src/Client/Journey.lua")
 	expectTrue(jr:find('painted(journeyInfoBar, "orn_wide")', 1, true) ~= nil, "the Night map info bar is ornate")
 	expectTrue(jr:find('painted(journeySubtitle, "orn_wide")', 1, true) ~= nil, "the Night map subtitle bar is ornate")
@@ -37168,8 +37265,8 @@ table.insert(tests, { name = "Boss intro: the plate stands below the Patron row 
 	if not io then return end
 	local function read(path) local f = assert(io.open(path, "r")); local c = f:read("a"); f:close(); return c end
 	local fx = read("src/Client/Gameplay2MomentsFX.lua")
-	expectTrue(fx:find("bossIntroPlateFor", 1, true) and fx:find("if banner then banner:Destroy() end", 1, true), "the intro uses the table rects and the old banner is removed")
-	expectTrue(fx:find("UITextSizeConstraint", 1, true), "intro rule text is scaled, not truncated")
+	expectTrue(not fx:find("bossIntroPlateFor", 1, true) and fx:find("if banner then banner:Destroy() end", 1, true), "no intro plate is placed and the old banner is removed")
+	expectTrue(not fx:find("introCinematic", 1, true) and not fx:find('holder.Name = "BossIntro"', 1, true), "the boss intro plate code is gone")
 	expectTrue(read("src/Client/Gameplay2.lua"):find("deps.actionFrame.ClipsDescendants = false", 1, true), "the Discard frame is never clipped")
 end })
 
@@ -38000,7 +38097,7 @@ table.insert(tests, { name = "Gameplay2Layout at 1672 x 941: Target, scroll, Tip
 		expectTrue(pr[2].y + pr[2].h <= pr[1].y, "each pill sits fully above its button")
 	end
 	near(r.playCount, 618, 783, 773, 808, "hands pill"); near(r.discardCount, 913, 1090, 773, 808, "discards pill (reference 913 to 1090)")
-	near(r.deck, 1438, 1585, 577, 721, "deck (a 0.9 pile on the felt just inside the right rim, no tray)"); near(r.deckCount, 1428, 1648, 833, 900, "count plate")
+	near(r.deck, 1463, 1612, 681, 827, "deck (an upright 0.9 pile centred straight above the count plate)"); near(r.deckCount, 1428, 1648, 833, 900, "count plate")
 end })
 
 table.insert(tests, { name = "IconLabelLayout.anchored: the group hangs from the plate centre, so it lies inside a 144 x 68 plate even when the width measured was 300 or 600 (stale), and TavernKit wires cloned plates", fn = function()
@@ -43886,7 +43983,7 @@ table.insert(tests, { name = "Boss intro and Night clear: rule text fits two lin
 	local function read(path) local f = assert(io.open(path, "r")); local c = f:read("a"); f:close(); return c end
 	local fx = read("src/Client/Gameplay2MomentsFX.lua")
 	expectTrue(fx:find('"boss_intro"', 1, true) ~= nil, "the Boss intro plays its existing cue")
-	expectTrue(fx:find("MinTextSize = 14", 1, true) ~= nil, "intro text never shrinks under 14 px")
+	expectTrue(fx:find("introCinematic", 1, true) == nil, "the boss intro plate is gone (the cue stays)")
 	expectTrue(read("src/Shared/Engine/RunBeats.lua"):find('night_clear = "night_clear"', 1, true) ~= nil, "Night clear plays its existing cue through the run beat")
 end })
 
@@ -45379,7 +45476,7 @@ table.insert(tests, { name = "Night clear Continue wears the equipped Card Set p
 	local fx = read("src/Client/Gameplay2MomentsFX.lua")
 	if not fx then return end
 	expectTrue(fx:find('Kit.setPlateButton(btn, "primary")', 1, true) ~= nil, "Night clear Continue asks for the set plate")
-	expectTrue(fx:find('Kit.painted(plate, "orn_wide")', 1, true) ~= nil, "Boss intro plate goes through the set aware painter")
+	expectTrue(fx:find('Kit.painted(plate, "orn_wide")', 1, true) == nil, "no Boss intro plate is painted any more")
 end })
 
 tests[#tests + 1] = ({ name = "Live table scene: switching Card Sets draws only the current set's room, normal and Boss rounds", fn = function()
@@ -46246,7 +46343,7 @@ table.insert(tests, { name = "Boss intro plate and rule chip wear the set plate,
 	local f = io.open("src/Client/Gameplay2MomentsFX.lua", "r")
 	if not f then return end
 	local src = f:read("*a"); f:close()
-	expectTrue(src:find("hintStyleOf(Kit.plateSetId())", 1, true) ~= nil, "intro and chip ask the set style")
+	expectTrue(src:find("hintStyleOf(Kit.plateSetId())", 1, true) == nil, "no boss intro plate asks the set style (it is gone)")
 	expectTrue(src:find("skinPlate(plate", 1, true) ~= nil, "Night clear plate keeps its set skin")
 	expectTrue(not src:find("TweenService:Create(rulePlate", 1, true), "the rule chip adds no tween, Calm stays static")
 end })

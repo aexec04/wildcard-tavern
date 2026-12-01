@@ -33,6 +33,7 @@ M.REF_SPAN = 0.506 -- Patron seats span (1255 - 410) / 1672 of the width in the 
 M.TRAY_HEAD_H = 28 -- the shelf heading row (15 px serif text); a selected card lifts 8 px into the spare height
 M.TRAY_GAP = 2 -- between the tray's rows
 M.RECIPE_CARD_W, M.RECIPE_CARD_MIN_H, M.SHELF_H, M.TIP_H, M.TIP_CARD_MIN_H = 100, 72, 8, 100, 92 -- shelf card width, shortest card, the shelf board under the cards, the tooltip card
+M.DECK_LABEL_GAP = 6 -- px between the bottom of the upright deck pile and the top of the "Deck N / M" plate
 M.REF_MIN_W, M.REF_MIN_H = 1200, 600 -- smaller windows keep the compact proportions (cards and the tray need the room)
 -- top bar words (Target: 65, Tips: 0, the scroll's two lines) grow with the plate height: reference text is about 44 px at 1672 on an 85 px plate
 function M.barTextSize(plateH) return math.max(16, math.min(40, round((tonumber(plateH) or 0) * 0.5))) end
@@ -267,6 +268,11 @@ function M.rects(w, h)
 		if ref then -- reference: the count plate is the bottom right counter, x 1428 to 1648, y 833 to 900, level with the buttons
 			local cwr = math.min(round(0.1316 * w), w - pad - dx)
 			r.deckCount = box(math.min(round(0.854 * w), w - pad - cwr), btnY + round(0.0244 * h), cwr, round(0.0712 * h))
+		end
+		if ref then -- the pile stands upright (no turn) straight above the count plate: centred on it, M.DECK_LABEL_GAP px above it
+			local cc = r.deckCount
+			local pile = r.deck
+			r.deck = box(round(cc.x + cc.w / 2 - pile.w / 2), cc.y - M.DECK_LABEL_GAP - pile.h, pile.w, pile.h)
 		end
 	end
 	return r
