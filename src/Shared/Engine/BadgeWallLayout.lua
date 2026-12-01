@@ -254,38 +254,44 @@ function Wall.sceneLayout(chip, defs, w, h, scene)
 		order = list
 	end
 	if #order ~= #sc.slots then return nil end
-	local iw, ih
-	if w / h > Wall.SCENE_ASPECT then iw, ih = w, w / Wall.SCENE_ASPECT else iw, ih = h * Wall.SCENE_ASPECT, h end
-	local ix, iy = (w - iw) / 2, (h - ih) / 2
-	local items = {}
-	for i, slot in ipairs(sc.slots) do
-		local d = order[i]
-		local size = math.floor(slot[3] * iw)
-		local cx, cy = ix + slot[1] * iw, iy + slot[2] * ih
-		local x, y = math.floor(cx - size / 2), math.floor(cy - size / 2)
-		local maxW = math.floor(sc.pitch * iw) - 6
-		local text = Wall.plateText(d, false)
-		local single = math.floor(#text * 8 + (sc.plateMargin or 14))
-		if sc.plateExtra then maxW = math.min(maxW, size + sc.plateExtra) end
-		local plateW = math.max(size, math.min(maxW, single))
-		local plateH = Wall.plateLines(text, plateW, 15) > 1 and (Wall.NAMEPLATE_H - 4) or Wall.SCENE_PLATE_H
-		local top = y + size + 6 -- plate top, below the socket
-		if sc.plateRows then -- the painted plate row under this slot's shelf
-			top = math.max(math.floor(iy + sc.plateRows[slot[2] < 0.5 and 1 or 2] * ih - plateH / 2), y + size + 3) -- never over its own badge
+	-- The picture is cover fitted when that keeps every slot and plate on the board (the room fills it); otherwise it is FIT (contain) to the
+	-- board, centred, never cropped: a wide board fits the picture to its height, a tall one to its width, and the Client fills the rest with the wall.
+	local function try(contain)
+		local iw, ih
+		local wider = w / h > Wall.SCENE_ASPECT
+		if wider ~= contain then iw, ih = w, w / Wall.SCENE_ASPECT else iw, ih = h * Wall.SCENE_ASPECT, h end
+		local ix, iy = (w - iw) / 2, (h - ih) / 2
+		local items = {}
+		for i, slot in ipairs(sc.slots) do
+			local d = order[i]
+			local size = math.floor(slot[3] * iw)
+			local cx, cy = ix + slot[1] * iw, iy + slot[2] * ih
+			local x, y = math.floor(cx - size / 2), math.floor(cy - size / 2)
+			local maxW = math.floor(sc.pitch * iw) - 6
+			local text = Wall.plateText(d, false)
+			local single = math.floor(#text * 8 + (sc.plateMargin or 14))
+			if sc.plateExtra then maxW = math.min(maxW, size + sc.plateExtra) end
+			local plateW = math.max(size, math.min(maxW, single))
+			local plateH = Wall.plateLines(text, plateW, 15) > 1 and (Wall.NAMEPLATE_H - 4) or Wall.SCENE_PLATE_H
+			local top = y + size + 6 -- plate top, below the socket
+			if sc.plateRows then -- the painted plate row under this slot's shelf
+				top = math.max(math.floor(iy + sc.plateRows[slot[2] < 0.5 and 1 or 2] * ih - plateH / 2), y + size + 3) -- never over its own badge
+			end
+			items[i] = { id = d.id, x = x, y = y, size = size, cell = size + 12, noSocket = true, scene = true, big = (chip == "Masters" and i == 1) or nil,
+				plateW = plateW, plateH = plateH, drop = top - (y + size) - 3 }
+			items[i].socket = "scene"
 		end
-		items[i] = { id = d.id, x = x, y = y, size = size, cell = size + 12, noSocket = true, scene = true, big = (chip == "Masters" and i == 1) or nil,
-			plateW = plateW, plateH = plateH, drop = top - (y + size) - 3 }
-		items[i].socket = "scene"
-	end
-	for _, it in ipairs(items) do
-		local f = Wall.footprint(it)
-		local pr = Wall.plateRect(it)
-		local plate = { x = it.x + pr.x, y = it.y + Wall.plateY(it), w = pr.w, h = pr.h }
-		if f.x < 0 or f.y < 0 or f.x + f.w > w or plate.x < 0 or plate.y < 0 or plate.x + plate.w > w or plate.y + plate.h > h or f.y + it.size > h then
-			return nil
+		for _, it in ipairs(items) do
+			local f = Wall.footprint(it)
+			local pr = Wall.plateRect(it)
+			local plate = { x = it.x + pr.x, y = it.y + Wall.plateY(it), w = pr.w, h = pr.h }
+			if f.x < 0 or f.y < 0 or f.x + f.w > w or plate.x < 0 or plate.y < 0 or plate.x + plate.w > w or plate.y + plate.h > h or f.y + it.size > h then
+				return nil
+			end
 		end
+		return { items = items, shelves = {}, image = { x = ix, y = iy, w = iw, h = ih }, scene = sc, contain = contain }
 	end
-	return { items = items, shelves = {}, image = { x = ix, y = iy, w = iw, h = ih }, scene = sc }
+	return try(false) or try(true)
 end
 
 -- The pin above a Roads medal and the string from it down to the socket top: { x = centre, y = pin centre, y2 = string end }.

@@ -23479,7 +23479,7 @@ table.insert(tests, { name = "Badge scenes: Masters 8, Night 4, Special 12 slots
 		end
 	end
 	local wide = W.sceneLayout("Special", nil, 1800, 400) -- a very wide board crops the picture's top and bottom: a slot would be cut
-	expectTrue(wide == nil, "a crop that cuts a slot keeps the drawn layout")
+	expectTrue(wide ~= nil and wide.contain and wide.image.h <= 400.5, "a crop that cuts a slot fits the picture to the board instead (never the drawn layout)")
 end })
 
 table.insert(tests, { name = "Badges panel with painted scenes (fake ids): no dark ring or box, padlock chip on locked, small plates, hover shows the whole name, Roads has no dark socket plate", fn = function()

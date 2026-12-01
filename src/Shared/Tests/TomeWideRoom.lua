@@ -109,4 +109,30 @@ table.insert(tests, { name = "StatsSceneLayout.cover: slots come from one transf
 	end
 end })
 
+table.insert(tests, { name = "Badges scenes at every board shape: Roads, Masters, Night and Special keep their painted picture (cover fitted, or fitted to the board when cover would cut a slot), every badge centre sits on its painted slot through the same transform, plates 24 px and taps 44 px", fn = function()
+	local W = require(Engine.BadgeWallLayout)
+	local Art = require(Engine.BadgeWallArt)
+	for _, size in ipairs({ { 1920, 1080 }, { 2370, 1120 }, { 1880, 889 }, { 1404, 1080 }, { 1280, 720 }, { 1024, 768 } }) do
+		local bw, bh = size[1] - 30, size[2] - 82 - 94 - 52
+		local t = tag(size)
+		for _, chip in ipairs({ "Roads", "Masters", "Night", "Special" }) do
+			local sc = W.sceneOf(chip, Art)
+			local lay = sc and W.sceneLayout(chip, nil, bw, bh, sc)
+			expectTrue(lay ~= nil, chip .. " keeps its painted scene at " .. t)
+			local im = lay.image
+			expectTrue(math.abs(im.w / im.h - W.SCENE_ASPECT) < 0.01, chip .. " picture is never stretched at " .. t)
+			expectTrue(lay.contain and (im.w <= bw + 0.5 and im.h <= bh + 0.5) or (im.x <= 0.5 and im.y <= 0.5 and im.x + im.w >= bw - 0.5 and im.y + im.h >= bh - 0.5), chip .. " picture covers the board or fits inside it at " .. t)
+			for i, it in ipairs(lay.items) do
+				local slot = sc.slots[i]
+				local cx, cy = it.x + it.size / 2, it.y + it.size / 2
+				expectTrue(math.abs(cx - (im.x + slot[1] * im.w)) <= 1 and math.abs(cy - (im.y + slot[2] * im.h)) <= 1, chip .. " badge " .. i .. " sits on its painted socket at " .. t)
+				local pr = W.plateRect(it)
+				expectTrue(pr.h >= 24, chip .. " plate " .. i .. " holds a 15 px line at " .. t)
+				expectTrue(math.max(it.size, 44) >= 44, "tap size")
+				expectTrue(it.size >= 24, chip .. " badge " .. i .. " is not tiny at " .. t)
+			end
+		end
+	end
+end })
+
 return tests

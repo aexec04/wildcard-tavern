@@ -140,15 +140,24 @@ local function furniture(board, kind, w, h, shelves, items)
 end
 
 -- A painted scene (Masters, Night, Special): the picture is cover-fitted over the board, its sockets are in the art, no planks or scrim.
-local function sceneBackdrop(board, sc)
+local function sceneBackdrop(board, sc, image)
 	local back = frame(board, { Name = "Furniture", Size = UDim2.fromScale(1, 1), ZIndex = Z - 1, BackgroundColor3 = Color3.fromRGB(40, 28, 20) }, 12)
-	local img = artOver(back, sc.art, { Name = "SceneArt", ZIndex = Z - 1, ScaleType = Enum.ScaleType.Crop })
+	back.ClipsDescendants = true
+	local contain = image ~= nil and image.contain
+	if contain then -- the picture fits the board (props never cropped); the shared painted wall fills the sides or the top and bottom (no second copy of the props)
+		pcall(function() require(script.Parent.RoomWall).fill(back, Z - 1) end)
+	end
+	local img = artOver(back, sc.art, { Name = "SceneArt", ZIndex = Z - 1, ScaleType = contain and Enum.ScaleType.Stretch or Enum.ScaleType.Crop })
 	if img then
 		-- the paintings carry a faint 1 px border: grow the picture 6 px past every edge and clip it, so the border is cropped away
-		back.ClipsDescendants = true
 		img.AnchorPoint = Vector2.new(0, 0)
-		img.Position = UDim2.fromOffset(-6, -6)
-		img.Size = UDim2.new(1, 12, 1, 12)
+		if contain then
+			img.Position = UDim2.fromOffset(math.floor(image.x) - 3, math.floor(image.y) - 3)
+			img.Size = UDim2.fromOffset(math.ceil(image.w) + 6, math.ceil(image.h) + 6)
+		else
+			img.Position = UDim2.fromOffset(-6, -6)
+			img.Size = UDim2.new(1, 12, 1, 12)
+		end
 	end
 	return back
 end
@@ -301,8 +310,8 @@ local function badgeWidget(board, def, it, owned, state, opts, isNext, fresh, fl
 		expandPlate(true)
 		local ring = stroke(medal, GOLD, flat and 2 or 3)
 		table.insert(pulses, { ring = ring, phase = 0 })
-		local ribbon = frame(holder, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 2 - (it.noSocket and 0 or Wall.pad(size))), Size = UDim2.fromOffset(math.max(64, size * (flat and 0.6 or 0.8)), 20), BackgroundColor3 = Color3.fromRGB(176, 44, 44), ZIndex = Z + 9 }, 3)
-		words(ribbon, { Size = UDim2.fromScale(1, 1), Text = "Next up", TextColor3 = Color3.fromRGB(255, 236, 200), ZIndex = Z + 10 })
+		local ribbon = frame(holder, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 2 - (it.noSocket and 0 or Wall.pad(size))), Size = UDim2.fromOffset(math.max(64, size * (flat and 0.6 or 0.8)), 20), BackgroundColor3 = Color3.fromRGB(226, 184, 88), ZIndex = Z + 9 }, 3)
+		words(ribbon, { Size = UDim2.fromScale(1, 1), Text = "Next up", TextColor3 = Color3.fromRGB(58, 36, 18), ZIndex = Z + 10 }) -- a small gold ribbon, not a red bar
 	end
 	-- the whole medal is the click target; hover raises it a little (not on touch)
 	local hit = Instance.new("TextButton")
@@ -350,7 +359,7 @@ function BadgeWall.render(board, chip, have, opts)
 		lay, painted = grid, false
 	end
 	if painted then
-		sceneBackdrop(board, sc)
+		sceneBackdrop(board, sc, lay.image and { x = lay.image.x, y = lay.image.y, w = lay.image.w, h = lay.image.h, contain = lay.contain })
 	else
 		furniture(board, Wall.FURNITURE[chip] or "cabinet", w, h, lay.shelves, lay.items)
 	end
