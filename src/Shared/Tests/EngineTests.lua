@@ -4800,9 +4800,8 @@ end })
 
 table.insert(tests, { name = "High Card hint fires once, only with a Discard left, after the tutorial", fn = function()
 	local profile = PlayerProfile.new()
-	expectFalse(Onboarding.shouldShowHighCardHint("High Card", 2, profile)) -- tutorial still running
-	PlayerProfile.markTutorialSeen(profile)
-	expectTrue(Onboarding.shouldShowHighCardHint("High Card", 1, profile))
+	expectFalse(Onboarding.shouldShowHighCardHint("High Card", 2, profile, true)) -- the guided first run's own lines are still up
+	expectTrue(Onboarding.shouldShowHighCardHint("High Card", 1, profile)) -- no Tutorial tile needed
 	expectFalse(Onboarding.shouldShowHighCardHint("High Card", 0, profile))
 	expectFalse(Onboarding.shouldShowHighCardHint("Pair", 2, profile))
 	expectFalse(Onboarding.shouldShowHighCardHint("High Card", 2, nil))
@@ -10999,7 +10998,7 @@ table.insert(tests, { name = "Hints: data table valid, each hint once, never in 
 	expectEqual(Hints.dueFor({ phase = "playing" }, {}, {}), nil)
 	expectEqual(Hints.dueFor({ phase = "playing", handsPlayedTotal = 1 }, {}, {}).id, "first_score")
 	expectEqual(Hints.dueFor({ phase = "shop" }, {}, {}).id, "first_counter")
-	expectEqual(Hints.dueFor({ phase = "roundSelect", ownedPatrons = { {} } }, {}, {}).id, "first_patron")
+	expectEqual(Hints.dueFor({ phase = "roundSelect", ownedPatrons = { {} } }, { first_score = true }, {}).id, "first_patron") -- the Patron line waits for the Chips x Mult line
 	expectEqual(Hints.dueFor({ phase = "roundSelect", menuRecipeInventory = { "level_pair" } }, {}, {}).id, "first_recipe")
 	expectEqual(Hints.dueFor({ phase = "playing", bossModifier = {} }, {}, {}).id, "first_boss")
 	expectEqual(Hints.dueFor({ phase = "roundSelect", lastInterest = 2 }, {}, {}).id, "first_interest")
@@ -11687,8 +11686,10 @@ table.insert(tests, { name = "NextGoal order: tutorial, then Night 1, Daily ches
 	expectTrue(#goal.text <= 40 and goal.ratio >= 0 and goal.ratio <= 1)
 	-- tutorial and Night 1 still come first
 	profile.hasSeenTutorial = false
+	profile.stats.runsStarted = 0 -- the Tutorial goal shows only before the first run starts
 	expectEqual(NextGoal.compute(profile, day, {}).kind, "tutorial")
 	profile.hasSeenTutorial = true
+	profile.stats.runsStarted = math.max(1, profile.stats.runsStarted or 0)
 	-- once every reached tier is claimed, the Season step is gone and a Quest (or later step) follows
 	SeasonTrack.claimAll(profile, day)
 	expectTrue(NextGoal.compute(profile, day, {}).kind ~= "season")

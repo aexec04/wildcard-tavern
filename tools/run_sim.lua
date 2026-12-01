@@ -11,7 +11,7 @@
 		lua5.3 tools/run_sim.lua --chase-table --runs 300 --build mid
 
 	Options:
-		--bot random|greedy|decent|builder|build   (default decent; builder also picks which draw to chase;
+		--bot random|naive|greedy|decent|builder|build   (default decent; naive = five random cards, no discards; builder also picks which draw to chase;
 		                             build follows a strategy profile: --build ID or --build all, see tools/sim/builds/README.lua)
 		--build-table                clear rate per Night 1 to 10 and win rate per build profile; --out-outbox also writes it to
 		                             claude/OUTBOX.md section "Build bot table"

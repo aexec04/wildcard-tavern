@@ -1964,7 +1964,7 @@ local function startNewSession(player, deckVariantId, difficultyId, seededRng, s
 					require(Engine:WaitForChild("FirstHandBoost")).apply(sessions[player].state) -- the very first hand always holds a Pair
 					sessions[player].guided = true -- first run of a new profile: fixed starter Patron, no drafts, a short hint (Engine/GuidedHand)
 				else
-					sessions[player].choice = RunChoice.startDraft(sessions[player].state, true) -- start-of-run draft
+					sessions[player].choice = RunChoice.startDraft(sessions[player].state, true, profile.stats.runsStarted) -- start-of-run draft (first runs: simple pool)
 				end
 			end
 			sessions[player].startedAt = os.time() -- the Speed Run challenge times the run from here
@@ -2324,7 +2324,7 @@ Rem.PlayHand.OnServerEvent:Connect(function(player, cardIndices)
 	end
 
 	local profile = profiles[player]
-	if TutorialStart.writesProfile(session) and Onboarding.shouldShowHighCardHint(result.handName, session.state.discardsRemaining, profile) then
+	if TutorialStart.writesProfile(session) and Onboarding.shouldShowHighCardHint(result.handName, session.state.discardsRemaining, profile, session.guided == true and (tonumber(session.state.handsPlayedTotal) or 0) <= 3) then
 		PlayerProfile.markHighCardHintSeen(profile)
 		profileDirty[player] = true
 		session.onboardingHint = Onboarding.HIGH_CARD_HINT

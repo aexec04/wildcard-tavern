@@ -27,7 +27,7 @@ Hints.Definitions = {
 	{ id = "first_score", icon = "✨", target = "score", text = "[Chips] times [Mult] is your hand's score.",
 		trigger = function(state) return state.phase == "playing" and (state.handsPlayedTotal or 0) >= 1 end },
 	{ id = "first_patron", icon = "🧑‍🍳", target = "patrons", text = "Patrons score for you every hand. Keep them happy.",
-		trigger = function(state) return count(state.ownedPatrons) >= 1 end },
+		trigger = function(state, _, seen) return count(state.ownedPatrons) >= 1 and type(seen) == "table" and seen.first_score == true end }, -- after the Chips x Mult line, never on top of it
 	{ id = "first_recipe", icon = "📖", target = "recipes", text = "Recipes are one use helpers: tap one, pick cards, press Use.",
 		trigger = function(state)
 			return count(state.houseRecipeInventory) + count(state.menuRecipeInventory) + count(state.secretRecipeInventory) >= 1
@@ -37,7 +37,7 @@ Hints.Definitions = {
 	{ id = "first_stakes", icon = "🏅", target = "stakes", text = "Win to unlock harder stakes with better bragging rights.",
 		trigger = function(_, ctx) return ctx and ctx.runSetupOpen == true end },
 	{ id = "first_counter", icon = "🛒", target = "counter", text = "Spend Tips here on Patrons, Packs and Recipes.",
-		trigger = function(state) return state.phase == "shop" end },
+		trigger = function(state) return state.phase == "shop" and (tonumber(state.night) or 1) <= 1 end }, -- the first Counter only (Night 1)
 	{ id = "first_quests", icon = "📜", target = "quests", text = "Three new quests every day. Finish them for XP.",
 		trigger = function(_, ctx) return ctx and ctx.questsOpen == true end },
 	{ id = "first_season", icon = "🎟️", target = "season", text = "Earn XP all month to claim season rewards.",
@@ -90,7 +90,7 @@ function Hints.dueFor(state, seen, ctx)
 	seen = type(seen) == "table" and seen or {}
 	for _, hint in ipairs(Hints.Definitions) do
 		if not seen[hint.id] then
-			local ok, due = pcall(hint.trigger, state, ctx or {})
+			local ok, due = pcall(hint.trigger, state, ctx or {}, seen)
 			if ok and due then
 				return hint
 			end

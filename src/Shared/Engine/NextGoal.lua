@@ -52,7 +52,8 @@ end
 
 function NextGoal.compute(profile, day, names)
 	names = names or {}
-	if not profile.hasSeenTutorial then
+	-- The Tutorial tile is optional: the goal points at it only until the first real run starts, then Night 1 is the goal.
+	if not profile.hasSeenTutorial and ((profile.stats or {}).runsStarted or 0) < 1 then
 		return { kind = "tutorial", icon = "📖", text = "Next goal: finish the tutorial", ratio = 0 }
 	end
 	local stats = profile.stats or {}

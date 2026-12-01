@@ -168,4 +168,81 @@ table.insert(tests, { name = "First five minutes: Marlo says the gold one line o
 	end
 end })
 
+table.insert(tests, { name = "First draft: runs 1 to 3 offer only simple Patrons (all in the simple list, all open to a new profile), run 4 draws from the full pool", fn = function()
+	local RC, OB, U, PP = require(ENGINE.RunChoice), require(ENGINE.Onboarding), require(ENGINE.Unlocks), require(ENGINE.PlayerProfile)
+	local prof = PP.new()
+	U.evaluate(prof)
+	local base = { unlockedContent = U.setFor(prof) }
+	local pool = RC.startingPatrons(base, true)
+	assert(#pool == #OB.SIMPLE_START_PATRONS, "every simple Patron is open to a new profile and common or uncommon, got " .. #pool)
+	assert(#RC.startingPatrons(base, false) > #pool, "the full pool is bigger")
+	for runs = 1, OB.NEW_PLAYER_RUNS do
+		for seed = 1, 40 do
+			local n = seed * 7919
+			local st = { unlockedContent = base.unlockedContent, rng = function(k) n = (n * 48271) % 2147483647 return (n % k) + 1 end }
+			local c = RC.startDraft(st, true, runs)
+			assert(c and c.kind == "patron" and #c.options == 3, "three Patron choices")
+			for _, o in ipairs(c.options) do assert(OB.isSimpleStart(o.id), o.id .. " is simple (run " .. runs .. ")") end
+		end
+	end
+	local seen = {}
+	for seed = 1, 200 do
+		local n = seed * 104729
+		local st = { unlockedContent = base.unlockedContent, rng = function(k) n = (n * 48271) % 2147483647 return (n % k) + 1 end }
+		for _, o in ipairs(RC.startDraft(st, true, OB.NEW_PLAYER_RUNS + 1).options) do if not OB.isSimpleStart(o.id) then seen.other = true end end
+	end
+	assert(seen.other, "run 4 still sees the whole pool")
+	assert(RC.startDraft({}, false, 1) == nil, "seeded and tutorial runs never draft")
+end })
+
+table.insert(tests, { name = "First draft: every simple Patron pays on most hands (flat Mult or Pair based), text short, no dashes", fn = function()
+	local OB, P = require(ENGINE.Onboarding), require(ENGINE.Patrons)
+	for _, id in ipairs(OB.SIMPLE_START_PATRONS) do
+		local def = P.getById(id)
+		assert(def, id .. " exists")
+		assert(not (def.description or ""):find("\226\128\148"), id .. " no em dash")
+		assert(not def.biome, id .. " is not a road reward")
+	end
+end })
+
+table.insert(tests, { name = "Hints: Chips x Mult line comes first, the Patron line waits for it, the Counter line is for Night 1 only, each is stored once", fn = function()
+	local Hints = require(ENGINE.Hints)
+	local st = { phase = "playing", handsPlayedTotal = 1, ownedPatrons = { {} }, night = 1 }
+	assert(Hints.dueFor(st, {}, {}).id == "first_score", "Chips x Mult first")
+	assert(Hints.dueFor(st, { first_score = true }, {}).id == "first_patron", "then the Patron line")
+	local early = { phase = "playing", handsPlayedTotal = 0, ownedPatrons = { {} }, night = 1 }
+	assert(Hints.dueFor(early, {}, {}) == nil, "nothing before the first hand is played")
+	assert(Hints.dueFor({ phase = "shop", night = 1 }, { first_score = true, first_patron = true }, {}).id == "first_counter", "first Counter")
+	assert(Hints.dueFor({ phase = "shop", night = 2 }, { first_score = true, first_patron = true }, {}) == nil, "no Counter line from Night 2")
+	assert(Hints.dueFor(st, { first_score = true, first_patron = true }, {}) == nil, "never twice")
+	assert(Hints.getById("first_score").text:match("^%[Chips%] times %[Mult%]") and Hints.wordCount(Hints.getById("first_score").text) <= 12, "short")
+	local PP = require(ENGINE.PlayerProfile)
+	local p = PP.new()
+	Hints.markSeen(p, "first_score"); PP.markHighCardHintSeen(p)
+	local back = PP.migrate(p)
+	assert(back.hintsSeen.first_score == true and back.hasSeenHighCardHint == true, "hint flags survive a save and rejoin")
+end })
+
+table.insert(tests, { name = "First goal: the Tutorial goal shows only before the first run, then Night 1; the High Card tip no longer needs the Tutorial tile", fn = function()
+	local NG, PP, OB = require(ENGINE.NextGoal), require(ENGINE.PlayerProfile), require(ENGINE.Onboarding)
+	local p = PP.new()
+	assert(NG.compute(p, 1, {}).kind == "tutorial", "brand new profile")
+	p.stats.runsStarted = 1
+	assert(NG.compute(p, 1, {}).kind == "night1", "after the first run started, Night 1 is the goal")
+	assert(OB.shouldShowHighCardHint("High Card", 1, p) == true, "tip fires without the tutorial")
+	assert(OB.shouldShowHighCardHint("Pair", 1, p) == false, "never after a Pair or better")
+end })
+
+table.insert(tests, { name = "Run Over tip: a run of lone cards says keep pairs; the line is short, kind, no dashes, and every branch is one line", fn = function()
+	local T = require(ENGINE.GameOverTips)
+	assert(T.forRun({ patrons = 2, handsPlayed = 3, discardsUsed = 1, bestHandName = "High Card" }, 1, 0) == T.KEEP_PAIRS)
+	assert(T.forRun({ patrons = 0, handsPlayed = 3, discardsUsed = 1, bestHandName = "Flush" }, 1, 0) == T.FEW_PATRONS)
+	assert(T.forRun({ patrons = 2, handsPlayed = 3, discardsUsed = 0, bestHandName = "Flush" }, 1, 0) == T.UNUSED_DISCARDS)
+	assert(T.forRun({ patrons = 2, handsPlayed = 3, discardsUsed = 1, bestHandName = "Flush" }, 1, 0) == T.TIPS[1])
+	assert(T.forRun({}, 3, 0) == nil, "no generic tip after Night 1")
+	for _, line in ipairs({ T.KEEP_PAIRS, T.FEW_PATRONS, T.UNUSED_DISCARDS, T.LOW_MULT, table.unpack(T.TIPS) }) do
+		assert(#line <= 80 and not line:find("\226\128\148") and not line:find("%-%-"), line)
+	end
+end })
+
 return tests

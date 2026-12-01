@@ -17,6 +17,7 @@
 ]]
 
 local Patrons = require(script.Parent.Patrons)
+local Onboarding = require(script.Parent.Onboarding)
 local RunModifiers = require(script.Parent.RunModifiers)
 local RunEvents = require(script.Parent.RunEvents)
 local NightBoons = require(script.Parent.NightBoons)
@@ -54,18 +55,18 @@ local function draw(list, count, rng)
 end
 
 -- Patrons that may be offered as a starting pick: open for this run, common or uncommon, not a road reward.
-function RunChoice.startingPatrons(state)
+function RunChoice.startingPatrons(state, simple)
 	local list = {}
 	for _, patron in ipairs(Unlocks.filter(state, "patron", Patrons.Definitions)) do
-		if not patron.biome and rarityIndex(patron) <= RunChoice.MAX_START_RARITY then
+		if not patron.biome and rarityIndex(patron) <= RunChoice.MAX_START_RARITY and (not simple or Onboarding.isSimpleStart(patron.id)) then
 			list[#list + 1] = patron
 		end
 	end
 	return list
 end
 
-local function patronChoice(state)
-	local picks = draw(RunChoice.startingPatrons(state), RunChoice.DRAFT_SIZE, rngOf(state))
+local function patronChoice(state, simple)
+	local picks = draw(RunChoice.startingPatrons(state, simple), RunChoice.DRAFT_SIZE, rngOf(state))
 	if #picks == 0 then
 		return nil
 	end
@@ -147,11 +148,13 @@ function RunChoice.rewardDraft(state, allowed)
 end
 
 -- The first choice of a fresh normal run, or nil when `allowed` is false (seeded and tutorial runs).
-function RunChoice.startDraft(state, allowed)
+-- runsStarted (optional): a profile in its first runs gets the simple pool (Engine/Onboarding.SIMPLE_START_PATRONS).
+function RunChoice.startDraft(state, allowed, runsStarted)
 	if allowed == false then
 		return nil
 	end
-	return patronChoice(state) or modifierChoice(state)
+	local simple = Onboarding.useSimpleDraft(runsStarted, false)
+	return patronChoice(state, simple) or patronChoice(state, false) or modifierChoice(state)
 end
 
 local function eventChoice(event)

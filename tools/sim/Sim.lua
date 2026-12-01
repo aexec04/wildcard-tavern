@@ -635,6 +635,19 @@ local function randomPlay(state, rng)
 	return chosen
 end
 
+-- NAIVE bot (a player who thinks about nothing): taps five cards at random and presses Play Hand, never discards.
+local function naivePlay(state, rng)
+	local boss = state.bossModifier
+	local size = math.min(boss and boss.requiredCardsPerHand or 5, #state.hand)
+	local minCards = (boss and boss.minCardsPerHand) or (state.challenge and state.challenge.minCardsPerHand)
+	if minCards and size < minCards then size = math.min(minCards, #state.hand) end
+	local pool = {}
+	for i = 1, #state.hand do pool[i] = i end
+	local chosen = {}
+	for _ = 1, size do table.insert(chosen, table.remove(pool, rng(#pool))) end
+	return chosen
+end
+
 local function playRound(state, cfg, rng, rec)
 	local use = { hands = 0, discards = 0 }
 	state.simUse = use
@@ -646,6 +659,10 @@ local function playRound(state, cfg, rng, rec)
 		if cfg.bot == "random" then
 			result = E.RunState.playHand(state, randomPlay(state, rng))
 			use.hands = use.hands + 1
+		elseif cfg.bot == "naive" then
+			result = E.RunState.playHand(state, naivePlay(state, rng))
+			use.hands = use.hands + 1
+			rec.handsPlayed[result.handName] = (rec.handsPlayed[result.handName] or 0) + 1
 		else
 			local profile = cfg.bot == "build" and state.simProfile or nil
 			local bestScore, combo, rawBest = Sim.bestPlay(state, profile)

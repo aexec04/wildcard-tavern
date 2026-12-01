@@ -28,11 +28,33 @@ end
 
 -- Fires once per profile, on the first High Card played with a Discard to
 -- spare. Waits until the tutorial is over so it can't talk over it.
-function Onboarding.shouldShowHighCardHint(handName, discardsRemaining, profile)
-	if not profile or profile.hasSeenHighCardHint or not profile.hasSeenTutorial then
+-- No longer waits for the Tutorial tile (optional now, a player who never opens it would never be told).
+-- guidedActive: the first run's own guided lines are still up, so wait for a later High Card.
+function Onboarding.shouldShowHighCardHint(handName, discardsRemaining, profile, guidedActive)
+	if not profile or profile.hasSeenHighCardHint or guidedActive == true then
 		return false
 	end
 	return handName == "High Card" and discardsRemaining >= 1
+end
+
+-- FIRST DRAFT POOL. The first Patron draft of runs 1 to NEW_PLAYER_RUNS offers only these: flat, easy to read, and they pay on
+-- almost every hand (Pair, suit count, face cards, Discards left). Measured with tools/run_sim.lua --bot naive and decent
+-- (claude/FIRST-5-MIN.md). Scaling, economy and rare-hand Patrons wait for later runs.
+Onboarding.SIMPLE_START_PATRONS = {
+	"the_regular", "regulars_round", "triple_scoop", "spare_shuffle", "even_keel",
+	"suit_yourself", "sparkling_service", "rowdy_bunch", "sharp_dressed", "vip_table",
+}
+
+-- runsStarted counts the run being started (the first run is 1).
+function Onboarding.useSimpleDraft(runsStarted, isSeeded)
+	return not isSeeded and type(runsStarted) == "number" and runsStarted <= Onboarding.NEW_PLAYER_RUNS
+end
+
+function Onboarding.isSimpleStart(id)
+	for _, v in ipairs(Onboarding.SIMPLE_START_PATRONS) do
+		if v == id then return true end
+	end
+	return false
 end
 
 return Onboarding
