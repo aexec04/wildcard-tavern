@@ -33,43 +33,7 @@ function M.show(root, boss)
 	-- the Gameplay v2 table shows the boss once (intro, then one slim rule plate in Gameplay2MomentsFX): no second red plate here
 	local g2 = root:FindFirstChild("Gameplay2")
 	if g2 and g2:IsA("GuiObject") and g2.Visible then return end
-	local size = root.AbsoluteSize
-	if not Layout.fits(size.X, size.Y) then return end
-	local rects = Layout.rects(size.X, size.Y)
-	local p = BossPresence.plate(size.X, size.Y, rects, rects.patrons)
-	if p.h < 20 then return end
-
-	plate = Instance.new("TextLabel")
-	plate.Name = "BossPresencePlate"
-	plate.Size = UDim2.fromOffset(p.w, p.h)
-	plate.Position = UDim2.fromOffset(p.x, p.y)
-	plate.BackgroundColor3 = Color3.fromRGB(92, 22, 24)
-	plate.BackgroundTransparency = 0.05
-	plate.BorderSizePixel = 0
-	plate.Active = false
-	plate.ZIndex = 34
-	plate.Font = Enum.Font.Merriweather
-	plate.TextSize = p.textSize
-	plate.TextColor3 = Color3.fromRGB(250, 235, 200)
-	plate.TextStrokeColor3 = Color3.fromRGB(30, 8, 8)
-	plate.TextStrokeTransparency = 0.4
-	plate.TextTransparency = 0
-	plate.TextTruncate = Enum.TextTruncate.AtEnd
-	plate.Text = BossPresence.line(boss)
-	local corner = Instance.new("UICorner"); corner.CornerRadius = UDim.new(0, 8); corner.Parent = plate
-	local stroke = Instance.new("UIStroke"); stroke.Color = Color3.fromRGB(214, 168, 70); stroke.Thickness = 2; stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; stroke.Parent = plate
-	plate.Parent = root
-
-	local slide = not fast() and BossPresence.slide(calm())
-	if slide then
-		plate.Position = UDim2.fromOffset(p.x, p.y - slide.rise)
-		plate.TextTransparency, plate.BackgroundTransparency = 1, 1
-		pcall(function()
-			TweenService:Create(plate, TweenInfo.new(slide.dur, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-				{ Position = UDim2.fromOffset(p.x, p.y), TextTransparency = 0, BackgroundTransparency = 0.05 }):Play()
-		end)
-	end
-
+	-- no red name and rule plate any more: the one rule chip on the table (Gameplay2MomentsFX) is the only place the rule is read
 	if BossPresence.pulse(0, calm()) then
 		-- one smooth gradient frame per edge (SmoothVignette), tinted red; its strength follows the sine
 		local v = require(script.Parent.SmoothVignette).build(root, {

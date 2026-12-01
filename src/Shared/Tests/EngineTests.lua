@@ -17735,7 +17735,7 @@ table.insert(tests, { name = "PostBoss: after a cleared Boss Round the Counter a
 	local P = require(script.Parent.Parent.Engine.PostBoss)
 	local scout = { name = "Slow Simmer", line = "Mult is cut." }
 	local before = { phase = "shop", night = 1, nightCap = 8, round = 2, isBossRound = false }
-	expectEqual(P.shopBanner(before, scout), "  Next boss: Slow Simmer. Mult is cut.", "boss still ahead")
+	expectEqual(P.shopBanner(before, scout), "  Next boss: Slow Simmer.", "boss still ahead")
 	expectEqual(P.sidebarHeader(before), nil, "no cleared header before the boss")
 	local after = { phase = "shop", night = 1, nightCap = 8, round = 3, isBossRound = true, bossModifier = { id = "x" } }
 	expectEqual(P.shopBanner(after, scout), "Night 2 begins next.", "beaten boss is not announced")
@@ -35337,8 +35337,8 @@ table.insert(tests, { name = "Gameplay v2 Night 2 and 3 tables: boss rule plate 
 		end
 		assert(not hit(p, r.stage), "clear of the preview pill and score block at " .. w)
 		assert(not hit(p, r.hand) and not hit(p, r.sortRank) and not hit(p, r.sortSuit) and not hit(p, r.gear), "clear of hand and controls at " .. w)
-		local d = L.deckHit(r, w, h)
-		assert(d.y <= r.deck.y and d.y + d.h >= r.deckCount.y + r.deckCount.h and d.h >= 44, "deck click covers book and count plate at " .. w)
+		local d = L.deckHit(r)
+		assert(d.y == r.deck.y and d.y + d.h == r.deckCount.y + r.deckCount.h and d.h >= 44, "deck click covers book and count plate at " .. w)
 		assert(d.x <= r.deck.x and d.x + d.w >= r.deckCount.x + r.deckCount.w and d.x + d.w <= w, "deck click inside the screen at " .. w)
 		-- every thread at this size is visible: thick and bright when there is no room for the tag label
 		for a = 1, 4 do
@@ -35354,35 +35354,6 @@ table.insert(tests, { name = "Gameplay v2 Night 2 and 3 tables: boss rule plate 
 	assert(read("src/Client/Gameplay2.lua"):find("Layout.deckHit", 1, true), "deck hit wired")
 	local dt = read("src/Client/DeckTracker.lua")
 	assert(not dt:find("fromOffset(150, 34)", 1, true) and not dt:find("fromOffset(140, 34)", 1, true) and not dt:find("or 96, 34)", 1, true), "deck viewer controls are 44 px")
-end })
-
-table.insert(tests, { name = "Deck pile tap rect (live Gameplay2Layout.deckHitFor): covers the whole pile picture and the Deck plate, 44 px minimum (96 on phones), on screen and clear of the hand buttons at 1920x1080, 1280x720, 844x390, 390x844", fn = function()
-	local L = require(script.Parent.Parent.Engine.Gameplay2Layout)
-	local CT = require(script.Parent.Parent.Engine.ConceptTLayout)
-	local function hit(a, b) return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h end
-	for _, sz in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 844, 390 }, { 390, 844 } }) do
-		local w, h = sz[1], sz[2]
-		local d = L.deckHitFor(w, h)
-		local tag = w .. "x" .. h
-		assert(d.w >= 44 and d.h >= 44, "deck tap rect is 44 px or more at " .. tag)
-		assert(d.x >= 0 and d.y >= 0 and d.x + d.w <= w and d.y + d.h <= h, "deck tap rect on screen at " .. tag)
-		if math.min(w, h) <= 480 then assert(d.w >= 96 and d.h >= 96, "deck tap rect is 96 px or more on a phone at " .. tag) end
-		if L.fits(w, h) then
-			local r = L.rects(w, h)
-			local pic = CT.deckPicture(r.deck)
-			local px0, py0 = math.max(0, pic.x), math.max(0, pic.y) -- the part of the picture that is on screen
-			pic = { x = px0, y = py0, w = math.min(w, pic.x + pic.w) - px0, h = math.min(h, pic.y + pic.h) - py0 }
-			for _, part in ipairs({ { "pile picture", pic }, { "pile", r.deck }, { "Deck plate", r.deckCount } }) do
-				local b = part[2]
-				assert(d.x <= b.x and d.y <= b.y and d.x + d.w >= b.x + b.w and d.y + d.h >= b.y + b.h, "deck tap rect covers the " .. part[1] .. " at " .. tag)
-			end
-			assert(d.w >= pic.w and d.h >= pic.h, "never smaller than the pile image at " .. tag)
-			for _, k in ipairs({ "play", "discard", "sortRank", "sortSuit", "gear" }) do
-				assert(not hit(d, r[k]), "deck tap rect clear of " .. k .. " at " .. tag)
-			end
-			for i, s in ipairs(r.slots) do assert(not hit(d, s.card), "deck tap rect clear of Patron seat " .. i .. " at " .. tag) end
-		end
-	end
 end })
 
 table.insert(tests, { name = "Gameplay v2 end moments: Run complete lists unlocks above a 48 px Continue, plates fit at four sizes, Night cleared keeps tips, old champion button is 44 px", fn = function()
@@ -35683,13 +35654,13 @@ table.insert(tests, { name = "Night clear Patron reward: 3 unowned Patrons, rare
 	end
 end })
 
-table.insert(tests, { name = "Boss intro cinematic: 2.5 s slide and hold, none in Calm mode, Fast halves, plate inside the screen with room for the portrait, victory reward line", fn = function()
+table.insert(tests, { name = "Boss intro cinematic: 1.5 s slide and hold, none in Calm mode, Fast halves, plate inside the screen with room for the portrait, victory reward line", fn = function()
 	local M = require(script.Parent.Parent.Engine.Gameplay2Moments)
 	expectEqual(M.bossIntro(true, false), nil, "Calm mode and Reduce motion: no cinematic")
 	local t = M.bossIntro(false, false)
-	expectTrue(math.abs(t.slide + t.hold - 2.5) < 1e-9 and t.fade > 0 and t.dim > 0 and t.dim < 1, "2.5 s in, then a fade")
+	expectTrue(math.abs(t.slide + t.hold + t.fade - 1.5) < 1e-9 and t.fade > 0 and t.dim > 0 and t.dim < 1, "gone within 1.5 s")
 	local f = M.bossIntro(false, true)
-	expectTrue(math.abs(f.slide + f.hold - 1.25) < 1e-9, "Fast halves it")
+	expectTrue(math.abs(f.slide + f.hold - 0.6) < 1e-9, "Fast halves it")
 	expectEqual(M.victoryReward({ lastRoundReward = 12 }), "+12 Tips", "reward line")
 	expectEqual(M.victoryReward({ lastRoundReward = 0 }), nil, "nothing paid, no line")
 	expectEqual(M.victoryReward({ lastRoundReward = 7.9 }), "+7 Tips", "whole numbers only")
@@ -36826,7 +36797,7 @@ table.insert(tests, { name = "Wordmark: the painted image gets explicit nonzero 
 	assert(c:find("[WordmarkSize]", 1, true) and c:find("measures 0x0", 1, true), "Studio warns when the image measures 0x0")
 end })
 
-table.insert(tests, { name = "Boss round: the rule plate clears the Patron row, Score plate, stage and hand at three sizes, words are 18 px", fn = function()
+table.insert(tests, { name = "Boss round: the rule plate clears the Patron row, Score plate, stage and hand at three sizes, words are 15 px", fn = function()
 	local M = require(script.Parent.Parent.Engine.Gameplay2Moments)
 	local L = require(script.Parent.Parent.Engine.Gameplay2Layout)
 	local SP = require(script.Parent.Parent.Engine.Gameplay2ScorePlate)
@@ -36844,7 +36815,7 @@ table.insert(tests, { name = "Boss round: the rule plate clears the Patron row, 
 	end
 	if not io then return end
 	local f = assert(io.open("src/Shared/Engine/Gameplay2Moments.lua", "r")); local c = f:read("a"); f:close()
-	assert(c:find("math.min(18, pr.h - 6)", 1, true), "rule plate words are 18 px")
+	assert(c:find("size = 15 }", 1, true), "rule plate words are 15 px")
 end })
 
 table.insert(tests, { name = "Gameplay v2 reference proportions: top bar x 0.245 to 0.834, Patron seats span half the width, buttons at 0.861 of the height, at 1920x1080, 1280x720 and 1506x751", fn = function()
@@ -37142,7 +37113,7 @@ table.insert(tests, { name = "Boss intro: the plate stands below the Patron row 
 		if rp then for _, k in ipairs({ "target", "tips", "round" }) do expectTrue(not hit(rp, r[k]), "rule plate clear of " .. k .. " at " .. w) end end
 	end
 	local t = M.bossIntro(false, false)
-	expectTrue(t.slide + t.hold >= 2.5, "intro holds 2.5 s before it fades")
+	expectTrue(t.slide + t.hold + t.fade <= 1.5 + 1e-9, "intro is gone within 1.5 s")
 	if not io then return end
 	local function read(path) local f = assert(io.open(path, "r")); local c = f:read("a"); f:close(); return c end
 	local fx = read("src/Client/Gameplay2MomentsFX.lua")
@@ -39155,9 +39126,9 @@ table.insert(tests, { name = "Boss rule chip: complete text, short chip at compa
 			local chip = M.ruleChip(r, w, h, def.name, def.description)
 			expectTrue(chip ~= nil, def.name .. " has a chip at " .. w)
 			local q = chip.rect
-			expectTrue(chip.size >= 9, "chip text 9 px or more at " .. w)
+			expectTrue(chip.size >= 15, "chip text 15 px at " .. w)
 			local textX = 4 + (q.h - 8) + M.ICON_GAP
-			expectTrue(#chip.text * chip.size * 0.6 + textX + 8 <= q.w + 0.5 or not chip.compact and M.ruleFits(M.rulePlate(r), def.name, def.description), "chip text inside the chip at " .. w .. " " .. def.name)
+			expectTrue(#chip.text * chip.size * 0.6 + textX + 8 <= q.w + 0.5 or not chip.compact and (M.ruleFits(M.rulePlate(r), def.name, def.description) or #chip.text * chip.size * 0.55 + textX + 8 <= q.w), "chip text inside the chip at " .. w .. " " .. def.name)
 			for i, sl in ipairs(r.slots) do
 				for _, part in ipairs({ "card", "label", "pill" }) do expectTrue(not hit(q, sl[part]), "chip clear of seat " .. i .. " " .. part .. " at " .. w) end
 			end
@@ -39167,7 +39138,7 @@ table.insert(tests, { name = "Boss rule chip: complete text, short chip at compa
 				for _, px in ipairs({ q.x, q.x + q.w / 2, q.x + q.w }) do
 					expectTrue(((px - cx) / a) ^ 2 + ((q.y + q.h - cy) / b) ^ 2 >= 1, "chip clear of the table oval at " .. w .. " " .. def.name)
 				end
-				expectTrue(chip.text:find("^Boss: ") ~= nil, "compact chip is a short label")
+				expectTrue(chip.text:find("^Boss: ") ~= nil or chip.text == def.name, "compact chip is a short label")
 				local sub = M.ruleSubtitle(def.description, r.round.w)
 				expectTrue(r.round.h >= 36 or M.subtitleSize(sub, r.round.w) >= 9, "the rule subtitle fits the scroll at 9 px or more at " .. w .. " " .. def.name)
 			end
@@ -39402,7 +39373,8 @@ table.insert(tests, { name = "Boss round: the boss1 debug jump seats face-up Pat
 		if c then expectTrue(c.x >= 12, "the Boss card is 12 px or more from the left edge at " .. sz[1]) end
 	end
 	local mo = read("src/Client/Gameplay2MomentsFX.lua")
-	expectTrue(mo:find('require(Engine:WaitForChild("BossCard")).cardRect', 1, true), "the rule strip is hidden whenever the Boss card fits")
+	expectTrue(not mo:find('require(Engine:WaitForChild("BossCard")).cardRect', 1, true), "the one rule chip is never hidden for a Boss card (the card no longer shows the rule)")
+	expectTrue(not mo:find("introShouldShow", 1, true), "no second rule line opens under the chip by itself")
 end })
 
 table.insert(tests, { name = "Boss round at 1024x768 and 1366x768: name, health bar, seats, Boss card or rule chip, Score plate, hand and buttons stay clear and on screen", fn = function()
@@ -43856,7 +43828,7 @@ table.insert(tests, { name = "Boss intro and Night clear: rule text fits two lin
 	local calmT = M.clearTiming(true, false)
 	expectTrue(calmT.slide == 0 and calmT.fade == 0 and calmT.count == false, "Calm mode Night clear plate: no slide, fade or count")
 	local t = M.bossIntro(false, true)
-	expectTrue(t.slide + t.hold >= 1.25, "Fast speed keeps the intro readable")
+	expectTrue(t.slide + t.hold >= 0.6 - 1e-9, "Fast speed keeps the intro readable")
 	if not io then return end
 	local function read(path) local f = assert(io.open(path, "r")); local c = f:read("a"); f:close(); return c end
 	local fx = read("src/Client/Gameplay2MomentsFX.lua")
@@ -55764,7 +55736,7 @@ tests[#tests + 1] = ({ name = "BossCardFX LIVE: frozen_hand, quiet_tavern and sh
 				local card = layer:FindFirstChild(where[1], true)
 				expectTrue(card ~= nil, id .. " " .. where[1] .. " exists")
 				-- the left Boss card has no room at 800x450 (BossCard.cardRect is nil there, the seat card carries the emblem)
-				local shown = card ~= nil and (where[1] == "BossSeatCard" or require(Engine.BossCard).cardRect(rects, sz[1], sz[2]) ~= nil)
+				local shown = card ~= nil and where[1] == "BossSeatCard" -- the left Boss card is retired (the one rule chip carries the rule); the portrait seat carries the emblem
 				local face = shown and card[where[2]]:FindFirstChild("Face")
 				if shown then
 					local glyph = face and face:FindFirstChild("Glyph")

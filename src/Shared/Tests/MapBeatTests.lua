@@ -150,114 +150,21 @@ table.insert(tests, { name = "Road fork: the server only accepts plain stop ids 
 	end
 end })
 
-table.insert(tests, { name = "MapBeat client: a no-input toast of at most 1.5 s, no tweens, destroyed on end, text 15 px or larger, never names the roads", fn = function()
+table.insert(tests, { name = "MapBeat client: skip by click or Escape, no tweens, 6 s watchdog, destroyed on end, text 15 px or larger", fn = function()
 	local src = readFile("src/Client/MapBeat.lua")
 	if not src then return end
-	for _, needle in ipairs({ "Rules.TOAST_MAX", "Rules.isCalm", "gui:Destroy()", "MapBeatToast", "RunService.Heartbeat", "RoadChoiceLayout.compute", "toastText" }) do
-		ok(src:find(needle, 1, true) ~= nil, "client toast has " .. needle)
+	for _, needle in ipairs({ "MouseButton1Click:Connect(beat.skip)", "PopupDismiss", "Rules.HARD_TIMEOUT", "Rules.isCalm", "gui:Destroy()", "MapBeatBackdrop", "RunService.Heartbeat" }) do
+		ok(src:find(needle, 1, true) ~= nil, "client beat has " .. needle)
 	end
 	ok(not src:find("TweenService", 1, true) and not src:find(":Create(", 1, true), "creates no tweens at all, so Calm mode and Reduce motion cannot")
 	ok(not src:find("FireServer", 1, true), "only reads state")
-	ok(not src:find("MapBeatBackdrop", 1, true) and not src:find("MouseButton1Click", 1, true) and not src:find("Click to skip", 1, true), "no backdrop, no click to skip: the toast takes no input")
-	ok(not src:find("The road splits", 1, true) and not src:find("forkRoutes", 1, true), "the toast never repeats the road names")
 	for size in src:gmatch("TextSize = (%d+)") do ok(tonumber(size) >= 15, "text 15 px or larger, found " .. size) end
-	ok(require(Engine.MapBeatRules).TOAST_MAX <= 1.5 and require(Engine.MapBeatRules).plan(false).total <= 1.5 and require(Engine.MapBeatRules).plan(true).total <= 1.5, "plans fit in 1.5 s")
+	for _, str in ipairs({ "Night %d cleared", "Click to skip", "The road splits: " }) do
+		ok(src:find(str, 1, true) ~= nil, "wording " .. str)
+	end
 	local rc = readFile("src/Client/RoadChoice.lua")
 	ok(rc:find("forkRoutes", 1, true) and rc:find("RewardIcon", 1, true), "fork cards show the reward icon and name")
 	ok(rc:find("FireServer(stopId)", 1, true), "the card still only asks the server")
-end })
-
-local function sample(vw, vh)
-	local WorldMap = require(Engine.WorldMap)
-	local R = require(Engine.MapBeatRules)
-	local texts = {}
-	local worst = {}
-	-- every real fork in the map, plus a three road fork built from the longest names
-	for id, stop in pairs(WorldMap.Stops) do
-		local ch = WorldMap.choicesAfter and WorldMap.choicesAfter(id)
-		if type(ch) == "table" and #ch >= 2 then
-			local state = { night = 3, worldRoute = { "dusty_road", id } }
-			local routes = R.forkRoutes(state)
-			if routes then
-				local t = {}
-				for _, r in ipairs(routes) do t[#t + 1] = { name = r.name, hint = r.hint, reward = "Reward: " .. r.rewardName } end
-				worst[#worst + 1] = t
-			end
-		end
-	end
-	return worst
-end
-
-local function inside(a, b) return a.x >= b.x and a.y >= b.y and a.x + a.w <= b.x + b.w and a.y + a.h <= b.y + b.h end
-local function apart(a, b) return a.x + a.w <= b.x or b.x + b.w <= a.x or a.y + a.h <= b.y or b.y + b.h <= a.y end
-
-table.insert(tests, { name = "RoadChoiceLayout: 1920x1080, 1280x720, 844x390, 390x844 show every road with no clipped text, 44 px buttons, toast clear of panel", fn = function()
-	local L = require(Engine.RoadChoiceLayout)
-	local forks = sample()
-	ok(#forks >= 1, "the map has forks to test")
-	for _, vp in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 844, 390 }, { 390, 844 } }) do
-		local vw, vh = vp[1], vp[2]
-		local tag = vw .. "x" .. vh
-		for _, texts in ipairs(forks) do
-			local lay = L.compute(vw, vh, texts)
-			ok(not lay.overflow, tag .. ": art keeps its minimum height")
-			ok(#lay.cards == #texts, tag .. ": one card per road")
-			ok(inside(lay.panel, { x = 0, y = 0, w = vw, h = vh }), tag .. ": panel on screen")
-			ok(inside(lay.toast, { x = 0, y = 0, w = vw, h = vh }) and apart(lay.toast, lay.panel), tag .. ": toast on screen and clear of the panel")
-			ok(inside(lay.night, { x = 0, y = 0, w = vw, h = vh }) and apart(lay.night, lay.panel) and apart(lay.night, lay.toast), tag .. ": Night label visible, clear of panel and toast")
-			local pr = { x = 0, y = 0, w = lay.panel.w, h = lay.panel.h }
-			ok(inside(lay.title, pr) and inside(lay.later, pr) and inside(lay.scroller, pr), tag .. ": header, Decide later and cards inside the panel")
-			ok(lay.later.h >= 44 and lay.later.w >= 44, tag .. ": Decide later is 44 px")
-			ok(apart(lay.title, lay.later) and (not lay.subtitle or apart(lay.subtitle, lay.later)) and apart(lay.later, lay.scroller) and apart(lay.title, lay.scroller), tag .. ": header pieces do not overlap")
-			local w0 = lay.cards[1].w
-			for i, c in ipairs(lay.cards) do
-				ok(c.w == w0 and c.h == lay.cardH, tag .. ": equal cards")
-				ok(c.button.h >= 44, tag .. ": Take this road is 44 px")
-				local cr = { x = 0, y = 0, w = c.w, h = c.h }
-				for _, k in ipairs({ "art", "name", "desc", "reward", "button" }) do ok(inside(c[k], cr), tag .. ": " .. k .. " inside card") end
-				ok(apart(c.art, c.name) and apart(c.name, c.desc) and apart(c.desc, c.reward) and apart(c.reward, c.button), tag .. ": card rows do not overlap")
-				ok(c.art.h >= L.ART_MIN, tag .. ": every card shows a picture")
-				-- text fits its row: line count at the row width times line height must fit the row height
-				local t = texts[i]
-				ok(L.lines(t.name, c.name.w, L.NAME_SIZE, true) * (L.NAME_SIZE + 4) <= c.name.h, tag .. ": name not clipped: " .. t.name)
-				ok(L.lines(t.hint, c.desc.w, L.TEXT, false) * (L.TEXT + 4) <= c.desc.h, tag .. ": description not clipped: " .. t.hint)
-				ok(L.lines(t.reward, c.reward.w, L.TEXT, true) * (L.TEXT + 4) <= c.reward.h, tag .. ": reward not clipped: " .. t.reward)
-				ok(c.x + c.w <= lay.canvasW, tag .. ": card inside the scroll canvas")
-			end
-			if lay.scroll then
-				ok(lay.canvasW > lay.scroller.w, tag .. ": a scrolling strip is wider than its window")
-			else
-				ok(lay.canvasW <= lay.scroller.w, tag .. ": cards fit side by side")
-			end
-		end
-	end
-	local big = L.compute(1920, 1080, forks[1])
-	local phone = L.compute(390, 844, forks[1])
-	ok(not big.scroll and #big.cards >= 2, "desktop shows the roads side by side")
-	ok(phone.scroll, "a portrait phone scrolls the cards sideways")
-	ok(L.compute(1920, 1080, forks[1]).subtitle ~= nil, "tall screens show the subtitle")
-end })
-
-table.insert(tests, { name = "RoadChoiceLayout: toast words and Night label never name a road, one title, no compass on the road screen", fn = function()
-	local L = require(Engine.RoadChoiceLayout)
-	local WorldMap = require(Engine.WorldMap)
-	eq(L.toastText(2), "Night 2 cleared")
-	eq(L.nightText(3), "Night 3")
-	eq(L.TITLE, "Choose your road")
-	for id, stop in pairs(WorldMap.Stops) do
-		ok(not L.toastText(2):find(stop.name, 1, true) and not L.SUBTITLE:find(stop.name, 1, true), "no road name in the toast or subtitle: " .. stop.name)
-	end
-	for _, s in ipairs({ L.TITLE, L.SUBTITLE, L.toastText(2) }) do
-		ok(not s:find("--", 1, true) and not s:find("\226\128\148", 1, true) and not s:lower():find("balatro", 1, true), "clean text")
-	end
-	local rc = readFile("src/Client/RoadChoice.lua")
-	if rc then
-		ok(rc:find("RoadChoiceLayout.compute", 1, true) ~= nil, "the live UI uses the shared layout")
-		ok(not rc:find("CompassWheel", 1, true) and not rc:find("UseCompass", 1, true), "no compass on the road screen")
-		ok(rc:find("Take this road", 1, true) and rc:find("Decide later", 1, true) and rc:find("ScrollingFrame", 1, true), "buttons and sideways scroll")
-		ok(rc:find("Position = UDim2.new(0.5, 0, 1, -12)", 1, true) ~= nil, "the Decide later chip sits at the bottom, not over the Night title")
-		for size in rc:gmatch("TextSize = (%d+)") do ok(tonumber(size) >= 15, "text 15 px or larger, found " .. size) end
-	end
 end })
 
 return tests

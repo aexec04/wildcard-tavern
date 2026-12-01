@@ -285,14 +285,13 @@ local function introCinematic(layer, bdef, name, rule, tint, w, h, rects)
 		t.Parent = plate
 		return t
 	end
-	local nameRow, ruleRow, rewardRow = Rules.bossIntroRows(textRect)
+	local nameRow, ruleRow = Rules.bossIntroRows(textRect) -- ruleRow now holds the one reward line (the rule sentence is on the table chip only)
 	local nameL = line("Name", name, 28, "gold", Style.FONTS.title, nameRow.y, nameRow.h)
-	local ruleL = line("Rule", rule, 17, "cream", Style.FONTS.ui, ruleRow.y, ruleRow.h)
 	local rewardL
 	do -- the reward mirrors the payout of a Boss round (the Sidebar shows the same number)
 		local cfg = require(Engine:WaitForChild("RunState")).DefaultConfig
 		local rewardText = Rules.bossRewardLine((cfg.tipsPerRoundWin or 0) * 2)
-		if rewardText then rewardL = line("Reward", rewardText, 16, "gold", Style.FONTS.ui, rewardRow.y, rewardRow.h) end
+		if rewardText then rewardL = line("Reward", rewardText, 16, "gold", Style.FONTS.ui, ruleRow.y, Rules.INTRO_REWARD_H) end
 	end
 	-- the intro plate wears the equipped Card Set plate, accent edge and ink at 7:1 (CosmeticSets.hintStyleOf); classic keeps the boss rule tint
 	pcall(function()
@@ -302,7 +301,7 @@ local function introCinematic(layer, bdef, name, rule, tint, w, h, rects)
 		plate.BackgroundColor3 = Color3.fromRGB(style.plate[1], style.plate[2], style.plate[3])
 		st.Color = Color3.fromRGB(style.edge[1], style.edge[2], style.edge[3])
 		chip.BackgroundColor3 = st.Color
-		for _, l in ipairs({ nameL, ruleL, rewardL }) do if l then l.TextColor3 = ink end end
+		for _, l in ipairs({ nameL, rewardL }) do if l then l.TextColor3 = ink end end
 	end)
 	TweenService:Create(dim, TweenInfo.new(timing.slide), { BackgroundTransparency = timing.dim }):Play()
 	TweenService:Create(plate, TweenInfo.new(timing.slide, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = rest }):Play()
@@ -343,8 +342,7 @@ function M.boss(layer, rects, state, w, h)
 	-- one line rule plate under the Patron row, tinted by the boss rule family (static, no tween)
 	local chip = Rules.ruleChip(rects, w, h, name, rule)
 	local pr = chip and chip.rect
-	local bossCard = layer:FindFirstChild("BossCard")
-	if (bossCard and bossCard.Visible) or require(Engine:WaitForChild("BossCard")).cardRect(rects, w, h) then pr = nil end -- the Boss card carries the rule: no second chip, even on the frame before the card is built
+	-- the one rule chip carries the boss name and its rule: BossCardFX no longer shows the rule a second time
 	local nameSlot = layer:FindFirstChild("RoundName")
 	if not pr or rule == "" or (nameSlot and nameSlot:GetAttribute("RuleInScroll") == true) then -- the scroll carries the rule: one rule element only
 		if rulePlate then rulePlate.Visible = false end
@@ -396,7 +394,7 @@ function M.boss(layer, rects, state, w, h)
 				end
 			end
 		end
-		rulePlate.TextTruncate = chip.compact and Enum.TextTruncate.None or Enum.TextTruncate.AtEnd
+		rulePlate.TextTruncate = Enum.TextTruncate.AtEnd -- one line, never wrapped; the tap line carries the whole sentence
 		local parts = Rules.rulePlateParts(pr)
 		local side = parts.icon.w
 		-- children of a UIPadding parent start after its left padding: shift the chip back by textX so it lands at icon.x (it sat ON the first letters)
@@ -429,15 +427,6 @@ function M.boss(layer, rects, state, w, h)
 				tip.BackgroundColor3 = Color3.fromRGB(st.plate[1], st.plate[2], st.plate[3]); tip.BackgroundTransparency = 0
 				tip.TextColor3 = Color3.fromRGB(st.ink[1], st.ink[2], st.ink[3])
 			end)
-			local gui = layer:FindFirstAncestorOfClass("ScreenGui")
-			local key = Rules.introKey(state)
-			if Rules.introShouldShow(layer:GetAttribute("RuleIntroShown"), key, gui and gui:GetAttribute("PopupsOpen"), layer:FindFirstChild("BossIntro") ~= nil) then
-				layer:SetAttribute("RuleIntroShown", key) -- once per boss round
-				tip.Visible = true
-				task.delay(Rules.INTRO_HOLD, function()
-					if tip.Parent and layer:GetAttribute("RuleIntroShown") == key then tip.Visible = false end
-				end)
-			end
 		end
 		local icf = Rules.iconFill(bdef and bdef.rules); rulePlate.BossIcon.BackgroundColor3 = Color3.fromRGB(icf[1], icf[2], icf[3])
 			pcall(function() require(script.Parent.BossGlyph).apply(rulePlate.BossIcon, bdef and bdef.id, tintSet.edge) end) -- drawn icon for the Nights 7 to 12 rules, letter icon for the rest

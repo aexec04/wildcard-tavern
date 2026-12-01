@@ -161,10 +161,10 @@ end
 -- Compact sizes: when the full "Name: rule" line does not fit the plate (about 7.5 px a letter at 14 px plus the icon), the plate becomes a short chip
 -- "Boss: Name" and the rule goes in the Night and Round scroll as its second line. The chip is a small box above the left rim: its height is
 -- COMPACT_H, its width follows the label, and it is pulled up until no corner touches the felt ellipse.
-M.COMPACT_H, M.COMPACT_SIZE, M.CHIP_CHAR_W = 22, 12, 0.6
-M.COMPACT_MAX = 15 -- the chip takes the largest size from 15 down to 12 whose label fits the plate slot (it was always 12)
+M.COMPACT_H, M.COMPACT_SIZE, M.CHIP_CHAR_W = 24, 15, 0.6
+M.COMPACT_MAX = 15 -- 15 px always
 function M.ruleFits(pr, name, rule)
-	local need = #M.plateLine(name, rule) * 14 * 0.55 + M.rulePlateParts(pr).textX + 8
+	local need = #M.plateLine(name, rule) * 15 * 0.55 + M.rulePlateParts(pr).textX + 8
 	return pr.w >= need
 end
 function M.chipLabel(name) return "Boss: " .. tostring(name or "Boss") end
@@ -172,8 +172,15 @@ function M.chipLabel(name) return "Boss: " .. tostring(name or "Boss") end
 function M.ruleChip(r, w, h, name, rule)
 	local pr = M.rulePlate(r)
 	if not pr then return nil end
-	if M.ruleFits(pr, name, rule) then return { rect = pr, compact = false, text = M.plateLine(name, rule), size = math.max(14, math.min(18, pr.h - 6)) } end
+	if M.ruleFits(pr, name, rule) then return { rect = pr, compact = false, text = M.plateLine(name, rule), size = 15 } end
+	do -- a shorter rule (first clause, "this round" dropped) on the same single line before giving up the rule
+		local short = M.ruleSubtitle(rule, nil)
+		if short ~= "" and M.ruleFits(pr, name, short) then
+			return { rect = pr, compact = false, text = M.plateLine(name, short), size = 15 }
+		end
+	end
 	local label = M.chipLabel(name)
+	if math.ceil(#label * M.COMPACT_SIZE * M.CHIP_CHAR_W) + 4 + (M.COMPACT_H - 8) + M.ICON_GAP + 8 > pr.w then label = tostring(name or "Boss") end -- no room for the "Boss:" word: the name alone
 	local size, ch, textX = M.COMPACT_SIZE, M.COMPACT_H, 0
 	for sz = M.COMPACT_MAX, M.COMPACT_SIZE, -1 do
 		local h = math.max(M.COMPACT_H, sz + 8)
@@ -331,7 +338,7 @@ M.INTRO_DIM = 0.5 -- background transparency of the dim (0.5 = half dark)
 function M.bossIntro(calm, fast)
 	if calm then return nil end
 	local k = fast and 0.5 or 1
-	return { slide = 0.3 * k, hold = 2.2 * k, fade = 0.3 * k, dim = M.INTRO_DIM } -- 2.5 s on screen, then the slim rule plate is the only boss text
+	return { slide = 0.3 * k, hold = 0.9 * k, fade = 0.3 * k, dim = M.INTRO_DIM } -- 1.5 s on screen (name, portrait, reward; no rule sentence), then the one chip is the only boss rule text
 end
 
 -- the victory plate's reward line: "+12 Tips" from the Tips this win paid, nil when nothing was paid

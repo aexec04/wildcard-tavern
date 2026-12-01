@@ -202,7 +202,7 @@ function M.update(layer, state, rects, viewW, viewH)
 	local onBoss = name ~= nil and state.phase == "playing" and not banned -- no crimson room for a Boss with no rule
 	pcall(function() require(script.Parent.BossRoomFX).set(layer, onBoss) end) -- the whole room turns crimson for a Boss Round and clears with it (Engine/BossRoom)
 	if not name or state.phase ~= "playing" or layer:FindFirstChild("BossIntro") then M.hide(true); return end
-	local spot = Rules.cardRect(rects, viewW, viewH)
+	local spot = nil -- the left Boss card (name plus rule) is retired: the one rule chip (Gameplay2MomentsFX) carries the rule, the portrait and meter stay
 	pcall(function() -- a red Concept T plate or old rule strip left behind the Boss card: gone before the card shows
 		require(script.Parent.BossPresenceFX).hide()
 		for _, n in ipairs({ "BossPresencePlate", "BossBanner" }) do

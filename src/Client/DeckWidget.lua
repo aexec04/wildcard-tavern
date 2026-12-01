@@ -154,7 +154,7 @@ return function(deps)
 		deckWidgetButton.MouseEnter:Connect(function()
 			if require(script.Parent.ModalStage).blocks(deckWidgetButton) then return end -- a modal is open: nothing behind it reacts
 			TweenService:Create(glowStroke, TweenInfo.new(0.15), { Transparency = 0.2 }):Play()
-			if motion() and not deckWidget:GetAttribute("TableHit") then -- on the table the painted pile scales instead: moving the widget would move the hit target under the cursor
+			if motion() then
 				if liftTween then liftTween:Cancel() end
 				liftTween = TweenService:Create(deckWidget, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 					{ Position = restPos() - UDim2.fromOffset(0, 6) })
@@ -168,7 +168,7 @@ return function(deps)
 			liftTween:Play()
 		end)
 		deckWidgetButton.MouseButton1Click:Connect(function()
-			if not motion() or deckWidget:GetAttribute("TableHit") then return end -- a turning widget would turn the hit target
+			if not motion() then return end
 			wiggleToken = wiggleToken + 1
 			local mine = wiggleToken
 			task.spawn(function()

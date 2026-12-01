@@ -30,7 +30,7 @@ function PostBoss.shopBanner(state, scout)
 		return "  Next boss: rule banned."
 	end
 	if scout then
-		return "  Next boss: " .. tostring(scout.name) .. ". " .. tostring(scout.line or "")
+		return "  Next boss: " .. tostring(scout.name) .. "." -- the name only: the rule is read once, on the Round Select boss card
 	end
 	return nil
 end
