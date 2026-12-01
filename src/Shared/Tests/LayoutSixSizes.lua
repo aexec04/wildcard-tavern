@@ -247,5 +247,116 @@ for _, dev in ipairs(M.sizes()) do
 	end })
 end
 
+-- ===== Round Select (Engine/RoundSelectLayout, Client/RoundSelect), Patron seats and the Main menu rows: the same numbers the live UI uses =====
+-- Base text sizes the client builds Round Select with (a card is drawn at metrics.scale, so a word is base * scale on screen). The card builder
+-- sets 15 for the Skip plate, the rule line, the Tag line and the status chip, 16 or more for the rest.
+local RS_TEXT = { skip = 15, rule = 15, tag = 15, status = 15, wait = 15, select = 16, target = 18 }
+
+for _, dev in ipairs(M.sizes()) do
+	local W, H = dev[1], dev[2]
+	table.insert(tests, { name = "Round Select in a " .. W .. "x" .. H .. " window: words at least 15 px, Select and Skip at least 44 px, the current card on screen (a row too wide swipes), cards clear of the top left buttons", fn = function()
+		local RSL = require(script.Parent.Parent.Engine.RoundSelectLayout)
+		local bad = {}
+		local m = RSL.metrics(W, H)
+		for k, base in pairs(RS_TEXT) do
+			if m.compact and base * m.scale < 14.95 then bad[#bad + 1] = string.format("%s text %.1f px at scale %.2f", k, base * m.scale, m.scale) end
+		end
+		local r = RSL.rects(W, H, true)
+		for i, c in ipairs(r.cards) do
+			if c.select.h < 43.5 or c.skip.h < 43.5 then bad[#bad + 1] = string.format("card %d buttons %.0f and %.0f px tall", i, c.select.h, c.skip.h) end
+			if c.select.w < 43.5 then bad[#bad + 1] = "card " .. i .. " Select too narrow" end
+			if c.panel.y < -0.5 or c.panel.y + c.panel.h > H + 0.5 then bad[#bad + 1] = "card " .. i .. " off the window top or bottom" end
+			if r.scrolls then
+				-- the row swipes: each card is whole inside the canvas, and any card can be scrolled fully into view
+				if c.panel.x < -0.5 or c.panel.x + c.panel.w > r.canvasW + RSL.ROW_SIDE + 0.5 then bad[#bad + 1] = "card " .. i .. " outside the canvas" end
+				local view = W - 2 * RSL.ROW_SIDE
+				local cx = RSL.scrollTo(W, H, i)
+				if c.panel.x - RSL.ROW_SIDE < cx - 0.5 or c.panel.x + c.panel.w - RSL.ROW_SIDE > cx + view + 0.5 then bad[#bad + 1] = "card " .. i .. " cannot be scrolled into view" end
+			elseif c.panel.x < -0.5 or c.panel.x + c.panel.w > W + 0.5 then
+				bad[#bad + 1] = string.format("card %d off screen (x %.0f to %.0f)", i, c.panel.x, c.panel.x + c.panel.w)
+			end
+		end
+		if not r.scrolls then
+			for i = 2, #r.cards do
+				if r.cards[i].panel.x < r.cards[i - 1].panel.x + r.cards[i - 1].panel.w + 27.9 then bad[#bad + 1] = "cards " .. (i - 1) .. " and " .. i .. " closer than 28 px" end
+			end
+		end
+		if #bad > 0 then print("Round Select " .. W .. "x" .. H .. " findings:\n" .. table.concat(bad, "\n")) end
+		expectTrue(#bad == 0, "Round Select at " .. W .. "x" .. H .. " has " .. #bad .. " layout findings")
+	end })
+end
+
+table.insert(tests, { name = "Round Select: a portrait phone window is laid out as compact cards that swipe, never three shrunk full cards", fn = function()
+	local RSL = require(script.Parent.Parent.Engine.RoundSelectLayout)
+	for _, w in ipairs({ 390, 360 }) do
+		for _, h in ipairs({ 844, 763, 640, 616 }) do
+			local m = RSL.metrics(w, h)
+			expectTrue(m.compact, w .. "x" .. h .. " is compact")
+			expectTrue(m.scale >= 1 - 1e-9, w .. "x" .. h .. " draws the cards at least full size, got " .. m.scale)
+			expectTrue(m.scrolls == true and m.canvasW > w - 40, w .. "x" .. h .. " swipes")
+		end
+	end
+	-- a wide window never scrolls, and a tablet that fits three cards keeps its centred row
+	expectTrue(not RSL.metrics(1280, 720).scrolls and not RSL.metrics(1920, 1080).scrolls, "desktop rows do not swipe")
+	-- the client builds the row as a scrolling frame, and passes the window width so a tall narrow phone is compact too
+	if io and io.open then
+		local f = assert(io.open("src/Client/RoundSelect.lua", "r")); local c = f:read("a"); f:close()
+		expectTrue(c:find("RowScroll.build", 1, true) and c:find("RSL.isCompact(vpY, vpX)", 1, true) and c:find("RowScroll.toCard", 1, true), "the client scrolls the row and opens on the current card")
+		expectTrue(not c:find("TextSize = 14", 1, true), "no 14 px text is left in Round Select")
+	end
+end })
+
+-- Patron seats on the phone play screen (Engine/Gameplay2Layout.patronRow, the live seats) and the words the client puts on them
+for _, dev in ipairs(M.sizes()) do
+	local W, H = dev[1], dev[2]
+	if W > H then
+		table.insert(tests, { name = "Patron row in a " .. W .. "x" .. H .. " window: five seats on screen, 44 px to tap, apart, clear of the top left buttons", fn = function()
+			local CT = require(script.Parent.Parent.Engine.ConceptTLayout)
+			if not CT.fits(W, H) then return end -- the phone fallback rows are checked by the Small screens table test
+			local row = CT.patronRow(W, H, 5)
+			local bad = {}
+			for i, c in ipairs(row.cards) do
+				if c.x < 0 or c.y < 0 or c.x + c.w > W or c.y + c.h > H then bad[#bad + 1] = "seat " .. i .. " off screen" end
+				if c.w < 43.5 or c.h < 43.5 then bad[#bad + 1] = string.format("seat %d is %dx%d", i, c.w, c.h) end
+				if i > 1 and c.x < row.cards[i - 1].x + row.cards[i - 1].w then bad[#bad + 1] = "seats " .. (i - 1) .. " and " .. i .. " overlap" end
+				if hit(c, M.HUD) then bad[#bad + 1] = "seat " .. i .. " under the top left buttons" end
+			end
+			if #bad > 0 then print("Patron row " .. W .. "x" .. H .. " findings:\n" .. table.concat(bad, "\n")) end
+			expectTrue(#bad == 0, "Patron row at " .. W .. "x" .. H .. " has " .. #bad .. " findings")
+		end })
+	end
+end
+
+table.insert(tests, { name = "Phone words: the Patron tier letter, the Menu rows and the Daily board button print at 15 px or more", fn = function()
+	if not (io and io.open) then return end
+	local function read(p) local f = assert(io.open(p, "r")); local c = f:read("a"); f:close(); return c end
+	local pc = read("src/Client/ConceptTPatronCard.lua")
+	expectTrue(pc:find('t.Font = Enum.Font.GothamBlack; t.TextSize = 15', 1, true) ~= nil, "the tier letter chip is 15 px")
+	local mh = read("src/Client/MenuHotspots.lua")
+	expectTrue(not mh:find("desc.TextSize = 14", 1, true), "the locked row hint is not 14 px")
+	local mt = read("src/Client/MenuTicker.lua")
+	expectTrue(mt:find("boardButton.TextSize = 15", 1, true) ~= nil and mt:find("UDim2.fromOffset(112, 44)", 1, true) ~= nil, "Daily board is 15 px on a 44 px high button wide enough for it")
+end })
+
+table.insert(tests, { name = "Round Select header: a narrow window hides the title and subtitle like a short phone does, and the map button, Tips plate and cards stay on screen and apart", fn = function()
+	local RSL = require(script.Parent.Parent.Engine.RoundSelectLayout)
+	local RSTL = require(script.Parent.Parent.Engine.RoundStripLayout)
+	for _, w in ipairs({ 390, 360 }) do
+		for _, h in ipairs({ 844, 763, 640, 616 }) do
+			local tag = w .. "x" .. h
+			expectTrue(RSL.isPhone(w, h) and RSTL.mode(w, h) == "phone", tag .. " is phone mode")
+			local lay = RSTL.layout(w, h, { badges = {}, events = 0, count = 0 })
+			local b, tips = lay.button, lay.tips
+			expectTrue(b ~= nil and b.x >= 0 and b.y >= 0 and b.x + b.w <= w and b.w >= 43.5 and b.h >= 43.5, tag .. " map button on screen and 44 px")
+			expectTrue(not hit(b, tips), tag .. " map button clear of the Tips plate")
+			local r = RSL.rects(w, h, true)
+			for i, c in ipairs(r.cards) do
+				expectTrue(c.panel.y >= tips.y + tips.h or c.panel.x >= tips.x + tips.w or c.panel.x + c.panel.w <= tips.x or r.scrolls, tag .. " card " .. i .. " clear of the Tips plate")
+			end
+		end
+	end
+	expectTrue(not RSL.isPhone(1280, 720), "1280x720 keeps its title")
+end })
+
 M.tests = tests
 return tests

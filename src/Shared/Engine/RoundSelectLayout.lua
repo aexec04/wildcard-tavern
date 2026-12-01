@@ -27,8 +27,18 @@ M.CW_C, M.CH_C, M.MAX_FIT_C = 210, 256, 1.5
 M.CH_MAX_C = 440 -- the tallest a compact card grows
 M.PHONE_BELOW = 600 -- under this the header shrinks to the title and the strip gap closes up
 M.ROW_TOP_PHONE, M.ROW_BOTTOM_PHONE, M.TIPS_TOP_PHONE = 48, 12, 6
+M.ROW_TOP_NARROW = 60 -- a narrow window of normal height (portrait phone): the cards leave room under the 44 px map button for their "You are here" chips
 
-function M.isCompact(h) return h < M.COMPACT_BELOW end
+-- A window narrower than NARROW_BELOW (a portrait phone, even a tall one) is laid out as COMPACT too: three full cards cannot be read in 390 px.
+M.NARROW_BELOW = 700
+function M.isCompact(h, w) return h < M.COMPACT_BELOW or (w ~= nil and w < M.NARROW_BELOW) end
+
+-- READ scale: the compact card is never drawn smaller than this (its words are 15 px base, its buttons 44 px). When three cards at that size
+-- are wider than the window the row scrolls sideways (swipe) instead of shrinking the words to 5 to 12 px; the current round's card is scrolled into view.
+M.READ_SCALE = 1.0
+
+-- PHONE windows hide the title and subtitle (the strip's map button sits beside the Tips plate): short ones (under PHONE_BELOW high) and narrow ones (a portrait phone)
+function M.isPhone(w, h) return h < M.PHONE_BELOW or (w ~= nil and w < M.NARROW_BELOW) end
 
 -- FULL cards (windows 800 px high or more): the card is built at CARD_W x CARD_H and scaled up (text and plates with it) until it fills
 -- the free height between the header and the Daily strip. When the scale hits its cap (4K) the card grows taller instead of leaving a
@@ -56,16 +66,25 @@ end
 -- { compact, cardW, cardH, rowTop, cardTop, rowBottom, scale } for a screen of w x h.
 function M.metrics(w, h)
 	local rowW = w - 2 * M.ROW_SIDE
-	if not M.isCompact(h) then
+	if not M.isCompact(h, w) then
 		return fullMetrics(w, h)
 	end
-	local phone = h < M.PHONE_BELOW
-	local top, bottom = phone and M.ROW_TOP_PHONE or M.ROW_TOP, phone and M.ROW_BOTTOM_PHONE or M.ROW_BOTTOM
+	local phone, short = M.isPhone(w, h), h < M.PHONE_BELOW
+	local top, bottom = phone and (short and M.ROW_TOP_PHONE or M.ROW_TOP_NARROW) or M.ROW_TOP, short and M.ROW_BOTTOM_PHONE or M.ROW_BOTTOM
 	local rowH = h - top - bottom
 	local s = CardFit.scale(h, rowW, rowH, M.CH_C, M.CW_C, M.MAX_FIT_C, 0.5)
+	local scrolls = false
+	if s < M.READ_SCALE then
+		-- the height alone would let the card stand at READ_SCALE (the width is what shrinks it): keep READ_SCALE and scroll the row sideways
+		local hs = CardFit.scale(h, 0, rowH, M.CH_C, M.CW_C, M.MAX_FIT_C, 0.5)
+		if hs >= M.READ_SCALE then s, scrolls = M.READ_SCALE, true end
+	end
 	-- the card grows taller (not wider) to fill the free row height, so the art keeps its room; the plates stay real size
-	local tall = phone and M.CH_C or math.max(M.CH_C, math.min(M.CH_MAX_C, math.floor(rowH / s))) -- phones keep the short card: the Daily strip sits low there
-	return { compact = true, cardW = M.CW_C, cardH = tall, rowTop = top, cardTop = top, rowBottom = bottom, scale = s }
+	local tall = short and M.CH_C or math.max(M.CH_C, math.min(M.CH_MAX_C, math.floor(rowH / s))) -- phones keep the short card: the Daily strip sits low there
+	local gap = CardFit.padding(s, M.CW_C)
+	if scrolls and M.CW_C * s * CardFit.COUNT + gap * (CardFit.COUNT - 1) <= rowW then scrolls = false end -- full size cards just fit: a centred row, nothing to swipe
+	return { compact = true, cardW = M.CW_C, cardH = tall, rowTop = top, cardTop = top, rowBottom = bottom, scale = s, scrolls = scrolls,
+		canvasW = scrolls and (M.CW_C * s * CardFit.COUNT + gap * (CardFit.COUNT - 1)) or nil }
 end
 
 function M.scale(w, h)
@@ -79,7 +98,8 @@ function M.rects(w, h, hasSkip)
 	local s, rowTop = m.scale, m.cardTop
 	local cw, ch, gap = m.cardW * s, m.cardH * s, CardFit.padding(s, m.cardW)
 	local x0 = (w - (cw * CardFit.COUNT + gap * (CardFit.COUNT - 1))) / 2
-	local out = { scale = s, cards = {} }
+	if m.scrolls then x0 = M.ROW_SIDE end -- the row is wider than the window: it starts at the left edge and swipes
+	local out = { scale = s, cards = {}, scrolls = m.scrolls == true, canvasW = m.canvasW }
 	for i = 1, CardFit.COUNT do
 		local x, bottom = x0 + (i - 1) * (cw + gap), rowTop + ch
 		local inner = cw - 2 * M.EDGE * s
@@ -90,8 +110,18 @@ function M.rects(w, h, hasSkip)
 			target = rect(x + M.EDGE * s, bottom - (M.EDGE + M.SKIP_H + 6 + M.SELECT_H + 8 + M.TARGET_H) * s, inner, M.TARGET_H * s),
 		}
 	end
-	out.tips = rect(w - M.TIPS_RIGHT - M.TIPS_W, (m.compact and h < M.PHONE_BELOW) and M.TIPS_TOP_PHONE or M.TIPS_TOP, M.TIPS_W, M.TIPS_H)
+	out.tips = rect(w - M.TIPS_RIGHT - M.TIPS_W, (m.compact and M.isPhone(w, h)) and M.TIPS_TOP_PHONE or M.TIPS_TOP, M.TIPS_W, M.TIPS_H)
 	return out
+end
+
+-- Where a scrolling row (metrics.scrolls) stands so card index i (1 to 3) is on screen: the CanvasPosition x, centred on the card, kept inside the canvas.
+function M.scrollTo(w, h, i)
+	local m = M.metrics(w, h)
+	if not m.scrolls then return 0 end
+	local cw, gap = m.cardW * m.scale, CardFit.padding(m.scale, m.cardW)
+	local view = w - 2 * M.ROW_SIDE
+	local centre = (i - 1) * (cw + gap) + cw / 2
+	return math.max(0, math.min(m.canvasW - view, centre - view / 2))
 end
 
 -- Preferred: straight under the Skip plate when it fits on screen. Otherwise above the Target plate (over the card text, which is

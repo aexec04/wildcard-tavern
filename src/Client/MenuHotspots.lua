@@ -129,7 +129,7 @@ local function newPlaque(parent)
 	desc.Name = "Desc"
 	desc.BackgroundTransparency = 1
 	desc.Font = Enum.Font.Gotham
-	desc.TextSize = 14
+	desc.TextSize = 15
 	desc.TextColor3 = CREAM_DIM
 	desc.TextTransparency = 0
 	desc.TextStrokeTransparency = 1
@@ -262,7 +262,7 @@ local function setMode(button, mode, z, size)
 		plaque.Size = UDim2.fromScale(1, 1)
 		name.Text = button:GetAttribute("ActionLabel")
 		name.TextXAlignment = Enum.TextXAlignment.Left
-		desc.TextSize = 14
+		desc.TextSize = 15
 		desc.Position = UDim2.fromOffset(44, 22)
 		desc.Size = UDim2.new(1, -52, 0, 18)
 		desc.TextXAlignment = Enum.TextXAlignment.Left

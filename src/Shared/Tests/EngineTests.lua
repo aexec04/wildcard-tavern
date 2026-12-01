@@ -55032,7 +55032,7 @@ table.insert(tests, { name = "Round Select compact card: at 800x360, 1280x720 an
 	end
 	if not io then return end
 	local f = assert(io.open("src/Client/RoundSelect.lua", "r")); local c = f:read("a"); f:close()
-	expectTrue(c:find("RSL.isCompact(vpY)", 1, true) and c:find("applyCompact", 1, true), "the client swaps to the compact card on short windows")
+	expectTrue(c:find("RSL.isCompact(vpY, vpX)", 1, true) and c:find("applyCompact", 1, true), "the client swaps to the compact card on short windows")
 end })
 
 table.insert(tests, { name = "Counter on a short window (800x360): one row of cards, packs on screen, bell and ledger 44 px, nothing overlaps; 1280x720 and 1920x1080 keep 44 px touch props", fn = function()
@@ -55533,9 +55533,10 @@ table.insert(tests, { name = "Round Select live readability: the three cards at 
 	st.services.ReplicatedStorage = { WaitForChild = function() return { WaitForChild = function() return FakeGui.folder(map) end } end }
 	st.services.ReplicatedStorage.Shared = { Engine = setmetatable({}, { __index = function(_, n) return { __module = map[n], __name = n } end }) }
 	stubs.RoundSelectRuleIcon = FakeGui.load("src/Client/RoundSelectRuleIcon.lua", env) -- the real badge and label lift, so the readability audit still sees the lifted labels
+	stubs.RoundSelectScroll = FakeGui.load("src/Client/RoundSelectScroll.lua", env) -- the real swiping row frame
 	local RoundSelect = FakeGui.load("src/Client/RoundSelect.lua", env)
 	local found = {}
-	for _, size in ipairs({ { 1920, 957 }, { 1280, 720 }, { 800, 450 } }) do
+	for _, size in ipairs({ { 1920, 957 }, { 1280, 720 }, { 800, 450 }, { 750, 369 }, { 390, 763 }, { 360, 616 }, { 592, 360 } }) do
 		local gui = FakeGui.new("ScreenGui")
 		gui.AbsoluteSize = { X = size[1], Y = size[2] }
 		local root = FakeGui.new("Frame"); root.Size = env.UDim2.new(1, 0, 1, 0); root.Parent = gui
@@ -57867,6 +57868,11 @@ for _, t in ipairs(require(script.Parent.FirstFiveTests)) do table.insert(tests,
 
 for _, t in ipairs(require(script.Parent.ShopPhoneCounterTests)) do table.insert(tests, t) end -- Counter on phones: no overlap at four phone windows
 return tests
+
+
+
+
+
 
 
 

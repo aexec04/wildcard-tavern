@@ -86,12 +86,12 @@ function Ticker.attach(parent, layoutOrder)
 
 	local boardButton = Instance.new("TextButton")
 	boardButton.Name = "DailyBoardButton"
-	boardButton.Size = UDim2.fromOffset(100, 44) -- 44 px touch target
+	boardButton.Size = UDim2.fromOffset(112, 44) -- 44 px touch target
 	boardButton.AnchorPoint = Vector2.new(1, 1)
 	boardButton.Position = UDim2.new(1, -8, 1, -6)
 	boardButton.BackgroundColor3 = WOOD
 	boardButton.Font = Enum.Font.GothamBold
-	boardButton.TextSize = 14
+	boardButton.TextSize = 15
 	boardButton.TextColor3 = CREAM
 	boardButton.TextTransparency = 0
 	boardButton.TextStrokeTransparency = 1

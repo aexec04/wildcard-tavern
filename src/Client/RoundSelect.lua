@@ -245,7 +245,7 @@ return function(deps)
 	welcomeLabel.Position = UDim2.new(0, 180, 0, 84)
 	welcomeLabel.BackgroundTransparency = 1
 	welcomeLabel.Font = Enum.Font.GothamMedium
-	welcomeLabel.TextSize = 14
+	welcomeLabel.TextSize = 15
 	welcomeLabel.TextColor3 = Color3.fromRGB(150, 220, 160)
 	welcomeLabel.TextTransparency = 0
 	welcomeLabel.TextStrokeTransparency = 1
@@ -281,13 +281,11 @@ return function(deps)
 	pcall(function() require(script.Parent.TavernKit).painted(tipsChip, "count_tab") end) -- painted frame, flat look if it does not load
 
 	-- panelRow: vertically centered so fixed-height cards don't cling to the top.
-	local panelRow = Instance.new("Frame")
-	panelRow.Size = UDim2.new(1, -40, 1, -204) -- 132 header (title, subtitle, the strip) + 72 bottom: the 48 px daily strip lives under the cards (Engine/RoundSelectLayout.ROW_BOTTOM)
-	panelRow.Position = UDim2.new(0, 20, 0, 132)
-	panelRow.BackgroundTransparency = 1
-	panelRow.ZIndex = 7
-	panelRow.Parent = roundSelectFrame
-
+	local RowScroll = require(script.Parent.RoundSelectScroll)
+	local ROW_HEADROOM = RowScroll.HEADROOM -- a swiping row on a phone that cannot fit three readable cards stands this far above them
+	local panelRow = RowScroll.build(roundSelectFrame)
+	panelRow.Size = UDim2.new(1, -40, 1, -204 + ROW_HEADROOM) -- 132 header (title, subtitle, the strip) + 72 bottom: the 48 px daily strip lives under the cards (Engine/RoundSelectLayout.ROW_BOTTOM)
+	panelRow.Position = UDim2.new(0, 20, 0, 132 - ROW_HEADROOM)
 	local panelRowLayout = Instance.new("UIListLayout")
 	panelRowLayout.FillDirection = Enum.FillDirection.Horizontal
 	panelRowLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
@@ -614,7 +612,7 @@ return function(deps)
 		skipButton.AnchorPoint = Vector2.new(0.5, 1)
 		skipButton.Position = UDim2.new(0.5, 0, 1, -10)
 		skipButton.Font = Enum.Font.GothamBold
-		skipButton.TextSize = 14 -- "Skip for On the House Tag" at 16 touched both plate caps
+		skipButton.TextSize = 15 -- "Skip for On the House Tag" at 16 touched both plate caps; 15 is the smallest the game prints
 		skipButton.Text = "Skip"
 		skipButton.BackgroundColor3 = Color3.fromRGB(90, 60, 30)
 		skipButton.TextColor3 = Color3.fromRGB(250, 240, 220)
@@ -756,23 +754,23 @@ return function(deps)
 	local RSL = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("RoundSelectLayout"))
 	-- COMPACT card (windows under RSL.COMPACT_BELOW high): a shorter card whose buttons keep their real 44 px size.
 	-- Positions are offsets from the card bottom, the same anchors the full card uses, so only the numbers change.
-	local function applyCompact(on, phone, tallH, wideW)
+	local function applyCompact(on, phone, tallH, wideW, short, rowTop)
 		cardWNow, cardHNow = on and RSL.CW_C or (wideW or CARD_W), on and (tallH or RSL.CH_C) or (tallH or CARD_H)
 		panelRowLayout.VerticalAlignment = on and Enum.VerticalAlignment.Top or Enum.VerticalAlignment.Center -- full cards sit centred between the header and the Daily strip
 		titleLabel.Visible, subtitleLabel.Visible = not phone, not phone
 		titleLabel.TextSize = 34
 		welcomeLabel.Position = UDim2.new(0, 180, 0, phone and 18 or 84) -- on a phone the cards start at 48 px, so the note sits in the free strip above them (it used to hide behind the cards, showing only its two ends)
-		panelRow.Position = UDim2.new(0, 20, 0, on and (phone and RSL.ROW_TOP_PHONE or RSL.ROW_TOP) or RSL.ROW_TOP_FULL)
-		panelRow.Size = UDim2.new(1, -40, 1, -((on and (phone and RSL.ROW_TOP_PHONE or RSL.ROW_TOP) or RSL.ROW_TOP_FULL) + (on and (phone and RSL.ROW_BOTTOM_PHONE or RSL.ROW_BOTTOM) or RSL.ROW_BOTTOM)))
+		panelRow.Position = UDim2.new(0, 20, 0, (rowTop or (on and (phone and RSL.ROW_TOP_PHONE or RSL.ROW_TOP) or RSL.ROW_TOP_FULL)) - ROW_HEADROOM)
+		panelRow.Size = UDim2.new(1, -40, 1, -((rowTop or (on and (phone and RSL.ROW_TOP_PHONE or RSL.ROW_TOP) or RSL.ROW_TOP_FULL)) + (on and (short and RSL.ROW_BOTTOM_PHONE or RSL.ROW_BOTTOM) or RSL.ROW_BOTTOM)) + ROW_HEADROOM)
 		tipsChip.Position = UDim2.new(1, -20, 0, phone and RSL.TIPS_TOP_PHONE or RSL.TIPS_TOP)
 		for _, entry in ipairs(roundPanels) do
 			entry.panel.Size = UDim2.new(0, cardWNow, 0, cardHNow)
 			local room, bname, brule, tag, target = table.unpack(entry.shiftables)
 			bname.Size = UDim2.new(1, -16, 0, on and 40 or 46)
 			bname.Position = UDim2.new(0, 8, 1, on and -214 or -204)
-			brule.TextSize = on and 14 or 16
+			brule.TextSize = on and 15 or 16
 			tag.Size = UDim2.new(1, -20, 0, on and 34 or 28)
-			tag.TextSize = on and 14 or 16
+			tag.TextSize = on and 15 or 16
 			tag.TextWrapped = on
 			room.Position = UDim2.new(0, 8, 1, on and -186 or (entry.isBossRound and -232 or -180))
 			-- tag, target and rule still carry the no-button drop the last render applied: take it back out, or every
@@ -782,6 +780,7 @@ return function(deps)
 			entry.shiftBase0 = nil -- the lift below is measured from the new base
 		end
 	end
+	local lastScrollMet = nil
 	local function fitCards()
 		local cam = workspace.CurrentCamera
 		local vpY = cam and cam.ViewportSize.Y or 720
@@ -790,10 +789,10 @@ return function(deps)
 		local rootGui = roundSelectFrame.FindFirstAncestor and roundSelectFrame:FindFirstAncestor("GameRoot") or nil
 		local emulating = rootGui ~= nil and rootGui:GetAttribute("DebugSize") ~= nil -- Studio only: scale:WxH or a Studio capture harness set a pixel size on the screen (a window can be wider than the Studio viewport)
 		if own and own.X > 0 and own.Y > 0 and (own.X < vpX or own.Y < vpY or emulating) then vpX, vpY = own.X, own.Y end
-		local compact = RSL.isCompact(vpY)
+		local compact = RSL.isCompact(vpY, vpX)
 		local okM, met = pcall(RSL.metrics, vpX, vpY) -- the same numbers the layout test checks
 		if not okM then met = nil end
-		applyCompact(compact, compact and vpY < RSL.PHONE_BELOW, met and met.cardH or nil, met and not compact and met.cardW or nil)
+		applyCompact(compact, compact and RSL.isPhone(vpX, vpY), met and met.cardH or nil, met and not compact and met.cardW or nil, vpY < RSL.PHONE_BELOW, met and met.rowTop or nil)
 		local scale
 		if met then
 			scale = met.scale
@@ -803,6 +802,9 @@ return function(deps)
 			scale = CardFit.scale(vpY, rowW, rowH, CARD_H, CARD_W, MAX_FIT, 0.4)
 		end
 		fx.setFit(scale)
+		-- a row of three readable cards wider than the window swipes sideways: the canvas is exactly the cards' width, the current card is scrolled into view
+		lastScrollMet = met
+		RowScroll.apply(panelRow, met)
 		-- The layout spaces by the scaled card size, so Padding is the on-screen gap (never below 28px).
 		panelRowLayout.Padding = UDim.new(0, CardFit.padding(scale, cardWNow))
 		-- Measure after layout; if the real gap is still short, add the shortfall.
@@ -1103,6 +1105,12 @@ return function(deps)
 		lastStageKeyForConfirm = stageKey
 		lastTagForConfirm = state.currentRoundSkipTag
 		lastTipsForConfirm = state.tips
+		-- a swiping row (phones) opens on the current round's card, the one with Select
+		if lastScrollMet and lastScrollMet.scrolls then
+			for i, entry in ipairs(roundPanels) do
+				if entry.round == state.round then RowScroll.toCard(panelRow, panelRow.AbsoluteSize.X + 40, panelRow.Parent.AbsoluteSize.Y, i) end
+			end
+		end
 	end
 
 	if addTooltip then

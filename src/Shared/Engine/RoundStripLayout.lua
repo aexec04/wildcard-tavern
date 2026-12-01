@@ -119,7 +119,7 @@ function M.tags(w, h)
 end
 
 function M.mode(w, h)
-	if h < RoundSelectLayout.PHONE_BELOW then return "phone" end
+	if RoundSelectLayout.isPhone(w, h) then return "phone" end
 	if h < M.FULL_H or w < M.FULL_W then return "compact" end
 	return "full"
 end

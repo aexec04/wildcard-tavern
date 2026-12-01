@@ -50,7 +50,7 @@ function M.set(slot, tier, valueText, hasCard)
 				local u = Instance.new("UICorner"); u.CornerRadius = UDim.new(0, 5); u.Parent = chip
 				local s = Instance.new("UIStroke"); s.Color = Color3.fromRGB(30, 18, 8); s.Thickness = 1.5; s.Parent = chip
 				local t = Instance.new("TextLabel"); t.Name = "Letter"; t.BackgroundTransparency = 1; t.Size = UDim2.fromScale(1, 1)
-				t.Font = Enum.Font.GothamBlack; t.TextSize = 14; t.TextColor3 = Color3.fromRGB(255, 248, 224)
+				t.Font = Enum.Font.GothamBlack; t.TextSize = 15; t.TextColor3 = Color3.fromRGB(255, 248, 224)
 				t.TextTransparency = 0; t.TextStrokeColor3 = Color3.fromRGB(30, 18, 8); t.TextStrokeTransparency = 0.3; t.ZIndex = 18; t.Parent = chip
 				chip.Parent = slot
 			end
