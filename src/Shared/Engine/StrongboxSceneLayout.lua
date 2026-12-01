@@ -25,6 +25,11 @@ local M = {}
 M.ASPECT = 1536 / 1024
 M.SCRIM = 0.6 -- BackgroundTransparency of a page's dark plate over its prop (the plate keeps 15 px words readable on the painted wood)
 M.FILL_DIM = 0.5 -- BackgroundTransparency of the black dim over the room when the page keeps its plain plate (fill mode)
+
+function M.scrim(tab) -- the plate's BackgroundTransparency over its prop: a page's own `scrim`, else SCRIM
+	local def = M.TABS[tab]
+	return def and def.scrim or M.SCRIM
+end
 M.SIDE = 8
 M.BOTTOM = 8
 
@@ -35,9 +40,13 @@ M.TABS = {
 	-- the vault: the tall shelving unit in the middle (rewards scroll in rows on its shelf boards)
 	rewards = { key = "strongbox_rewards", content = { 0.20, 0.15, 0.80, 0.90 }, min = { 340, 260 }, max = { 1000, 900 } },
 	-- the bar calendar wall: the wide day board with seven slots
-	daily = { key = "strongbox_daily", content = { 0.12, 0.28, 0.88, 0.76 }, min = { 340, 330 }, max = { 1100, 470 } },
+	-- measured on the painted picture (1536x1024): the brass-trimmed board spans x 360..1176, y 280..680 (the prompt asked for 0.12..0.88 / 0.28..0.76, the
+	-- art came out narrower and shorter, so the panel hung off the board and read as a second picture)
+	daily = { key = "strongbox_daily", content = { 0.234, 0.273, 0.766, 0.664 }, min = { 340, 320 }, max = { 1100, 560 } },
 	-- the notice board: the cork board with three pinned parchment notices
-	quests = { key = "strongbox_quests", content = { 0.22, 0.12, 0.78, 0.90 }, min = { 340, 300 }, max = { 760, 640 } },
+	-- measured: the cork inside the wood frame spans x 450..1130, y 170..770 (the three parchment notices sit inside it); the panel covers the whole cork with a
+	-- nearly solid plate (scrim) so no pale notice shows between or below the cards and no word sits half on the prop edge
+	quests = { key = "strongbox_quests", content = { 0.293, 0.166, 0.736, 0.752 }, min = { 340, 300 }, max = { 760, 640 }, scrim = 0.2 },
 	-- the banner hall: the long reward track table
 	season = { key = "strongbox_season", content = { 0.04, 0.30, 0.96, 0.92 }, natural = true },
 }

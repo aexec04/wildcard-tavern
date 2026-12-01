@@ -51,10 +51,10 @@ local function setHidden(obj, hidden)
 end
 
 -- hide (or bring back) the page's plain chrome; the panel body becomes the dark plate while hidden
-local function chrome(backdrop, panel, hidden)
+local function chrome(backdrop, panel, hidden, tab)
 	if hidden then
 		if panel:GetAttribute("SbTrans") == nil then panel:SetAttribute("SbTrans", panel.BackgroundTransparency) end
-		panel.BackgroundTransparency = Layout.SCRIM
+		panel.BackgroundTransparency = Layout.scrim(tab)
 	elseif panel:GetAttribute("SbTrans") ~= nil then
 		panel.BackgroundTransparency = panel:GetAttribute("SbTrans")
 		panel:SetAttribute("SbTrans", nil)
@@ -127,7 +127,7 @@ function StrongboxRoom.attach(backdrop, panel, tab, opts)
 	function room.hide()
 		if holder then holder.Visible = false end
 		backdrop.BackgroundTransparency = backdropTrans
-		chrome(backdrop, panel, false)
+		chrome(backdrop, panel, false, tab)
 		putBack()
 		current = nil
 	end
@@ -136,7 +136,7 @@ function StrongboxRoom.attach(backdrop, panel, tab, opts)
 		holder.Visible = true
 		dim.Visible = mode == "fill"
 		backdrop.BackgroundTransparency = 1 -- the picture is the backdrop; popIn reads this as its target
-		chrome(backdrop, panel, mode == "prop")
+		chrome(backdrop, panel, mode == "prop", tab)
 		current = mode
 	end
 

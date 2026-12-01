@@ -6,7 +6,7 @@ local tests = {}
 local function expectTrue(v, msg) if not v then error(msg or "expected true", 2) end end
 local ENGINE = script.Parent.Parent.Engine
 
-local SIZES = { { 1920, 1080 }, { 1280, 720 }, { 844, 390 }, { 390, 844 } }
+local SIZES = { { 1920, 1080 }, { 1280, 720 }, { 844, 390 }, { 390, 844 }, { 1404, 1080 } }
 local function sz(W, H) return W .. "x" .. H end
 
 local function readFile(path)
@@ -90,6 +90,53 @@ table.insert(tests, { name = "Strongbox rooms: the page contents fit the rects t
 		local se = L.place("season", W, H, { w = f.shownW, h = f.shownH })
 		expectTrue(se.mode == "prop" and se.rect.w <= f.shownW + 1, sz(W, H) .. " the season page keeps its own size and only moves")
 	end
+end })
+
+local function rectsOverlap(a, b) return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h end
+
+table.insert(tests, { name = "Rewards header: title plate, Claim All and the round X never overlap, Claim All is 44 px tall with 15 px words, the list starts below, at 1920x1080, 1280x720, 844x390, 390x844 and 1404x1080", fn = function()
+	local L = require(ENGINE.StrongboxSceneLayout)
+	local RL = require(ENGINE.RewardsLayout)
+	for _, s in ipairs(SIZES) do
+		local W, H = s[1], s[2]
+		local p = L.place("rewards", W, H)
+		-- the panel width the live page uses: the prop rect, else its own plain panel (ResponsiveLayout.badgesPanel)
+		local panelW = p.mode == "prop" and p.rect.w or require(ENGINE.ResponsiveLayout).badgesPanel(W, H).w
+		for _, pw in ipairs({ panelW, 760, 420, 340 }) do
+			local h = RL.header(pw)
+			expectTrue(not rectsOverlap(h.title, h.claim) and not rectsOverlap(h.title, h.close) and not rectsOverlap(h.claim, h.close), sz(W, H) .. " panel " .. pw .. " header elements overlap")
+			expectTrue(h.claim.h >= 44 and h.claim.w >= 100 and h.close.w >= 44 and h.close.h >= 44, sz(W, H) .. " header buttons are 44 px taps")
+			for _, r in ipairs({ h.title, h.claim, h.close }) do
+				expectTrue(r.x >= 0 and r.x + r.w <= pw and r.y >= 0, sz(W, H) .. " panel " .. pw .. " header element inside the panel")
+			end
+			expectTrue(h.scrollY >= h.title.y + h.title.h and h.scrollY >= h.claim.y + h.claim.h, sz(W, H) .. " the list starts below the header")
+		end
+		-- the Claim ribbon sits in the tile's bottom row: clear of the percent row, the picture well and the reward words
+		for _, cw in ipairs({ 80, 100, 118 }) do
+			local rb = RL.ribbon(cw)
+			expectTrue(rb.y >= 3 + 20 and rb.y >= 72 + 32 and rb.y + rb.h <= RL.CHIP_H and rb.x >= 0 and rb.x + rb.w <= cw, "ribbon at tile width " .. cw .. " covers no label")
+		end
+	end
+	local src = readFile("src/Client/CollectionRewardsPanel.lua")
+	if src then
+		expectTrue(src:find("Layout.header(", 1, true) and src:find("Layout.ribbon(", 1, true), "the live page places its header and ribbon through the layout functions")
+		expectTrue(not src:find("claimAll.Position = UDim2.new(1, -15", 1, true), "Claim All no longer sits under the X")
+	end
+end })
+
+table.insert(tests, { name = "Strongbox rooms: Daily sits on the measured day board and Quests covers the cork at tall, wide and desktop windows; the quests plate is nearly solid", fn = function()
+	local L = require(ENGINE.StrongboxSceneLayout)
+	for _, s in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 390, 844 }, { 1404, 1080 } }) do
+		local W, H = s[1], s[2]
+		for _, tab in ipairs({ "daily", "quests" }) do
+			local p = L.place(tab, W, H)
+			expectTrue(p.mode == "prop", tab .. " " .. sz(W, H) .. " sits on its prop, not a plain plate over a dim room")
+			-- the panel lies inside its prop (no overhang that would read as a second picture), within 2 px of rounding
+			local m, r = p.mapped, p.rect
+			expectTrue(r.x >= m.x - 2 and r.y >= m.y - 2 and r.x + r.w <= m.x + m.w + 2 and r.y + r.h <= m.y + m.h + 2, tab .. " " .. sz(W, H) .. " the panel lies within the prop")
+		end
+	end
+	expectTrue(L.scrim("quests") <= 0.3 and L.scrim("daily") == L.SCRIM, "quests plate is nearly solid, the others keep the standard scrim")
 end })
 
 table.insert(tests, { name = "Strongbox rooms (live StrongboxRoom, fake ids): full bleed Crop picture, panel on the prop with its chrome hidden, fill mode keeps the plate, no art keeps the old look", fn = function()

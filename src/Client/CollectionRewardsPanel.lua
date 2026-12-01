@@ -82,9 +82,9 @@ function CollectionRewardsPanel.init(deps)
 	do
 		local sign = Instance.new("Frame")
 		sign.Name = "TitleSign"
-		sign.AnchorPoint = Vector2.new(0.5, 0)
-		sign.Size = UDim2.fromOffset(280, 34)
-		sign.Position = UDim2.new(0.5, 0, 0, 6)
+		sign.AnchorPoint = Vector2.new(0, 0)
+		sign.Size = UDim2.fromOffset(280, 36)
+		sign.Position = UDim2.fromOffset(240, 10) -- placed by placeHeader (Engine/RewardsLayout.header) so it never touches Claim All or the X
 		sign.BackgroundColor3 = BRASS
 		sign.BorderSizePixel = 0
 		sign.ZIndex = 42
@@ -98,9 +98,10 @@ function CollectionRewardsPanel.init(deps)
 	end
 
 	local claimAll = Instance.new("TextButton")
-	claimAll.Size = UDim2.fromOffset(170, 32)
-	claimAll.AnchorPoint = Vector2.new(1, 0)
-	claimAll.Position = UDim2.new(1, -15, 0, 8)
+	claimAll.Name = "ClaimAll"
+	claimAll.Size = UDim2.fromOffset(Layout.CLAIM_W, Layout.CLAIM_H)
+	claimAll.AnchorPoint = Vector2.new(0, 0)
+	claimAll.Position = UDim2.fromOffset(500, Layout.HEAD_TOP)
 	claimAll.Font = Enum.Font.GothamBold
 	claimAll.TextSize = 15
 	claimAll.TextColor3 = CREAM
@@ -112,8 +113,9 @@ function CollectionRewardsPanel.init(deps)
 	deps.addButtonHoverScale(claimAll)
 
 	local scroll = Instance.new("ScrollingFrame")
-	scroll.Size = UDim2.new(1, -30, 1, -102)
-	scroll.Position = UDim2.fromOffset(15, 52)
+	scroll.Name = "Scroll"
+	scroll.Size = UDim2.new(1, -30, 1, -106)
+	scroll.Position = UDim2.fromOffset(15, 56)
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
 	scroll.ScrollBarThickness = 10
@@ -141,6 +143,19 @@ function CollectionRewardsPanel.init(deps)
 	closeButton.Parent = panel
 	deps.polishButton(closeButton, 8)
 	deps.addButtonHoverScale(closeButton)
+
+	local function placeHeader() -- title plate, Claim All and the X on one row (wide) or Claim All under the title (narrow); the list starts under them
+		local W = panel.Size.X.Scale == 0 and panel.Size.X.Offset or panel.AbsoluteSize.X
+		if W <= 0 then W = 760 end
+		local h = Layout.header(W)
+		local sign = panel:FindFirstChild("TitleSign")
+		if sign then
+			sign.Position, sign.Size = UDim2.fromOffset(h.title.x, h.title.y), UDim2.fromOffset(h.title.w, h.title.h)
+		end
+		claimAll.Position, claimAll.Size = UDim2.fromOffset(h.claim.x, h.claim.y), UDim2.fromOffset(h.claim.w, h.claim.h)
+		scroll.Position, scroll.Size = UDim2.fromOffset(15, h.scrollY), UDim2.new(1, -30, 1, -(h.scrollY + 50))
+	end
+	panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeHeader)
 
 	local function clear()
 		for _, child in ipairs(scroll:GetChildren()) do
@@ -204,21 +219,21 @@ function CollectionRewardsPanel.init(deps)
 			pcall(ArtIcon.apply, well, category, key, glyph, { cornerRadius = 8, zIndex = 45, dim = not m.reached })
 		end
 		if not m.reached then glyph.TextTransparency = 0.35 end -- dimmed, never black
-		label(c, { Size = UDim2.new(1, -6, 0, 32), Position = UDim2.fromOffset(3, 72), TextSize = 14, TextWrapped = true, Font = Enum.Font.GothamMedium, Text = m.text or "" })
+		label(c, { Size = UDim2.new(1, -6, 0, 32), Position = UDim2.fromOffset(3, 72), TextSize = 15, TextWrapped = true, Font = Enum.Font.GothamMedium, Text = m.text or "" })
+		local rib = Layout.ribbon(rect.w) -- the bottom row of the tile: under the reward words, never over the percent or the picture
 		if m.claimed then
-			label(c, { Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, -30, 0, 0), TextSize = 20, TextColor3 = Color3.fromRGB(150, 220, 140), Text = "\226\156\148", ZIndex = 47 })
-		elseif claimable then -- a Claim button on a brass plate
+			label(c, { Name = "ClaimedCheck", Size = UDim2.fromOffset(rib.w, rib.h), Position = UDim2.fromOffset(rib.x, rib.y), TextSize = 18, TextColor3 = Color3.fromRGB(150, 220, 140), Text = "\226\156\148", ZIndex = 47 })
+		elseif claimable then -- a gold Claim ribbon along the tile's bottom
 			local plate = Instance.new("Frame")
 			plate.Name = "ClaimPlate"
-			plate.AnchorPoint = Vector2.new(1, 0)
-			plate.Position = UDim2.new(1, -3, 0, 2)
-			plate.Size = UDim2.fromOffset(52, 20)
+			plate.Position = UDim2.fromOffset(rib.x, rib.y)
+			plate.Size = UDim2.fromOffset(rib.w, rib.h)
 			plate.BackgroundColor3 = BRASS
 			plate.BorderSizePixel = 0
 			plate.ZIndex = 46
 			plate.Parent = c
 			deps.roundCorner(plate, 5)
-			label(plate, { Size = UDim2.fromScale(1, 1), TextSize = 14, Text = "Claim", ZIndex = 47 })
+			label(plate, { Size = UDim2.fromScale(1, 1), TextSize = 15, Text = "Claim", ZIndex = 47 })
 		end
 		c.MouseButton1Click:Connect(function()
 			if m.reached and not m.claimed then
@@ -321,6 +336,7 @@ function CollectionRewardsPanel.init(deps)
 		OverlayManager.closeAllExcept("collectionRewards")
 		room.arm()
 		placePanel() -- the painted vault places the panel before it shows
+		placeHeader()
 		refresh()
 		deps.popIn(backdrop, panel)
 	end

@@ -6,6 +6,8 @@
 	under the emblem instead of overflowing. Rects are { x, y, w, h } in row pixels.
 
 	  RewardsLayout.row(rowW)          { rowH, emblem, plate, name, count, chips = { rect x4 }, stacked }
+	  RewardsLayout.header(panelW)     { title, claim, close, scrollY, stacked }  the page header: title plate, Claim All and the round X, never overlapping
+	  RewardsLayout.ribbon(chipW)      { x, y, w, h }  the Claim ribbon / check row at the bottom of a milestone tile
 	  RewardsLayout.ringDots(n, cx, cy, r)   n dot centres around the emblem
 	  RewardsLayout.litDots(percent, n)      how many of the n ring dots are lit
 	  RewardsLayout.emblemKey(groupId)       art key in RewardsEmblemArt for a group (nil when it has none)
@@ -17,9 +19,9 @@ local RewardsLayout = {}
 RewardsLayout.PAD = 12
 RewardsLayout.EMBLEM = 84
 RewardsLayout.NAME_W = 150
-RewardsLayout.CHIP_W, RewardsLayout.CHIP_H = 118, 104
+RewardsLayout.CHIP_W, RewardsLayout.CHIP_H = 118, 128 -- 128 tall: 24 px label row, 46 px well, two 15 px lines, then a 20 px ribbon row (Claim / check) that never covers a word
 RewardsLayout.MIN_CHIP, RewardsLayout.MIN_GAP = 80, 8
-RewardsLayout.ROW_H = 124
+RewardsLayout.ROW_H = 144
 
 local EMBLEMS = {
 	patrons = "rewards_emblem_patrons", recipes = "rewards_emblem_recipes", bosses = "rewards_emblem_bosses",
@@ -76,6 +78,40 @@ function RewardsLayout.row(rowW, n)
 		end
 	end
 	return { rowH = top + rows * (P.CHIP_H + 8), emblem = emblem, plate = plate, name = name, count = count, stacked = true, chips = chips }
+end
+
+RewardsLayout.HEAD_TOP = 6
+RewardsLayout.CLAIM_W, RewardsLayout.CLAIM_H = 170, 44
+RewardsLayout.TITLE_W, RewardsLayout.TITLE_H = 280, 36
+RewardsLayout.CLOSE = 44 -- the round X's hit area (Engine/CloseXRules.HIT) and its 8 px inset
+RewardsLayout.CLOSE_INSET = 8
+RewardsLayout.HEAD_GAP = 8
+
+-- The header on a panel `panelW` wide. Wide: one row, the title plate centred, Claim All right of it and left of the X (8 px gaps). Narrow (the
+-- plates would touch): the title plate centred between 56 px side clears, Claim All on its own row below it, centred. All rects { x, y, w, h }.
+function RewardsLayout.header(panelW)
+	local P = RewardsLayout
+	local clear = P.CLOSE + P.CLOSE_INSET + P.HEAD_GAP -- 60: the X column
+	local mid = panelW / 2
+	local titleW = math.min(P.TITLE_W, math.max(120, panelW - 2 * clear))
+	local title = { x = math.floor(mid - titleW / 2), y = P.HEAD_TOP + 4, w = titleW, h = P.TITLE_H }
+	local claimW = P.CLAIM_W
+	local claimX = panelW - clear - claimW
+	if claimX >= title.x + title.w + P.HEAD_GAP then
+		return { title = title, claim = { x = claimX, y = P.HEAD_TOP, w = claimW, h = P.CLAIM_H }, scrollY = 56, stacked = false,
+			close = { x = panelW - P.CLOSE_INSET - P.CLOSE, y = P.CLOSE_INSET, w = P.CLOSE, h = P.CLOSE } }
+	end
+	claimW = math.min(claimW, panelW - 2 * P.CLOSE_INSET)
+	local y2 = title.y + title.h + P.HEAD_GAP
+	return { title = title, claim = { x = math.floor(mid - claimW / 2), y = y2, w = claimW, h = P.CLAIM_H }, scrollY = y2 + P.CLAIM_H + P.HEAD_GAP, stacked = true,
+		close = { x = panelW - P.CLOSE_INSET - P.CLOSE, y = P.CLOSE_INSET, w = P.CLOSE, h = P.CLOSE } }
+end
+
+-- the bottom row of a milestone tile: the "Claim" ribbon or the check, centred, clear of the percent, the picture and the reward words
+function RewardsLayout.ribbon(chipW)
+	local P = RewardsLayout
+	local w = math.min(84, math.max(56, chipW - 16))
+	return { x = math.floor((chipW - w) / 2), y = P.CHIP_H - 22, w = w, h = 20 }
 end
 
 function RewardsLayout.ringDots(n, cx, cy, r)
