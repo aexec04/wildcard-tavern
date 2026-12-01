@@ -69,36 +69,114 @@ M.Lines = {
 	},
 }
 
--- "Best when:" tips, one per id.
-M.Copy = {
+-- One tip per id: tip = when to use it (under 10 words), with = the real partner ("kind:id", checked against the engine by
+-- tests/GuideContentTests), bestWith = how to get the most out of it (built from the partner's real name, under 10 words).
+M.Tips = {
 	garnish = {
-		sweet = "Best when: it is one of your five played cards",
-		zesty = "Best when: you play it with a high Chip hand",
-		houseBlend = "Best when: you chase a Flush or suit bonuses",
-		brittle = "Best when: you can afford to lose the card",
-		iron = "Best when: you hold it in hand, not played",
-		houseToken = "Best when: you want Chips without a rank",
-		golden = "Best when: you keep it in hand for tips",
-		lucky = "Best when: you play it every round",
+		sweet = { tip = "you play it in most hands", with = "stamp:encore" },
+		zesty = { tip = "you play it with a high Chip hand", with = "special:rainbow" },
+		houseBlend = { tip = "you chase a Flush or suit bonuses", with = "patron:suit_yourself" },
+		brittle = { tip = "you can afford to lose the card", with = "stamp:encore" },
+		iron = { tip = "you hold it in hand, not played", with = "patron:house_favorite" },
+		houseToken = { tip = "you want Chips without a rank", with = "recipe:house_token_order" },
+		golden = { tip = "you keep it in hand for tips", with = "patron:nest_egg" },
+		lucky = { tip = "you play it every round", with = "stamp:encore" },
 	},
 	special = {
-		silver = "Best when: you play many low cards",
-		gold = "Best when: your hand is already strong",
-		rainbow = "Best when: your Mult is already high",
-		reserved = "Best when: all your seats are full",
+		silver = { tip = "you play many low cards", with = "garnish:houseToken" },
+		gold = { tip = "your hand is already strong", with = "stamp:encore" },
+		rainbow = { tip = "your Mult is already high", with = "garnish:zesty" },
+		reserved = { tip = "all your seats are full", with = "patron:full_house_crowd" },
 	},
 	stamp = {
-		gold = "Best when: you play it often",
-		encore = "Best when: the card also has a Garnish",
-		blue = "Best when: you hold it through the round",
-		purple = "Best when: you have cards you want to dump",
+		gold = { tip = "you play it often", with = "patron:tab_regulars" },
+		encore = { tip = "the card also has a Garnish", with = "garnish:sweet" },
+		blue = { tip = "you hold it through the round", with = "recipe:level_pair" },
+		purple = { tip = "you have cards you want to dump", with = "patron:discard_special" },
 	},
 	mark = {
-		gilded = "Best when: you play the card every round",
-		lucky = "Best when: you want steady extra Mult",
-		lively = "Best when: your Mult is already high",
+		gilded = { tip = "you play the card every round", with = "patron:duke_goldleaf" },
+		lucky = { tip = "you want steady extra Mult", with = "stamp:encore" },
+		lively = { tip = "your Mult is already high", with = "garnish:zesty" },
 	},
+	hand = {
+		["High Card"] = { tip = "nothing better is in your hand", with = "patron:the_regular" },
+		["Pair"] = { tip = "you need a quick, cheap score", with = "patron:regulars_round" },
+		["Two Pair"] = { tip = "you hold two matching sets", with = "patron:double_down" },
+		["Three of a Kind"] = { tip = "three cards share a rank", with = "patron:threes_company" },
+		["Straight"] = { tip = "you hold five ranks in a row", with = "patron:straight_shooter" },
+		["Flush"] = { tip = "five cards share one suit", with = "patron:all_matching" },
+		["Full House"] = { tip = "you hold three and two together", with = "patron:house_special" },
+		["Four of a Kind"] = { tip = "four cards share a rank", with = "patron:all_hands_in" },
+		["Straight Flush"] = { tip = "a run shares one suit", with = "patron:straight_shooter" },
+	},
+	recipe = {
+		house = { tip = "a card you play often needs a boost", with = "garnish:sweet" },
+		menu = { tip = "level the hand you play most", with = "patron:regulars_round" },
+		secret = { tip = "you can risk it for a big swing", with = "garnish:lucky" },
+	},
+	counter = {
+		patrons = { tip = "buy one early so it scores all night", with = "patron:the_regular" },
+		packs = { tip = "you have room for a new card", with = "tag:sale_day" },
+		reroll = { tip = "no offer fits your build", with = "patron:bargain_hunter" },
+		next = { tip = "your build feels ready", with = "patron:nest_egg" },
+	},
+	tag = {
+		tip_jar = { tip = "you are short on Tips", with = "patron:nest_egg" },
+		on_the_house = { tip = "you have an empty seat", with = "special:reserved" },
+		sale_day = { tip = "you plan to buy a Patron", with = "patron:house_favorite" },
+	},
+	tile = {
+		select_cards = { tip = "five cards make the biggest hand", with = "hand:Flush" },
+		play_hand = { tip = "your best hand beats the target", with = "hand:Full House" },
+		discard = { tip = "your hand is one card from a combo", with = "stamp:purple" },
+		target = { tip = "check the target before every play", with = "patron:the_regular" },
+		shop = { tip = "after every round you clear", with = "counter:patrons" },
+		endless = { tip = "you clear all eight Nights", with = "patron:nest_egg" },
+	},
+	patron = { patrons = { tip = "fill every seat before hard Nights", with = "special:reserved" } },
+	boss = { boss = { tip = "read the rule before you play", with = "patron:boss_bane" } },
 }
+
+local function find(list, id)
+	for _, d in ipairs(list) do if d.id == id then return d end end
+	return nil
+end
+
+-- "kind:id" -> the real engine definition, or nil. Used to build the bestWith line and by the tests.
+function M.partner(ref)
+	local kind, id = tostring(ref):match("^(%w+):(.+)$")
+	if kind == "garnish" then return Card.Garnishes[id], "Garnish" end
+	if kind == "special" then return Card.Specials[id], "Special" end
+	if kind == "stamp" then return Card.Stamps[id], "Stamp" end
+	if kind == "mark" then return Card.Marks[id], "Mark" end
+	if kind == "patron" then return Patrons.getById(id), "Patron" end
+	if kind == "tag" then return Tags.getById(id), "Tag" end
+	if kind == "hand" then return Scoring.HandBase[id] and { name = id }, "Hand" end
+	if kind == "counter" then return ({ patrons = { name = "Patrons" } })[id], "Counter" end
+	if kind == "recipe" then
+		return find(Recipes.HouseRecipes, id) or find(Recipes.MenuRecipes, id) or find(Recipes.SecretRecipes, id), "Recipe"
+	end
+	return nil
+end
+
+-- Adds tip, bestWith and with (the partner ref) to an item, from M.Tips[group][key].
+local function addTip(item, group, key)
+	local t = M.Tips[group] and M.Tips[group][key]
+	if not t then return item end
+	local def = M.partner(t.with)
+	item.tip = t.tip
+	item.with = t.with
+	item.bestWith = def and ("Best with " .. def.name) or nil
+	return item
+end
+
+-- "Best when:" copy for the cards, built from the tips (kept for the old readers).
+M.Copy = {}
+for _, kind in ipairs({ "garnish", "special", "stamp", "mark" }) do
+	M.Copy[kind] = {}
+	for id, t in pairs(M.Tips[kind]) do M.Copy[kind][id] = "Best when: " .. t.tip end
+end
 
 local FALLBACK_BEST = "Best when: it scores in your hand"
 
@@ -118,7 +196,7 @@ local function cardItems(kind)
 	for _, id in ipairs(ids) do
 		local def = defs[id]
 		local lineFn = M.Lines[kind][id]
-		out[#out + 1] = {
+		out[#out + 1] = addTip({
 			kind = kind, id = id, name = def.name,
 			line = lineFn and lineFn(def) or def.description,
 			best = M.Copy[kind][id] or FALLBACK_BEST,
@@ -126,7 +204,7 @@ local function cardItems(kind)
 			after = { rank = M.SAMPLE.rank, suit = M.SAMPLE.suit, [kind] = id },
 			art = kind == "mark" and { "mark_badges", id } or nil,
 			patronOnly = (kind == "special" and id == "reserved") or nil,
-		}
+		}, kind, id)
 	end
 	return out
 end
@@ -141,10 +219,72 @@ local function handItems()
 		if base and spec then
 			local cards = {}
 			for _, c in ipairs(spec) do cards[#cards + 1] = { rank = c[1], suit = c[2] } end
-			out[#out + 1] = { name = name, cards = cards, score = string.format("%d Chips x %d Mult", math.floor(base.chips), math.floor(base.mult)) }
+			out[#out + 1] = addTip({ name = name, cards = cards, score = string.format("%d Chips x %d Mult", math.floor(base.chips), math.floor(base.mult)) }, "hand", name)
 		end
 	end
 	return out
+end
+
+
+-- Basics: the six rule tiles with a tip each.
+local function tileItems()
+	local out = {}
+	for _, t in ipairs(HowToPlayText.Tiles) do
+		out[#out + 1] = addTip({ key = t.key, icon = t.icon, title = t.title, text = t.text }, "tile", t.key)
+	end
+	return out
+end
+
+-- Your First Night: six pictures in order. icon = the picture key, caption = five words. No numbers, so nothing can drift.
+M.FirstNightSteps = {
+	{ key = "deal", icon = "step_deal", emoji = "🃏", title = "Deal", caption = "A fresh hand is dealt." },
+	{ key = "pick", icon = "step_pick", emoji = "👆", title = "Pick Cards", caption = "Tap up to five cards." },
+	{ key = "play", icon = "step_play", emoji = "▶️", title = "Play Hand", caption = "Press Play Hand to score." },
+	{ key = "score", icon = "step_score", emoji = "✨", title = "Score", caption = "Chips times Mult is points." },
+	{ key = "shop", icon = "step_shop", emoji = "🪙", title = "Shop", caption = "Spend Tips at The Counter." },
+	{ key = "next", icon = "step_next", emoji = "🌙", title = "Next Night", caption = "Clear the target, keep going." },
+}
+
+local function firstNightItems()
+	local out = {}
+	for i, st in ipairs(M.FirstNightSteps) do
+		out[#out + 1] = { key = st.key, step = i, iconKey = st.icon, icon = st.emoji, title = st.title, text = st.caption }
+	end
+	return out
+end
+
+-- Scoring Math: a Pair of 7s worked through the real scoring function. Every number below is returned by
+-- Scoring.calculate, never typed.
+M.MATH_CARDS = { { 7, "Hearts" }, { 7, "Clubs" }, { 13, "Spades" }, { 6, "Diamonds" }, { 3, "Hearts" } }
+
+function M.mathExample(garnishOnFirst)
+	local cards = {}
+	for i, c in ipairs(M.MATH_CARDS) do cards[i] = Card.new(c[1], c[2]) end
+	if garnishOnFirst then cards[1].garnish = garnishOnFirst end
+	local hand = HandEvaluator.evaluate(cards)
+	local score, chips, mult = Scoring.calculate(hand, {}, { rng = Scoring.noLuck })
+	local base = Scoring.HandBase[hand.name]
+	return { hand = hand.name, baseChips = base.chips, baseMult = base.mult, chips = chips, mult = mult, score = score,
+		cardChips = chips - base.chips, cards = hand.scoringCards }
+end
+
+local function mathItems()
+	local plain, zesty = M.mathExample(nil), M.mathExample("zesty")
+	local function pic(list) local out = {} for i, c in ipairs(list) do out[i] = { rank = c.rank, suit = c.suit, garnish = c.garnish } end return out end
+	return {
+		{ key = "base", icon = "🃏", name = plain.hand .. " starts here", math = plain, cards = pic(plain.cards),
+			line = n(plain.baseChips) .. " Chips x " .. n(plain.baseMult) .. " Mult.",
+			tip = "learn each hand's start", bestWith = "Best with Hand Rankings" },
+		{ key = "cards", icon = "➕", name = "Scoring cards add Chips", math = plain, cards = pic(plain.cards),
+			line = "Your cards add " .. n(plain.cardChips) .. ". Now " .. n(plain.chips) .. " Chips.",
+			tip = "play high cards for more Chips", bestWith = "Best with Sweet Garnish" },
+		{ key = "total", icon = "✖️", name = "Chips x Mult", math = plain, cards = pic(plain.cards),
+			line = n(plain.chips) .. " x " .. n(plain.mult) .. " = " .. n(plain.score) .. " points.",
+			tip = "Mult is the bigger lever", bestWith = "Best with Zesty Garnish" },
+		{ key = "boost", icon = "🌶️", name = "Add a Zesty Garnish", math = zesty, cards = pic(zesty.cards),
+			line = n(zesty.chips) .. " x " .. n(zesty.mult) .. " = " .. n(zesty.score) .. " points.",
+			tip = "add Mult before Chips", bestWith = "Best with Rainbow Special" },
+	}
 end
 
 local function firstOf(list, pred)
@@ -155,30 +295,30 @@ end
 local function recipeItems()
 	local function firstId(list) local d = list and list[1]; return d and d.id end
 	return {
-		{ key = "house", art = { "recipes", firstId(Recipes.HouseRecipes) }, icon = "🍳", name = "House Recipes",
-			line = "Change cards in your hand: add a Garnish or Stamp." },
-		{ key = "menu", art = { "recipes", firstId(Recipes.MenuRecipes) }, icon = "📜", name = "Menu Recipes",
-			line = "Level up one poker hand for good." },
-		{ key = "secret", art = { "recipes", firstId(Recipes.SecretRecipes) }, icon = "🗝️", name = "Secret Recipes",
-			line = "Rare and risky, with bigger rewards." },
+		addTip({ key = "house", art = { "recipes", firstId(Recipes.HouseRecipes) }, icon = "🍳", name = "House Recipes",
+			line = "Change cards in your hand: add a Garnish or Stamp." }, "recipe", "house"),
+		addTip({ key = "menu", art = { "recipes", firstId(Recipes.MenuRecipes) }, icon = "📜", name = "Menu Recipes",
+			line = "Level up one poker hand for good." }, "recipe", "menu"),
+		addTip({ key = "secret", art = { "recipes", firstId(Recipes.SecretRecipes) }, icon = "🗝️", name = "Secret Recipes",
+			line = "Rare and risky, with bigger rewards." }, "recipe", "secret"),
 	}
 end
 
 local function counterItems()
 	local patron = firstOf(Patrons.Definitions)
 	return {
-		{ key = "patrons", art = { "patrons", patron and patron.id }, icon = patron and patron.icon or "☕", name = "Patrons",
-			line = "Buy a Patron to score every hand." },
-		{ key = "packs", art = { "tutorial_icons", "shop" }, icon = "🎁", name = "Packs",
-			line = "Open a Pack and pick a card or a Recipe." },
-		{ key = "reroll", art = { "guide_icons", "counter_reroll" }, icon = "🔄", name = "Reroll", line = "Pay Tips for a new row of offers." },
-		{ key = "next", art = { "guide_icons", "counter_next" }, icon = "▶️", name = "Next Round", line = "Done shopping? Go to the next round." },
+		addTip({ key = "patrons", art = { "patrons", patron and patron.id }, icon = patron and patron.icon or "☕", name = "Patrons",
+			line = "Buy a Patron to score every hand." }, "counter", "patrons"),
+		addTip({ key = "packs", art = { "tutorial_icons", "shop" }, icon = "🎁", name = "Packs",
+			line = "Open a Pack and pick a card or a Recipe." }, "counter", "packs"),
+		addTip({ key = "reroll", art = { "guide_icons", "counter_reroll" }, icon = "🔄", name = "Reroll", line = "Pay Tips for a new row of offers." }, "counter", "reroll"),
+		addTip({ key = "next", art = { "guide_icons", "counter_next" }, icon = "▶️", name = "Next Round", line = "Done shopping? Go to the next round." }, "counter", "next"),
 	}
 end
 
 local function patronData()
 	local p = firstOf(Patrons.Definitions)
-	return { {
+	return { addTip({
 		patron = p and { id = p.id, name = p.name, icon = p.icon },
 		seats = 5,
 		explain = {
@@ -186,29 +326,29 @@ local function patronData()
 			{ key = "Mult", color = { 205, 70, 60 }, text = "Mult multiplies Chips. Chips x Mult is your score." },
 			{ key = "Tips", color = { 220, 170, 60 }, text = "Tips are coins. Spend them at The Counter." },
 		},
-	} }
+	}, "patron", "patrons") }
 end
 
 local function bossData()
 	local b = firstOf(BossRounds.Definitions)
-	return { {
+	return { addTip({
 		boss = b and { id = b.id, name = b.name, rule = b.description },
 		line = "One rule changes the round. Beat it for Tips.",
-	} }
+	}, "boss", "boss") }
 end
 
 local function tagData()
 	local rows = {}
-	for _, t in ipairs(Tags.Definitions) do rows[#rows + 1] = { id = t.id, name = t.name, icon = t.icon, short = t.short or t.description, art = { "guide_icons", "tag_" .. t.id } } end
+	for _, t in ipairs(Tags.Definitions) do rows[#rows + 1] = addTip({ id = t.id, name = t.name, icon = t.icon, short = t.short or t.description, art = { "guide_icons", "tag_" .. t.id } }, "tag", t.id) end
 	local first = Tags.Definitions[1]
-	return { {
+	return { addTip({
 		caption = "Skip a round to take its Tag instead.",
 		skipLabel = "Skip",
 		tagIcon = first and first.icon or "💰",
 		tagArt = { "guide_icons", first and ("tag_" .. first.id) or "tag_tip_jar" },
 		skipArt = { "guide_icons", "skip_plate" },
 		tags = rows,
-	} }
+	}, "tag", "tip_jar") }
 end
 
 local function keyRows()
@@ -219,8 +359,10 @@ local function keyRows()
 end
 
 M.Topics = {
-	{ id = "basics", label = "Basics", title = "The Basics", kind = "tiles", items = function() return HowToPlayText.Tiles end },
+	{ id = "basics", label = "Basics", title = "The Basics", kind = "tiles", items = tileItems },
+	{ id = "firstnight", label = "Your First Night", title = "Your First Night", kind = "tiles", steps = M.FirstNightSteps, items = firstNightItems },
 	{ id = "hands", label = "Hand Rankings", title = "Hand Rankings", kind = "hands", items = handItems },
+	{ id = "scoringmath", label = "Scoring Math", title = "Scoring Math", kind = "list", items = mathItems },
 	{ id = "garnishes", label = "Garnishes", title = "Garnishes", kind = "pairs", items = function() return cardItems("garnish") end },
 	{ id = "specials", label = "Specials", title = "Specials", kind = "pairs", items = function() return cardItems("special") end },
 	{ id = "stamps", label = "Stamps", title = "Stamps", kind = "pairs", items = function() return cardItems("stamp") end },

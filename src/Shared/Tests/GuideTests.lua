@@ -72,9 +72,9 @@ table.insert(tests, { name = "Guide: garnish lines read their numbers from the C
 	end
 end })
 
-table.insert(tests, { name = "Guide: topic index lists Basics, Hand Rankings, Garnishes, Specials, Stamps, Marks, Patrons, Recipes, The Counter, Boss Rounds, Tags and Skipping, Controls in order", fn = function()
+table.insert(tests, { name = "Guide: topic index lists Basics, Your First Night, Hand Rankings, Scoring Math, Garnishes, Specials, Stamps, Marks, Patrons, Recipes, The Counter, Boss Rounds, Tags and Skipping, Controls in order", fn = function()
 	local GT = require(ENGINE.GuideTopics)
-	local want = { "Basics", "Hand Rankings", "Garnishes", "Specials", "Stamps", "Marks", "Patrons", "Recipes", "The Counter", "Boss Rounds", "Tags and Skipping", "Controls" }
+	local want = { "Basics", "Your First Night", "Hand Rankings", "Scoring Math", "Garnishes", "Specials", "Stamps", "Marks", "Patrons", "Recipes", "The Counter", "Boss Rounds", "Tags and Skipping", "Controls" }
 	expectTrue(#GT.Topics == #want, "topic count " .. #GT.Topics)
 	for i, label in ipairs(want) do expectTrue(GT.Topics[i].label == label, "topic " .. i .. " is " .. tostring(GT.Topics[i].label)) end
 	local seen = {}

@@ -57910,8 +57910,11 @@ for _, t in ipairs(require(script.Parent.ShopPhoneCounterTests)) do table.insert
 for _, t in ipairs(require(script.Parent.ConfettiCleanupTests)) do table.insert(tests, t) end -- confetti never survives a screen change
 for _, t in ipairs(require(script.Parent.HandCloseTests)) do table.insert(tests, t) end -- Play Hand closes the hand row, no empty slot, bounded copies
 for _, t in ipairs(require(script.Parent.GuideTests)) do table.insert(tests, t) end -- How to Play guide: topics, pictures, layout at four sizes
-for _, t in ipairs(require(script.Parent.GuideFinderTests)) do table.insert(tests, t) end
+for _, t in ipairs(require(script.Parent.GuideContentTests)) do table.insert(tests, t) end -- Guide content checked against the engine: tips, steps, scoring math
+for _, t in ipairs(require(script.Parent.GuideFinderTests)) do table.insert(tests, t) end -- Lost? finder: cards jump to real topics, grid never overlaps
 return tests
+
+
 
 
 
