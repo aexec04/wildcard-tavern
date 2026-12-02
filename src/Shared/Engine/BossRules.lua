@@ -103,8 +103,9 @@ end
 -- Chips factor, the boss's Mult factor, the first-hand factor (Sleepy Cook), then the Dealer's Bargain percent.
 -- RunState.playHand (the real score) and the client's hand preview both call this, so the preview cannot leave a
 -- rule out again (it used to skip the Bargain percent and showed a different number than the hand then paid).
---   BossRules.finishScore(chips, mult, rules, isFirstHand, bargainPct) -> chips, mult, score
-function BossRules.finishScore(chips, mult, rules, isFirstHand, bargainPct)
+--   BossRules.finishScore(chips, mult, rules, isFirstHand, bargainPct, twist) -> chips, mult, score
+-- `twist` (optional) = { rules = <Endless night twist rules>, handName = string, isLastHand = bool }: see BossRules.twistFactor.
+function BossRules.finishScore(chips, mult, rules, isFirstHand, bargainPct, twist)
 	if rules and rules.chipsMultiplier then
 		chips = chips * rules.chipsMultiplier
 	end
@@ -116,7 +117,30 @@ function BossRules.finishScore(chips, mult, rules, isFirstHand, bargainPct)
 	if bargainPct ~= 0 then
 		mult = mult * math.max(0.1, 1 + bargainPct / 100)
 	end
+	if twist then
+		mult = mult * BossRules.twistFactor(twist.rules, twist.handName, twist.isLastHand)
+	end
 	return chips, mult, chips * mult
+end
+
+-- The Mult factor an Endless night twist puts on one hand (1 when no twist or no field applies). Fields (all optional):
+--   handFactors       { [handName] = factor }  Mirror Night: Pair and Two Pair score double
+--   otherHandsFactor  number                   every hand type not in handFactors (Mirror Night)
+--   lastHandFactor    number                   the last hand of the round (Grand Finale)
+--   notLastHandFactor number                   every earlier hand of the round (Grand Finale)
+-- The server (RunState.playHand) and the client's preview (HandPreview) both call this, through finishScore.
+function BossRules.twistFactor(twistRules, handName, isLastHand)
+	if not twistRules then
+		return 1
+	end
+	local factor = 1
+	if twistRules.handFactors then
+		factor = factor * (twistRules.handFactors[handName] or twistRules.otherHandsFactor or 1)
+	end
+	if twistRules.lastHandFactor then
+		factor = factor * (isLastHand and twistRules.lastHandFactor or twistRules.notLastHandFactor or 1)
+	end
+	return factor
 end
 
 -- Empty Pockets: playing the hand type you have played most this run wipes your Tips before the hand scores. This play

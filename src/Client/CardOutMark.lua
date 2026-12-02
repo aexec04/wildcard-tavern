@@ -42,7 +42,7 @@ end
 function CardOutMark.isOut(card, state)
 	-- the marks live only while a round is being played under the rule: they are gone the moment it ends (shop, Round Select, run over)
 	if not OutMarkRules.live(state) then return false end -- live is false whenever state.phase ~= "playing"
-	return BossRules.switchesOff(card, bossOf(state))
+	return BossRules.switchesOff(card, bossOf(state)) or BossRules.switchesOff(card, state.endlessTwist and state.endlessTwist.rules) -- Single Suit Night marks the off suit cards too
 end
 
 function CardOutMark.apply(button, card, state)

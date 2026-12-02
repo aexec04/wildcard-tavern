@@ -161,8 +161,9 @@ function Scoring.calculate(handResult, ownedPatrons, context)
 	local debuff = context.debuff
 	-- Frozen Hand: the first card you play each hand scores nothing (the first of context.allPlayedCards, which keeps hand order)
 	local frozenCard = context.firstCardOut and context.allPlayedCards and context.allPlayedCards[1] or nil
+	local twistDebuff = context.twistDebuff -- Endless night twist (Single Suit Night), on top of any Boss Round debuff
 	local function isDebuffed(card)
-		return card == frozenCard or Card.isOut(card, debuff)
+		return card == frozenCard or Card.isOut(card, debuff) or Card.isOut(card, twistDebuff)
 	end
 
 	-- Scores ONE trigger of a single card's own rank + Garnish + Special +

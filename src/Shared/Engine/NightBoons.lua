@@ -1,6 +1,6 @@
 --[[
 	NightBoons.lua
-	Small Night boons: when a new Night opens (Nights 2 to 12, normal runs only) the player picks one of three from this
+	Small Night boons: when a new Night opens (Nights 2 to 30, normal runs only) the player picks one of three from this
 	table. A boon lasts for that Night only (Tips and cheaper prices included), so it is a small lift, never a snowball.
 	Server authoritative: the offer lives in session.choice (Engine/RunChoice.lua), the pick is applied by
 	NightBoons.apply and stored on the run as state.nightBoon = { id, night, used? }. Never pay to win, no new art.
@@ -21,7 +21,7 @@
 local NightBoons = {}
 
 NightBoons.FIRST_NIGHT = 2
-NightBoons.LAST_NIGHT = 12
+NightBoons.LAST_NIGHT = 30 -- a boon every Night, Endless included (was 12: Endless Nights had no pick)
 NightBoons.OFFERS = 3
 
 NightBoons.Definitions = {

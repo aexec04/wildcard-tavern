@@ -395,6 +395,12 @@ local function endlessField(state, field)
 	return state.endlessRules and state.endlessRules[field] or 0
 end
 
+-- One number of this Night's twist (Engine/EndlessRules.lua Twists), 0 when there is none.
+local function twistField(state, field)
+	local rules = state.endlessTwist and state.endlessTwist.rules
+	return rules and tonumber(rules[field]) or 0
+end
+
 -- The target a round of the current Night has, by ONE set of sums: startRound uses it for the round that begins, and
 -- the server sends it for every round of the Night, so Round Select shows the number the table will show. Round Select
 -- used to work its number out from the Night and the round alone, which left out the run's deck and difficulty, Quick
@@ -423,7 +429,8 @@ function RunState.targetForRound(state, round)
 	else
 		baseTarget = RunState.targetScoreFor(state.night, round, roundsPerNight, state.config.nightCap)
 	end
-	local target = math.floor(EndlessRules.clampTarget(baseTarget * state.targetMultiplier * bossMultiplier))
+	local pressure = state.endlessRulesEnabled and EndlessRules.pressure(state.night) or 1 -- Endless Nights past 12 climb faster
+	local target = math.floor(EndlessRules.clampTarget(baseTarget * state.targetMultiplier * bossMultiplier * pressure))
 	if state.welcomeEase then
 		target = WelcomeEase.scale(target, state.night)
 	end
@@ -471,8 +478,22 @@ function RunState.startRound(state)
 	if state.endlessRulesEnabled then
 		state.endlessRules = EndlessRules.combined(EndlessRules.activeFor(state.night, state.config.nightCap))
 		state.endlessNewRule = EndlessRules.newAt(state.night, state.config.nightCap)
+		-- NIGHT TWIST: one per window of 2 Nights past the cap. The order is shifted once per run (first draw at the first twist Night).
+		if EndlessRules.twistWindow(state.night, state.config.nightCap) then
+			if state.endlessTwistStart == nil then
+				state.endlessTwistStart = ((state.rng or math.random)(#EndlessRules.Twists) - 1) % #EndlessRules.Twists
+			end
+			state.endlessTwist = EndlessRules.twistFor(state.night, state.config.nightCap, state.endlessTwistStart)
+			local cost = twistField(state, "tipsCostAtNightStart")
+			if cost > 0 and state.round == 1 and state.endlessTwistPaidNight ~= state.night then
+				state.endlessTwistPaidNight = state.night
+				state.tips = math.max(0, state.tips - cost) -- Borrowed Time: paid as the Night opens, never below 0
+			end
+		else
+			state.endlessTwist = nil
+		end
 	else
-		state.endlessRules, state.endlessNewRule = nil, nil
+		state.endlessRules, state.endlessNewRule, state.endlessTwist = nil, nil, nil
 	end
 	state.isBossRound = BossRounds.isBossRound(state.round, state.config.roundsPerNight)
 	local isBoss = state.bossRoundsEnabled and state.isBossRound
@@ -533,7 +554,7 @@ function RunState.startRound(state)
 	-- everything else here layering on top of the boss's base number.
 	handsPerRound = handsPerRound + (state.housePasses.double_shift and 1 or 0)
 	handsPerRound = handsPerRound + Patrons.sum(state.ownedPatrons, "handsDelta") -- Overtime
-	handsPerRound = handsPerRound + endlessField(state, "handsDelta")
+	handsPerRound = handsPerRound + endlessField(state, "handsDelta") + twistField(state, "handsDelta")
 	handsPerRound = handsPerRound + Strangers.field(state, "handsDelta")
 	handsPerRound = handsPerRound + NightBoons.field(state, "hands") + NightBoons.field(state, "bossHands")
 	-- Rest stop on the world map (Engine/SideStops.lua): +1 Hand for every round of the Night after the visit.
@@ -566,6 +587,7 @@ function RunState.startRound(state)
 	state.brittleShieldRound = false -- "Sugar Shield" only protects for the round it was used in
 
 	state.targetScore = RunState.targetForRound(state, state.round) -- one set of sums, shared with Round Select
+	state.roundBaseTarget = state.targetScore -- Rising Stakes grows state.targetScore from this after every hand
 
 	-- Cold Start Boss Round: Tips are lost as the round begins
 	state.bossTipsLostAtStart = 0
@@ -887,6 +909,7 @@ local function playHandNow(state, cardIndices)
 					ownedPatronSpecials = state.ownedPatronSpecials,
 					brittleShielded = state.brittleShieldRound,
 					debuff = bossMod and bossMod.debuff,
+					twistDebuff = state.endlessTwist and state.endlessTwist.rules.debuff, -- Single Suit Night
 					firstCardOut = bossMod and bossMod.firstCardOut, patronChipsFactor = bossMod and bossMod.patronChipsFactor,
 					tips = state.tips,
 					alreadyPlayedThisHandTypeThisRound = state.handTypesPlayedThisRound[candidateHandResult.name] == true,
@@ -945,6 +968,7 @@ local function playHandNow(state, cardIndices)
 			ownedPatronSpecials = state.ownedPatronSpecials, -- Silver/Gold/Rainbow on a Patron
 			brittleShielded = state.brittleShieldRound, -- "Sugar Shield" Secret Recipe
 			debuff = bossModifier and bossModifier.debuff,
+			twistDebuff = state.endlessTwist and state.endlessTwist.rules.debuff, -- Single Suit Night
 			firstCardOut = bossModifier and bossModifier.firstCardOut, patronChipsFactor = bossModifier and bossModifier.patronChipsFactor, -- Frozen Hand, Quiet Tavern
 			tips = state.tips, -- Tips held BEFORE this hand's reward -- Penny Pincher/Tab Regulars read this
 			alreadyPlayedThisHandTypeThisRound = alreadyPlayedThisHandTypeThisRound, -- Repeat Customer reads this
@@ -959,7 +983,8 @@ local function playHandNow(state, cardIndices)
 		end
 		-- boss Chips and Mult factors, Sleepy Cook's first hand, the Dealer's Bargain: one shared function with the preview
 		chips, mult, score = BossRules.finishScore(chips, mult, bossModifier, state.handsRemaining + 1 == state.roundStartHands,
-			Strangers.field(state, "scorePct") + NightBoons.scorePct(state, state.handsRemaining + 1 == state.roundStartHands))
+			Strangers.field(state, "scorePct") + NightBoons.scorePct(state, state.handsRemaining + 1 == state.roundStartHands),
+			state.endlessTwist and { rules = state.endlessTwist.rules, handName = handResult.name, isLastHand = isLastHand } or nil) -- Mirror Night, Grand Finale
 	end
 
 	-- What this hand really did, as plain data for the client's score reveal (cards by position, no table references).
@@ -1033,6 +1058,12 @@ local function playHandNow(state, cardIndices)
 	end
 
 	local roundWon = state.roundScore >= state.targetScore
+	-- Rising Stakes: a hand that did not clear the round raises the target by a percent of the round's start target, per hand played
+	local risePct = twistField(state, "targetRisePerHandPct")
+	if not roundWon and risePct > 0 and state.roundBaseTarget then
+		local played = math.max(0, (state.roundStartHands or 0) - state.handsRemaining)
+		state.targetScore = math.floor(math.min(EndlessRules.TARGET_CAP, state.roundBaseTarget * (1 + risePct * played / 100)))
+	end
 	if roundWon then
 		state.roundOver = true
 		state.roundsCleared = state.roundsCleared + 1
@@ -1096,7 +1127,7 @@ local function playHandNow(state, cardIndices)
 		end
 
 		-- Clearing a Boss Round pays double -- it's the harder ask each Night.
-		local reward = math.max(1, state.config.tipsPerRoundWin + (state.housePasses.tip_stand and 1 or 0) + endlessField(state, "tipsDelta") + Strangers.field(state, "tipsDelta")) -- Tip Stand, Lean Tips, Dealer's Bargain
+		local reward = math.max(1, state.config.tipsPerRoundWin + (state.housePasses.tip_stand and 1 or 0) + endlessField(state, "tipsDelta") + Strangers.field(state, "tipsDelta") + (state.endlessRulesEnabled and EndlessRules.payBonus(state.night, state.config.nightCap) or 0)) -- Tip Stand, Lean Tips, Dealer's Bargain, Endless pay
 		if RunState.isBossRound(state) then
 			reward = reward + state.config.tipsPerRoundWin
 		else

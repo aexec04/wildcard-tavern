@@ -640,6 +640,7 @@ local function serializeState(session, player)
 		roundStartHands = state.roundStartHands, -- the client's score preview needs it (Sleepy Cook: first hand of the round)
 		challenge = state.challenge, -- the Challenge Run twist in force, or nil (Engine/Challenges.lua)
 		dailyModifier = state.dailyModifier, -- the Daily Run's twist of the day, or nil (Engine/DailyModifiers.lua)
+		endlessTwist = state.endlessTwist, -- this Night's Endless twist (plain data incl. its rules), the preview needs it (Engine/EndlessRules.lua)
 		discardsRemaining = state.discardsRemaining,
 		roundScore = state.roundScore,
 		targetScore = state.targetScore,
@@ -962,9 +963,14 @@ local function serializeState(session, player)
 			for i, r in ipairs(EndlessRules.activeFor(state.night, state.config.nightCap)) do
 				out[i] = { id = r.id, name = r.name, icon = r.icon, text = r.text }
 			end
+			if state.endlessTwist then -- the Night's twist rides along as the last chip
+				out[#out + 1] = { id = state.endlessTwist.id, name = state.endlessTwist.name, icon = state.endlessTwist.icon, text = state.endlessTwist.text }
+			end
 			return out
 		end)() or nil,
-		crowdRuleNew = state.endlessNewRule and { id = state.endlessNewRule.id, name = state.endlessNewRule.name, icon = state.endlessNewRule.icon, text = state.endlessNewRule.text, night = state.night } or nil,
+		crowdRuleNew = (state.endlessNewRule and { id = state.endlessNewRule.id, name = state.endlessNewRule.name, icon = state.endlessNewRule.icon, text = state.endlessNewRule.text, night = state.night })
+			or (state.endlessTwist and state.endlessTwist.opens and { id = state.endlessTwist.id, name = state.endlessTwist.name, icon = state.endlessTwist.icon, text = state.endlessTwist.text, night = state.night })
+			or nil,
 		discoveries = profiles[player] and Discoveries.view(profiles[player]) or nil,
 		challenges = profiles[player] and Challenges.view(profiles[player]) or nil,
 		-- BOSS SCOUT (Engine/BossCounters.lua): the Night's boss from its first round on, and the Rule Ban tokens

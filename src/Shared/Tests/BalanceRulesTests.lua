@@ -428,4 +428,6 @@ table.insert(tests, { name = "Extreme stacks: a run of 400 hands with every Patr
 	end
 end })
 
+for _, t in ipairs(require(script.Parent.EndlessVarietyTests)) do table.insert(tests, t) end -- Endless twists, curve bands, Face Cards Deck, Daily variety
+
 return tests

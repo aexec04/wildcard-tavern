@@ -89,6 +89,7 @@ function HandPreview.compute(view, cardIndices)
 			ownedPatronSpecials = view.ownedPatronSpecials,
 			brittleShielded = view.brittleShieldRound,
 			debuff = boss and boss.debuff,
+			twistDebuff = view.endlessTwist and view.endlessTwist.rules and view.endlessTwist.rules.debuff, -- Single Suit Night
 			firstCardOut = boss and boss.firstCardOut, patronChipsFactor = boss and boss.patronChipsFactor,
 			tips = tips,
 			alreadyPlayedThisHandTypeThisRound = playedThisRound[handName] == true,
@@ -147,7 +148,8 @@ function HandPreview.compute(view, cardIndices)
 
 	local bargainPct = Strangers.field(view, "scorePct")
 	local score
-	chips, mult, score = BossRules.finishScore(chips, mult, boss, isFirstHand, bargainPct + NightBoons.scorePct(view, isFirstHand))
+	chips, mult, score = BossRules.finishScore(chips, mult, boss, isFirstHand, bargainPct + NightBoons.scorePct(view, isFirstHand),
+		view.endlessTwist and { rules = view.endlessTwist.rules, handName = handName, isLastHand = handsAfter == 0 } or nil) -- Mirror Night, Grand Finale
 	return {
 		name = handName,
 		chips = chips,

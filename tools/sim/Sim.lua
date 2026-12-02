@@ -1301,6 +1301,7 @@ function Sim.runOne(cfg, seed)
 		mode = cfg.mode,
 		welcomeEase = cfg.welcome == true,
 		dailyModifierId = cfg.dailyTwist,
+		endlessRules = cfg.crowd == true, -- --crowd: Endless Crowd Rules and night twists as a normal run has them
 	}, rng)
 	local rec = newRecord(seed)
 	state.simRecord = rec

@@ -170,6 +170,10 @@ function Card.isOut(card, debuff)
 	if debuff == "OddRanks" then
 		return card.rank % 2 == 1
 	end
+	local onlySuit = type(debuff) == "string" and debuff:match("^Only:(%a+)$")
+	if onlySuit then
+		return not Card.hasSuit(card, onlySuit) -- Single Suit Night: every card of another suit scores nothing
+	end
 	return Card.hasSuit(card, debuff)
 end
 

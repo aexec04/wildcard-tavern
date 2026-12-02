@@ -5,6 +5,7 @@
 	  classic  52 cards, the normal deck. Always open.
 	  lucky    56 cards: the normal deck plus one extra King of every suit. Open once you have reached Night 3.
 	  slim     40 cards: the 2s, 3s and 4s are taken out, so hands come up bigger. Open once you have reached Night 5.
+	  face_cards  48 cards: no 2s to 5s and a second copy of every Jack, Queen and King (24 face cards, 10 chips each). Open once you have reached Night 7. Costs 2 Discards and 1 card in hand (balance, sim 27 percent vs Classic 24, Lucky 31, Slim 40 on the current curve).
 
 	The server validates the pick (StartingDecks.resolve), never the client: a locked or unknown id falls back to classic.
 	Daily, Weekly, Seed and the tutorial always use classic (fair boards). Never pay to win: both unlocks are earned by
@@ -23,6 +24,7 @@ StartingDecks.Definitions = {
 	{ id = "classic", name = "Classic Deck", icon = "🃏", text = "The full 52 cards. A safe, balanced start.", unlockNight = 0, size = 52 },
 	{ id = "lucky", name = "Lucky Deck", icon = "🍀", text = "56 cards: an extra King of every suit.", unlockNight = 3, size = 56, extra = { 13 } },
 	{ id = "slim", name = "Slim Deck", icon = "✂️", text = "40 cards, no 2s, 3s or 4s, but 1 fewer Discard.", unlockNight = 5, size = 40, configDelta = { discardsPerRound = -1 }, remove = { [2] = true, [3] = true, [4] = true } },
+	{ id = "face_cards", name = "Face Cards Deck", icon = "\u{1F451}", text = "48 cards, no 2s to 5s, face cards twice, 2 fewer Discards.", unlockNight = 7, size = 48, configDelta = { discardsPerRound = -2, handSize = -1 }, extra = { 11, 12, 13 }, remove = { [2] = true, [3] = true, [4] = true, [5] = true } },
 }
 
 function StartingDecks.getById(id)
@@ -84,7 +86,7 @@ end
 
 -- The tile icon is an existing card back picture (CardBackArt keys), no new art: Classic the classic back, Lucky the green lily pad back,
 -- Slim the hall banner back. A deck with no entry here keeps its emoji.
-StartingDecks.IconBacks = { classic = "classic", lucky = "lilypad_green", slim = "hall_banner" }
+StartingDecks.IconBacks = { classic = "classic", lucky = "lilypad_green", slim = "hall_banner", face_cards = "gilded_ledger" }
 function StartingDecks.iconBack(id) return StartingDecks.IconBacks[id] end
 
 -- What one pick tile says: the title with the card count, and one line (the rule, or the unlock rule while locked). Nothing else is drawn.

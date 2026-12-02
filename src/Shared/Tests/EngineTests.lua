@@ -28844,7 +28844,7 @@ table.insert(tests, { name = "BossRules.finishScore: one function for the boss f
 	local hub = hubFile:read("*a"); hubFile:close()
 	local src = engineFile:read("*a"); engineFile:close()
 	expectTrue(hub:find("Engine.HandPreview", 1, true) ~= nil, "the hub's preview is Engine/HandPreview")
-	expectTrue(src:find("BossRules.finishScore(chips, mult, boss, isFirstHand, bargainPct + NightBoons.scorePct(view, isFirstHand))", 1, true) ~= nil, "the preview finishes the score with the shared function")
+	expectTrue(src:find("BossRules.finishScore(chips, mult, boss, isFirstHand, bargainPct + NightBoons.scorePct(view, isFirstHand)", 1, true) ~= nil, "the preview finishes the score with the shared function")
 	expectTrue(src:find('Strangers.field(view, "scorePct")', 1, true) ~= nil, "the preview reads the Dealer's Bargain percent")
 	expectTrue(src:find("PatronEvents.tavernNotes(boss, isFirstHand, bargainPct)", 1, true) ~= nil, "the Bargain pill is shown with the real percent, not a hardcoded 0")
 	expectTrue(src:find("rng = Scoring.noLuck", 1, true) ~= nil, "the preview never rolls luck")
@@ -46696,7 +46696,8 @@ end })
 table.insert(tests, { name = "NightBoons: offered on Nights 2 to 12 only, three distinct options, never on fixed boards", fn = function()
 	local RunChoice = require(script.Parent.Parent.Engine.RunChoice)
 	expectTrue(RunChoice.boonDraft(boonRun(1), true) == nil, "not Night 1")
-	expectTrue(RunChoice.boonDraft(boonRun(13), true) == nil, "not past Night 12")
+	expectTrue(RunChoice.boonDraft(boonRun(31), true) == nil, "not past Night 30 (Endless Nights have a boon too)")
+	expectTrue(RunChoice.boonDraft(boonRun(13), true) ~= nil, "Endless Night 13 has a boon")
 	expectTrue(RunChoice.boonDraft(boonRun(5), false) == nil, "not on a fixed board")
 	for night = 2, 12 do
 		local choice = RunChoice.boonDraft(boonRun(night), true)
@@ -46800,7 +46801,7 @@ end
 
 table.insert(tests, { name = "StartingDecks: Classic 52, Lucky 56 with four extra Kings, Slim 40 with no 2s, 3s or 4s", fn = function()
 	local SD = require(script.Parent.Parent.Engine.StartingDecks)
-	expectEqual(#SD.Definitions, 3)
+	expectEqual(#SD.Definitions, 4)
 	for _, def in ipairs(SD.Definitions) do
 		local deck = SD.build(def.id)
 		expectEqual(#deck, def.size, def.id .. " size")
@@ -48936,7 +48937,7 @@ end })
 table.insert(tests, { name = "Starting deck tiles: title carries the real card count, locked tiles say the unlock rule, tiles are 66 design px (44 px or more), locked ink keeps 4.5:1 on the dim parchment", fn = function()
 	local SD = require(script.Parent.Parent.Engine.StartingDecks)
 	local fresh = SD.view({ stats = { bestNightReached = 0 } })
-	expectEqual(#fresh, 3)
+	expectEqual(#fresh, 4)
 	for _, row in ipairs(fresh) do
 		local title, line = SD.tile(row)
 		expectTrue(title:find(tostring(#SD.build(row.id)) .. " cards", 1, true) ~= nil, row.id .. " title shows the real card count: " .. title)
@@ -48944,7 +48945,8 @@ table.insert(tests, { name = "Starting deck tiles: title carries the real card c
 		if not row.open then expectTrue(line:find("Night", 1, true) ~= nil and line:find("Locked", 1, true) ~= nil, row.id .. " says how to unlock") end
 	end
 	local open = SD.view({ stats = { bestNightReached = 5 } })
-	for _, row in ipairs(open) do expectTrue(row.open, row.id .. " opens by Night 5") end
+	for _, row in ipairs(SD.view({ stats = { bestNightReached = 7 } })) do expectTrue(row.open, row.id .. " opens by Night 7") end
+	expectTrue(open[3].open and not open[4].open, "Slim is open at Night 5, Face Cards is not")
 	expectTrue(SD.TILE_HEIGHT >= 44)
 	expectTrue(CosmeticSets.contrastRatio({ 40, 28, 16 }, { 150, 134, 104 }) >= 4.5, "locked tile ink is 4.5:1 on the dim parchment")
 end })
@@ -49018,7 +49020,8 @@ table.insert(tests, { name = "Run Over deck hint: names the nearest locked Start
 	local fresh = H.line(SD.view({ stats = { bestNightReached = 0 } }))
 	expectEqual(fresh, "Next deck: Lucky Deck opens at Night 3.")
 	expectEqual(H.line(SD.view({ stats = { bestNightReached = 3 } })), "Next deck: Slim Deck opens at Night 5.")
-	expectEqual(H.line(SD.view({ stats = { bestNightReached = 5 } })), nil, "every deck open: no line")
+	expectEqual(H.line(SD.view({ stats = { bestNightReached = 5 } })), "Next deck: Face Cards Deck opens at Night 7.")
+	expectEqual(H.line(SD.view({ stats = { bestNightReached = 7 } })), nil, "every deck open: no line")
 	expectEqual(H.line(nil), nil)
 	expectEqual(H.line({}), nil)
 	for best = 0, 6 do
