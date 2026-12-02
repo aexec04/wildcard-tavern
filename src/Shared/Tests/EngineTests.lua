@@ -58087,6 +58087,7 @@ for _, t in ipairs(require(script.Parent.GuideTests)) do table.insert(tests, t) 
 for _, t in ipairs(require(script.Parent.GuideContentTests)) do table.insert(tests, t) end -- Guide content checked against the engine: tips, steps, scoring math
 for _, t in ipairs(require(script.Parent.GuideFinderTests)) do table.insert(tests, t) end -- Lost? finder: cards jump to real topics, grid never overlaps
 for _, t in ipairs(require(script.Parent.PerfBudgetTests)) do table.insert(tests, t) end -- client object budgets per hand card, glow and room, measured from the live builders (Tests/PerfBudgetTests)
+for _, t in ipairs(require(script.Parent.PaintedFaceBudgetTests)) do table.insert(tests, t) end -- the default set builds the painted face for all 52 cards (Tests/PaintedFaceBudgetTests)
 for _, t in ipairs(require(script.Parent.ToastChoiceClearTests)) do table.insert(tests, t) end -- corner toasts keep 8 px off the Choice title plate and cards, or wait (Tests/ToastChoiceClearTests)
 -- ===== Shop tab switch: content on the same frame as the click =====
 table.insert(tests, { name = "ShopTabs: setShopTab shows the target list with its content in the same call, hides the others, and never waits", fn = function()
