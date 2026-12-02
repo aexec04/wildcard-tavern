@@ -27329,38 +27329,42 @@ table.insert(tests, { name = "Gameplay2 table furniture: the rail runs full widt
 		assert(not t:find("ct_deck_tray", 1, true) and not t:find("TrayShadow", 1, true), "Gameplay2 builds no tray or tray shadow")
 	end
 end })
-table.insert(tests, { name = "Gameplay2 deck: upright (no turn), straight above the Deck N / M plate, centred on it, clear of the hand, buttons and plates (four sizes)", fn = function()
+table.insert(tests, { name = "Gameplay2 deck: an upright code-drawn stack of card backs, 6 px above the Deck N / M plate, centred on it, on screen and clear of the hand and buttons (five sizes)", fn = function()
 	local L = require(script.Parent.Parent.Engine.ConceptTLayout)
 	local G = require(script.Parent.Parent.Engine.Gameplay2Layout)
 	assert(L.DECK_TILT == 0, "the pile is not turned")
-	assert(L.DECK_SCALE == 0.9, "pile scaled by 0.9")
 	local function hit(a, b) return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h end
-	local checked = 0
-	for _, sz in ipairs({ { 1920, 1080 }, { 1280, 720 }, { 844, 390 }, { 390, 844 } }) do
+	for _, sz in ipairs({ { 1920, 1080 }, { 1404, 1080 }, { 1280, 720 }, { 844, 390 }, { 390, 844 } }) do
 		local w, h = sz[1], sz[2]
 		local tag = w .. "x" .. h
-		if G.fits(w, h) then
-			checked = checked + 1
-			local r = G.rects(w, h)
-			local gap = r.deckCount.y - (r.deck.y + r.deck.h)
-			assert(gap >= 4 and gap <= 8, tag .. " the pile ends 4 to 8 px above the plate, got " .. gap)
-			assert(math.abs((r.deck.x + r.deck.w / 2) - (r.deckCount.x + r.deckCount.w / 2)) <= 1.5, tag .. " the pile is centred on the plate")
-			assert(not hit(r.deck, r.deckCount), tag .. " pile and plate do not overlap")
-			assert(r.deck.x >= 0 and r.deck.y >= 0 and r.deck.x + r.deck.w <= w and r.deckCount.x + r.deckCount.w <= w and r.deckCount.y + r.deckCount.h <= h, tag .. " on screen")
-			for _, k in ipairs({ "hand", "play", "discard", "sortRank", "sortSuit" }) do
-				assert(r[k] == nil or not hit(r.deck, r[k]), tag .. " the pile is clear of " .. k)
-			end
-			local hit0 = G.deckHit(r, w, h)
-			assert(hit0.x <= r.deck.x and hit0.y <= r.deck.y and hit0.x + hit0.w >= r.deckCount.x + r.deckCount.w, tag .. " the tap rect still holds the pile and the plate")
-			local sh = L.deckShadow(r.deck)
-			assert(sh.w == r.deck.w + 14 and sh.h == r.deck.h + 14, tag .. " shadow 14 px bigger")
+		local r = G.rects(w, h) -- the live layout function, whether or not the v2 table is used at this shape
+		local gap = r.deckCount.y - (r.deck.y + r.deck.h)
+		assert(gap >= 4 and gap <= 8, tag .. " the stack ends 4 to 8 px above the plate, got " .. gap)
+		assert(math.abs((r.deck.x + r.deck.w / 2) - (r.deckCount.x + r.deckCount.w / 2)) <= 1.5, tag .. " the stack is centred on the plate")
+		assert(r.deck.x >= 0 and r.deck.y >= 0 and r.deck.x + r.deck.w <= w and r.deckCount.x + r.deckCount.w <= w and r.deckCount.y + r.deckCount.h <= h, tag .. " on screen")
+		for _, k in ipairs({ "hand", "play", "discard", "sortRank", "sortSuit", "bar", "deckCount" }) do
+			assert(r[k] == nil or not hit(r.deck, r[k]), tag .. " the stack is clear of " .. k)
 		end
+		local st = r.deckStack
+		assert(st and st.layers >= 1 and st.layers <= 4 and st.off >= 2 and st.off <= 3, tag .. " 1 to 4 layers 2 to 3 px apart")
+		assert(r.deck.w == st.cardW and r.deck.h == st.cardH + (st.layers - 1) * st.off, tag .. " the rect is exactly the stack")
+		assert(st.cardH > st.cardW, tag .. " the cards stand upright (taller than wide)")
+		if w >= 1200 then assert(st.layers >= 3, tag .. " big screens keep 3 or more layers") end
+		local pic = L.deckPicture(r.deck)
+		assert(pic.x == r.deck.x and pic.w == r.deck.w, tag .. " no padded picture around the stack")
+		local sh = L.deckShadow(r.deck)
+		assert(sh.w == r.deck.w + 14 and sh.h == r.deck.h + 14, tag .. " shadow 14 px bigger")
 	end
-	assert(checked >= 2, "the table layout was checked at two sizes or more")
 	local src = io and io.open("src/Client/Gameplay2.lua")
 	if src then
 		local t = src:read("*a"); src:close()
-		assert(t:find("deckImg.Rotation = CTLayout.DECK_TILT", 1, true), "Gameplay2 sets the deck turn from the layout (0)")
+		assert(not t:find("deckImg.Rotation", 1, true) and not t:find("ct_deck_a", 1, true), "Gameplay2 draws no turned deck picture")
+		assert(t:find("DeckPileView", 1, true), "Gameplay2 draws the pile with DeckPileView")
+	end
+	local pv = io and io.open("src/Client/DeckPileView.lua")
+	if pv then
+		local t = pv:read("*a"); pv:close()
+		assert(not t:find("TweenService", 1, true) and not t:find("Rotation = [1-9%-]"), "the pile creates no tweens and is never turned")
 	end
 end })
 table.insert(tests, { name = "Play order: cards score left to right as they sit on screen (any click order, after Rank or Suit sort), the preview agrees with the play, first card effects follow it", fn = function()
@@ -37155,9 +37159,11 @@ table.insert(tests, { name = "Gameplay v2 phone and tablet pass: table, gear and
 		local a = A.audit(w, h)
 		assert(a.fits and #a.warnings == 0, tag .. ": " .. table.concat(a.warnings, "; "))
 		local r = L.rects(w, h)
-		for _, k in ipairs({ "play", "discard", "sortRank", "sortSuit", "deck", "gear" }) do
+		for _, k in ipairs({ "play", "discard", "sortRank", "sortSuit", "gear" }) do
 			assert(r[k].w >= 44 and r[k].h >= 44, k .. " is a 44 px target at " .. tag)
 		end
+		local dh = L.deckHit(r, w, h) -- the pile is a small drawn stack; its tap rect (pile and plate) is the target
+		assert(dh.w >= 44 and dh.h >= 44, "deck is a 44 px target at " .. tag)
 		local g = G.gearRect(w, h)
 		assert(g.x >= 0 and g.y >= 0 and g.x + g.w <= w and g.y + g.h <= h, "gear on screen at " .. tag)
 		assert(g.w >= 44 and g.h >= 44, "gear 44 px at " .. tag)
@@ -38098,7 +38104,7 @@ table.insert(tests, { name = "Gameplay2Layout at 1672 x 941: Target, scroll, Tip
 		expectTrue(pr[2].y + pr[2].h <= pr[1].y, "each pill sits fully above its button")
 	end
 	near(r.playCount, 618, 783, 773, 808, "hands pill"); near(r.discardCount, 913, 1090, 773, 808, "discards pill (reference 913 to 1090)")
-	near(r.deck, 1463, 1612, 681, 827, "deck (an upright 0.9 pile centred straight above the count plate)"); near(r.deckCount, 1428, 1648, 833, 900, "count plate")
+	near(r.deck, 1488, 1583, 685, 827, "deck (an upright stack of card backs centred straight above the count plate)"); near(r.deckCount, 1428, 1648, 833, 900, "count plate")
 end })
 
 table.insert(tests, { name = "IconLabelLayout.anchored: the group hangs from the plate centre, so it lies inside a 144 x 68 plate even when the width measured was 300 or 600 (stale), and TavernKit wires cloned plates", fn = function()

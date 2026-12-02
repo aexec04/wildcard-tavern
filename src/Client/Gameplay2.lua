@@ -107,15 +107,7 @@ function M.install(deps)
 	local tips = Kit.pill(layer, "Tips: 0", "wood"); tips.Name = "TipsPill"; tips.ZIndex = Z_UI + 1
 	local handsPill = Kit.pill(layer, "Hands: 0", "green"); handsPill.Name = "HandsPill"; handsPill.ZIndex = Z_UI
 	local discardsPill = Kit.pill(layer, "Discards: 0", "wood"); discardsPill.Name = "DiscardsPill"; discardsPill.ZIndex = Z_UI
-	local deckImg = Instance.new("ImageLabel")
-	deckImg.Name = "DeckBook"
-	deckImg.BackgroundTransparency = 1
-	deckImg.BorderSizePixel = 0
-	deckImg.Active = false
-	deckImg.Image = Art.ct_deck_a or ""
-	deckImg.ScaleType = Enum.ScaleType.Fit
-	deckImg.ZIndex = Z_UI
-	deckImg.Parent = layer
+	local deckImg = require(script.Parent.DeckPileView).build(layer, Z_UI) -- the draw pile: an upright stack of card backs drawn in code (no skewed picture)
 	local deckPill = Kit.pill(layer, "0 / 52", "wood"); deckPill.Name = "DeckCountPill"; deckPill.ZIndex = Z_UI
 	-- table furniture under the deck and under the bottom row (rects from ConceptTLayout.decorFor), over the felt, under every plate and button
 	local furniture = {}
@@ -444,7 +436,7 @@ function M.install(deps)
 			local pw = pr[1]:FindFirstChild("Word")
 			if pw then pw.TextScaled = false; pw.TextSize = math.max(14, math.min(18, math.floor(pr[2].h * 0.6))) end -- never under 14 px, even in the short 800x450 pills
 		end
-		place(deckImg, CTLayout.deckPicture(r.deck)); place(deckPill, r.deckCount)
+		require(script.Parent.DeckPileView).layout(deckImg, r.deck, r.deckStack); place(deckPill, r.deckCount)
 		do
 			local dc = CTLayout.decorFor(r, size.X, size.Y)
 			-- a set room paints its own table into the backdrop; Classic's carved rim and felt inlay drawn on top would be a second table
@@ -455,7 +447,6 @@ function M.install(deps)
 				img.Visible = img.Image ~= "" and show[key] ~= false
 				place(img, dc[key])
 			end
-			deckImg.Rotation = CTLayout.DECK_TILT
 			do
 				local sh = shadows.DeckShadow
 				sh.Visible = railBase -- the deck shadow follows the rail picture even when a set room hides the rail
@@ -1013,6 +1004,7 @@ function M.install(deps)
 			for _, n in pairs(suit) do remaining = remaining + (tonumber(n) or 0) end
 		end
 		setText(deckPill, "Deck " .. DeckCountText.spaced(remaining, lastState.deckView))
+		pcall(function() require(script.Parent.DeckPileView).paint(deckImg, lastState.cosmetics and lastState.cosmetics.cardBackId) end)
 		apply()
 		self.prev = { phase = "playing", targetScore = lastState.targetScore, roundScore = lastState.roundScore, tips = lastState.tips,
 			round = lastState.round, night = lastState.night, nightCap = lastState.nightCap, endless = lastState.endless, bossModifier = lastState.bossModifier }

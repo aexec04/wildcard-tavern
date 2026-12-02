@@ -247,7 +247,7 @@ end
 -- The deck sits upright on the felt just inside the right rim (no tray), straight above the Deck count plate (Gameplay2Layout).
 -- DECK_TILT is 0 (a turn in degrees, negative = counter clockwise) and the pile is DECK_SCALE of the old size.
 M.DECK_TILT, M.DECK_SCALE, M.DECK_FELT_MARGIN = 0, 0.9, 30 -- DECK_TILT 0: the pile stands upright, never turned or skewed
-M.DECK_VISIBLE = 0.75 -- the painted pile fills about this share of the picture's width and height (the rest is clear padding): r.deck is the pile, the picture is drawn deckPicture(r.deck)
+M.DECK_VISIBLE = 1 -- the painted pile fills about this share of the picture's width and height (the rest is clear padding): r.deck is the pile, the picture is drawn deckPicture(r.deck)
 function M.deckPicture(deck)
 	local k = M.DECK_VISIBLE
 	local w, h = round(deck.w / k), round(deck.h / k)

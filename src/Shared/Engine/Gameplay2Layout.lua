@@ -269,11 +269,34 @@ function M.rects(w, h)
 			local cwr = math.min(round(0.1316 * w), w - pad - dx)
 			r.deckCount = box(math.min(round(0.854 * w), w - pad - cwr), btnY + round(0.0244 * h), cwr, round(0.0712 * h))
 		end
-		if ref then -- the pile stands upright (no turn) straight above the count plate: centred on it, M.DECK_LABEL_GAP px above it
-			local cc = r.deckCount
-			local pile = r.deck
-			r.deck = box(round(cc.x + cc.w / 2 - pile.w / 2), cc.y - M.DECK_LABEL_GAP - pile.h, pile.w, pile.h)
+	end
+	-- The draw pile is drawn in code as an upright stack of card backs (no picture, no turn, no skew): about 0.7 of a hand card wide, a few
+	-- layers 2 to 3 px apart, centred on the "Deck N / M" plate and M.DECK_LABEL_GAP px above it. It shrinks (then loses layers) until it
+	-- clears the hand, the buttons and the screen edge; r.deck is the whole stack, r.deckStack tells the painter how to lay the layers out.
+	do
+		local HS = require(script.Parent:WaitForChild("HandSizing"))
+		local CT = require(script.Parent:WaitForChild("ConceptTLayout"))
+		local handRect = ref and CT.handFor(r.hand, w, 8) or r.hand
+		local fr = HS.frameFor(w, handRect, 8)
+		local cw0 = HS.cardSize(w, fr.w, fr.h, 8)
+		local cc = r.deckCount
+		local off = math.max(2, math.min(3, round(h / 360)))
+		local function hit(a, b) return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h end
+		local best
+		for _, spec in ipairs({ { 1, 4 }, { 0.85, 4 }, { 0.7, 3 }, { 0.6, 3 }, { 0.5, 2 }, { 0.4, 2 }, { 0.3, 1 } }) do
+			local cw = math.max(12, round(0.7 * cw0 * spec[1]))
+			local ch = round(cw * 1.4)
+			local layers = spec[2]
+			local box0 = box(round(cc.x + cc.w / 2 - cw / 2), cc.y - M.DECK_LABEL_GAP - (ch + (layers - 1) * off), cw, ch + (layers - 1) * off)
+			best = { rect = box0, layers = layers, off = off, cardW = cw, cardH = ch }
+			local ok = box0.x >= 0 and box0.y >= 0 and box0.x + box0.w <= w and box0.y + box0.h <= h
+			for _, k in ipairs({ "hand", "play", "discard", "sortRank", "sortSuit", "bar" }) do
+				if r[k] and hit(box0, r[k]) then ok = false end
+			end
+			if ok then break end
 		end
+		r.deck = best.rect
+		r.deckStack = { layers = best.layers, off = best.off, cardW = best.cardW, cardH = best.cardH }
 	end
 	return r
 end
