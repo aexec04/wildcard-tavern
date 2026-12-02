@@ -1802,10 +1802,7 @@ local function refreshScorePreview()
 		return
 	end
 
-	local selectedIndices = {}
-	for index in pairs(selected) do
-		table.insert(selectedIndices, index)
-	end
+	local selectedIndices = selectedIndicesArray() -- left to right as the cards sit on screen, the order Play Hand sends and scores them in
 	pcall(function()
 		local PR = require(game:GetService("ReplicatedStorage").Shared.Engine.PlayRules)
 		local okPlay = #selectedIndices == 0 or PR.allows(latestState, #selectedIndices)
@@ -1885,40 +1882,8 @@ end
 -- order -- handData itself (the server's actual hand array) is never
 -- reordered, so selection/PlayHand/Discard (which work off the ORIGINAL
 -- index, not visual position) stay correct regardless of sort mode.
-local RANK_SORT_INDEX = {}
-for i, rank in ipairs(Deck.RankOrder) do
-	RANK_SORT_INDEX[rank] = i
-end
-local SUIT_SORT_INDEX = {}
-for i, suit in ipairs(SUIT_DISPLAY_ORDER) do
-	SUIT_SORT_INDEX[suit] = i
-end
-
 local function sortedHandIndices(handData, sortMode)
-	local order = {}
-	for i in ipairs(handData) do
-		table.insert(order, i)
-	end
-	if sortMode == "rank" then
-		table.sort(order, function(a, b)
-			local cardA, cardB = handData[a], handData[b]
-			local rankA, rankB = RANK_SORT_INDEX[cardA.rank] or 99, RANK_SORT_INDEX[cardB.rank] or 99
-			if rankA ~= rankB then
-				return rankA < rankB
-			end
-			return (SUIT_SORT_INDEX[cardA.suit] or 99) < (SUIT_SORT_INDEX[cardB.suit] or 99)
-		end)
-	elseif sortMode == "suit" then
-		table.sort(order, function(a, b)
-			local cardA, cardB = handData[a], handData[b]
-			local suitA, suitB = SUIT_SORT_INDEX[cardA.suit] or 99, SUIT_SORT_INDEX[cardB.suit] or 99
-			if suitA ~= suitB then
-				return suitA < suitB
-			end
-			return (RANK_SORT_INDEX[cardA.rank] or 99) < (RANK_SORT_INDEX[cardB.rank] or 99)
-		end)
-	end
-	return order
+	return require(ReplicatedStorage.Shared.Engine.HandOrder).sortedIndices(handData, sortMode)
 end
 
 -- Order-independent so a Sort Hand click (same cards, different order)
