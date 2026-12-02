@@ -98,3 +98,45 @@ Sims: Sim.runOne with `crowd = true` (Crowd Rules plus night twists, as a normal
 - Rewards: a Night boon (pick one of three) is now offered on every Endless Night up to Night 30 (was Nights 2 to 12), and each round win pays +1 Tip from Night 9, +1 more every 4 Endless Nights, up to +4.
 - Face Cards Deck (new, opens at Night 7): 48 cards, no 2 to 5, every Jack, Queen and King twice, 2 fewer Discards and 1 card fewer in hand. Win rate to Night 8, 160 runs per deck, decent bot: Classic 23.8, Lucky 31.2, Slim 40.0, Face Cards 26.9. Builder bot, 100 runs: 36, 45, 54, 38. Within 10 points of Classic and Lucky.
 - Daily: `tools/daily_seeds.lua 30 2`: same seed per date for everyone, twist per date, 0 of 30 days stuck before Night 6, builder wins 51.7 percent of tries. Twist order is `(day * 5) mod 12`, so neighbouring days always differ; a test pins 60 days. A score target for the Daily is not built yet.
+
+## Balance pass, 2026-12-01 (Patron lift and Nights 8 to 12)
+
+Method: `run_sim.lua --patron-lift --runs 150 --seed 1001` (decent bot, Patron owned from the start). Win rate lift is too noisy at this size (plus or minus 4 points), so the table also gives **rounds+** (extra rounds cleared per run versus the same seeds with no free Patron; plus or minus 0.3). Tools added: `--control-win/--control-rounds` (split a long list over several calls), `rounds+` column, `--crowd` (Crowd Rules and twists in the sim), `tools/test_balance_bands.lua`.
+
+Weakest by rounds+ before: all_matching -0.87, double_down -0.57, fair_share -0.54, threes_company -0.52, double_feature -0.45, discard_special -0.45, full_palette -0.39, trail_boss -0.37, spare_shuffle -0.35, grand_larder -0.33, the_apprentice -0.29, matchmaker -0.26, all_hands_in -0.22. Level scalers (express_line, triple_crown, grand_larder) paid nothing until a Level was bought. Strongest (not trimmed, no Patron is far above the next tier): pair_bonds +2.5, spare_change +1.8, boss_bane +1.7, rainy_day_fund +1.6, big_spender +1.0, tip_jar +1.2; the Tip earners lead but sit within one round of each other.
+
+| Patron | Rework | rounds+ before | rounds+ after |
+|---|---|---|---|
+| all_matching | also +6 Mult for any 3 of a suit | -0.87 | +0.61 |
+| double_down | a Pair also gives +4 Mult | -0.57 | +0.01 |
+| fair_share | 6 Chips a card, +4 Mult when 5 score | -0.54 | +0.38 |
+| threes_company | 32 Mult, plain Trips earn 1 Tip | -0.52 | +0.49 |
+| discard_special | 2 Mult and 5 Chips per Discard left | -0.45 | +0.72 |
+| all_hands_in | 30 Mult, Full House +10 | -0.22 | +0.13 |
+| the_apprentice | copies left and adds 3 Mult | -0.29 | +0.33 |
+| trail_boss | 3 per Discard (max 45), Flush too | -0.37 | +0.45 |
+| spare_shuffle | 3 Mult per Discard | -0.35 | +0.15 |
+| full_palette | x1.6 Flush, x1.25 Straight | -0.39 | +0.24 |
+| matchmaker | starts x1.2 | -0.26 | +0.35 |
+| double_feature | starts x1.3, 0.08 each | -0.45 | +0.25 |
+| express_line | starts x1.3 | +0.02 | +0.53 |
+| triple_crown | starts x1.3 | -0.01 | +0.25 |
+| grand_larder | starts x1.5 | -0.33 | -0.09 |
+
+Still weakest after the pass (within noise of zero): grand_larder, double_down, all_hands_in, spare_shuffle. Flush and Four of a Kind builds stay the slowest to start. Note the after column ran on the new Night 8 to 12 curve, so its control moved slightly.
+
+Night clear rate (cleared / reached), 300 runs per bot, seeds 1 and 301, no Crowd Rules. Nights 1 to 7 unchanged.
+
+| Night | Target | Decent before | Decent after | Greedy after | Random after |
+|---|---|---|---|---|---|
+| 8 | 55 to 65 | 75% | 66% | 63% | about 50% (2 runs) |
+| 9 | 45 | 74% | 45% | 59% | n/a |
+| 10 | 35 | 85% | 44% | 53% | n/a |
+| 11 | 28 | 84% | 27% | 20% | n/a |
+| 12 | 20 | 75% | 25% (8 runs) | 50% (2 runs) | n/a |
+
+The weak (random) bot reaches Night 6 in 2% of runs and Night 7 in under 2%. Depth numbers rest on 8 to 70 runs, so read them to plus or minus 10 points. Before the change even the greedy bot cleared Night 11 and 12 at 96% and 89% because a strong build's score grows faster than any 1.5x curve.
+
+Change (RunState): Night 8 step 1.43 to 1.75 (still not above the Night 7 step), Endless step 1.5 to 3.0 per Night. Boss multiplier and Night 1 to 7 untouched. This replaces the Nov 26 "about 1.5 per Night, no jump" shape on purpose: the clear-rate targets could not be met inside it (1.55 / 1.7 moved Night 9 to 12 by under 5 points). The Endless pressure (EndlessRules.PRESSURE_STEP 0.04, from Night 13) is now almost moot because under 1 run in 100 reaches Night 13; left as is. Economy report: no day over 3x, floor test passes.
+
+Tests: Balance pass tests in BalanceRulesTests (Patron effects, scaler starts, curve steps), the Endless curve tests in EngineTests now pin 3x, `tools/test_balance_bands.lua` pins the clear-rate bands and a lift floor (run it by hand, about 5 minutes).

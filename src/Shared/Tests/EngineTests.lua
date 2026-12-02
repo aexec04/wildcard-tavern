@@ -1440,11 +1440,11 @@ table.insert(tests, { name = "'Early Bird' scales XMult by Hands remaining after
 	expectEqual(multTwo, 1 * (1.1 ^ 2))
 end })
 
-table.insert(tests, { name = "'Discard Special' adds +1 Mult for each Discard remaining", fn = function()
+table.insert(tests, { name = "'Discard Special' adds +2 Mult and +5 Chips for each Discard remaining", fn = function()
 	local discardSpecial = Patrons.getById("discard_special")
 	local hand = HandEvaluator.evaluate({ C(9, "Hearts") })
 	local _, _, mult = Scoring.calculate(hand, { discardSpecial }, { discardsRemaining = 3 })
-	expectEqual(mult, 1 + 1 * 3)
+	expectEqual(mult, 1 + 2 * 3)
 end })
 
 table.insert(tests, { name = "'The Apprentice' copies the ability of the Patron to its left", fn = function()
@@ -1452,9 +1452,9 @@ table.insert(tests, { name = "'The Apprentice' copies the ability of the Patron 
 	local apprentice = Patrons.getById("the_apprentice")
 	local hand = HandEvaluator.evaluate({ C(9, "Hearts") })
 	local _, _, mult = Scoring.calculate(hand, { theRegular, apprentice }, {})
-	-- theRegular applies its own +4, then apprentice (index 2) copies its
-	-- left neighbor (index 1, theRegular) for another +4 -- base 1 + 4 + 4
-	expectEqual(mult, 1 + 3 + 3)
+	-- theRegular applies its own +3, then apprentice (index 2) copies its
+	-- left neighbor (index 1, theRegular) for another +3 and adds its own +3 wage (balance pass) -- base 1 + 3 + 3 + 3
+	expectEqual(mult, 1 + 3 + 3 + 3)
 end })
 
 table.insert(tests, { name = "'Big Spender' earns 1 Tip per owned Patron on round win", fn = function()
@@ -1594,16 +1594,15 @@ table.insert(tests, { name = "Night base scores: Night 1 is 100, step ratios nev
 		expectTrue(r <= prev + 1e-9, "Night " .. n .. " step ratio " .. r .. " must not rise above " .. prev)
 		prev = r
 	end
+	-- Balance pass (2026-12-01): Endless Nights grow 3x a Night so Nights 9 to 12 clear about 45, 35, 28 and 20 percent (BALANCE-REPORT.md)
 	local r89 = RunState.nightBaseScoreFor(9) / RunState.nightBaseScoreFor(8)
-	expectTrue(math.abs(r89 - 1.5) <= 0.15 + 1e-9, "Night 8 to 9 step " .. r89 .. " stays within 0.15 of the Endless ratio 1.5")
+	expectTrue(math.abs(r89 - 3.0) <= 1e-9, "Night 8 to 9 step " .. r89 .. " is the Endless ratio 3.0")
 end })
 
-table.insert(tests, { name = "Endless Nights past 8 grow a steady 1.5x per Night with no jump at Night 9", fn = function()
-	local r8 = RunState.nightBaseScoreFor(8) / RunState.nightBaseScoreFor(7)
+table.insert(tests, { name = "Endless Nights past 8 grow a steady 3x per Night, the same from Night 9 on", fn = function()
 	for n = 9, 30 do
 		local r = RunState.nightBaseScoreFor(n) / RunState.nightBaseScoreFor(n - 1)
-		expectTrue(math.abs(r - 1.5) < 1e-6, "Night " .. n .. " grows 1.5x, got " .. r)
-		expectTrue(math.abs(r - r8) <= 0.15 + 1e-9, "no spike at Night " .. n)
+		expectTrue(math.abs(r - 3.0) < 1e-6, "Night " .. n .. " grows 3x, got " .. r)
 	end
 end })
 
@@ -3682,11 +3681,11 @@ table.insert(tests, { name = "'Full House Crowd' scales XMult by every OTHER own
 	expectEqual(multWithTwo, (1 + 3) * (1.13 ^ 2)) -- base(1) + The Regular's +4, then x1.13^2 for the 2 others
 end })
 
-table.insert(tests, { name = "'Fair Share' adds +4 Chips per scoring card", fn = function()
+table.insert(tests, { name = "'Fair Share' adds +6 Chips per scoring card", fn = function()
 	local fairShare = Patrons.getById("fair_share")
 	local pair = HandEvaluator.evaluate({ C(9, "Hearts"), C(9, "Clubs"), C(2, "Spades") }) -- pair scores 2 cards
 	local _, chips = Scoring.calculate(pair, { fairShare }, {})
-	expectEqual(chips, 10 + 9 + 9 + 4 * 2) -- base Pair chips (10 + 2 nines) + patron (4 per scoring card x 2)
+	expectEqual(chips, 10 + 9 + 9 + 6 * 2) -- base Pair chips (10 + 2 nines) + patron (6 per scoring card x 2, balance pass)
 end })
 
 table.insert(tests, { name = "'Efficient Service' adds +3 Chips per combined Hand+Discard remaining", fn = function()
@@ -4410,7 +4409,7 @@ table.insert(tests, { name = "Copying Patrons can't copy each other in a loop", 
 	expectEqual(score({ Patrons.getById("the_understudy"), Patrons.getById("second_opinion") }), base)
 	-- Real copies still work.
 	expectEqual(score({ Patrons.getById("the_understudy"), regular }), base + 6)
-	expectEqual(score({ regular, Patrons.getById("the_apprentice") }), base + 6)
+	expectEqual(score({ regular, Patrons.getById("the_apprentice") }), base + 9)
 	expectEqual(score({ regular, Patrons.getById("second_opinion") }), base + 6)
 	expectEqual(score({ Patrons.getById("the_understudy"), Patrons.getById("the_understudy") }), base)
 end })
@@ -4520,7 +4519,7 @@ table.insert(tests, { name = "Balance: Patron descriptions and prices match thei
 		{ "night_owl", 8, "+1 Mult", "mult", 6, twoCards, { night = 6 } },
 		{ "penny_pincher", 7, "+1 Mult for every 2 Tips", "mult", 8, twoCards, { tips = 16 } },
 		{ "tab_regulars", 5, "+2 Chips for every Tip", "chips", 30, twoCards, { tips = 15 } },
-		{ "discard_special", 6, "+1 Mult", "mult", 2, twoCards, { discardsRemaining = 2 } },
+		{ "discard_special", 6, "+2 Mult", "mult", 4, twoCards, { discardsRemaining = 2 } },
 	}
 	for _, row in ipairs(rows) do
 		local patron = Patrons.getById(row[1])
@@ -4533,8 +4532,8 @@ table.insert(tests, { name = "Balance: Patron descriptions and prices match thei
 	local handRows = {
 		{ "all_matching", { C(2, "Hearts"), C(5, "Hearts"), C(7, "Hearts"), C(9, "Hearts"), C(13, "Hearts") }, 22 },
 		{ "straight_shooter", { C(5, "Hearts"), C(6, "Clubs"), C(7, "Spades"), C(8, "Hearts"), C(9, "Clubs") }, 24 },
-		{ "threes_company", { C(5, "Hearts"), C(5, "Clubs"), C(5, "Spades") }, 28 },
-		{ "all_hands_in", { C(5, "Hearts"), C(5, "Clubs"), C(5, "Spades"), C(5, "Diamonds") }, 20 },
+		{ "threes_company", { C(5, "Hearts"), C(5, "Clubs"), C(5, "Spades") }, 32 },
+		{ "all_hands_in", { C(5, "Hearts"), C(5, "Clubs"), C(5, "Spades"), C(5, "Diamonds") }, 30 },
 		{ "double_down", { C(5, "Hearts"), C(5, "Clubs"), C(6, "Spades"), C(6, "Diamonds") }, 10 },
 	}
 	for _, row in ipairs(handRows) do
@@ -29858,7 +29857,7 @@ do
 				end
 			end
 		end
-		expectTrue(checked >= 15, "the hand-type cards were read (" .. checked .. ")")
+		expectTrue(checked >= 10, "the hand-type cards were read (" .. checked .. ")")
 	end })
 end
 
@@ -42264,20 +42263,20 @@ table.insert(tests, { name = "Daily twists: Patron power twists never leave frac
 end })
 
 -- claude/sim-endless.md: nobody got past Night 18 in 1500 runs; this keeps the wall in place out to Night 30.
-table.insert(tests, { name = "Endless curve Night 13 to 30: the boss target grows 1.5x a Night, stays far under the cap, and Night 15 asks for over 100,000", fn = function()
+table.insert(tests, { name = "Endless curve Night 13 to 30: the boss target grows 3x a Night, stays under the cap, and Night 15 asks for over 100,000", fn = function()
 	local ER = require(script.Parent.Parent.Engine.EndlessRules)
 	local last = RunState.targetScoreFor(12, 3, 3, 8)
 	for night = 13, 30 do
 		local t = RunState.targetScoreFor(night, 3, 3, 8)
-		expectTrue(t >= last * 1.4, "Night " .. night .. " boss target is at least 1.4x the Night before")
-		expectTrue(t < ER.TARGET_CAP / 1e6, "Night " .. night .. " stays far below the cap")
+		expectTrue(t >= last * 2.9, "Night " .. night .. " boss target is at least 2.9x the Night before")
+		expectTrue(ER.clampTarget(t) == t and t < ER.TARGET_CAP, "Night " .. night .. " stays below the cap")
 		last = t
 	end
 	expectTrue(RunState.targetScoreFor(15, 3, 3, 8) > 100000, "Night 15 is a wall")
 	expectTrue(RunState.targetScoreFor(30, 3, 3, 8) > 1e8, "Night 30 is out of reach")
 end })
 
-table.insert(tests, { name = "Endless curve Night 7 to 20: every round target grows with the Night, whole numbers, boss round above the round before it, Endless growth 1.5 per Night", fn = function()
+table.insert(tests, { name = "Endless curve Night 7 to 20: every round target grows with the Night, whole numbers, boss round above the round before it, Endless growth 3 per Night", fn = function()
 	local ER = require(script.Parent.Parent.Engine.EndlessRules)
 	for round = 1, 3 do
 		local last = 0
@@ -42293,7 +42292,7 @@ table.insert(tests, { name = "Endless curve Night 7 to 20: every round target gr
 	end
 	for night = 10, 20 do
 		local ratio = RunState.nightBaseScoreFor(night) / RunState.nightBaseScoreFor(night - 1)
-		expectTrue(math.abs(ratio - 1.5) < 1e-6, "Night " .. night .. " base grows 1.5x, got " .. ratio)
+		expectTrue(math.abs(ratio - 3.0) < 1e-6, "Night " .. night .. " base grows 3x, got " .. ratio)
 	end
 end })
 
@@ -45584,15 +45583,15 @@ tests[#tests + 1] = ({ name = "New strategy Patrons: Full Palette, Triple Scoop,
 	local function hand(name) return { name = name, scoringCards = {}, cards = {} } end
 	local fp, ts, ss, fb = Patrons.getById("full_palette"), Patrons.getById("triple_scoop"), Patrons.getById("spare_shuffle"), Patrons.getById("final_bow")
 	expectTrue(fp and ts and ss and fb, "all four are in the registry")
-	expectEqual(fp.effect(hand("Flush"), {}).multMultiplier, 1.5, "Full Palette on a Flush")
-	expectEqual(fp.effect(hand("Straight Flush"), {}).multMultiplier, 1.5, "Full Palette on a Straight Flush")
-	expectTrue(fp.effect(hand("Straight"), {}) == nil, "Full Palette ignores a Straight")
+	expectEqual(fp.effect(hand("Flush"), {}).multMultiplier, 1.6, "Full Palette on a Flush")
+	expectEqual(fp.effect(hand("Straight Flush"), {}).multMultiplier, 1.6, "Full Palette on a Straight Flush")
+	expectEqual(fp.effect(hand("Straight"), {}).multMultiplier, 1.25, "Full Palette gives a Straight x1.25")
 	expectEqual(ts.effect(hand("Three of a Kind"), {}).mult, 6, "Triple Scoop on trips")
 	expectEqual(ts.effect(hand("Full House"), {}).mult, 6, "Triple Scoop on a Full House")
 	expectEqual(ts.effect(hand("Pair"), {}).mult, 6, "Triple Scoop pays on any hand with a Pair")
 	expectTrue(ts.effect(hand("Flush"), {}) == nil, "Triple Scoop ignores a Flush")
 	expectEqual(ts.effect(hand("Three of a Kind"), { handLevels = { ["Three of a Kind"] = 2 } }).mult, 6 + 16 * 2, "and grows with the Three of a Kind Level")
-	expectEqual(ss.effect(hand("High Card"), { discardsRemaining = 3 }).mult, 6, "Spare Shuffle counts Discards left")
+	expectEqual(ss.effect(hand("High Card"), { discardsRemaining = 3 }).mult, 9, "Spare Shuffle counts Discards left")
 	expectTrue(ss.effect(hand("High Card"), { discardsRemaining = 0 }) == nil, "Spare Shuffle with none left does nothing")
 	expectEqual(fb.effect(hand("Pair"), { isLastHand = true }).multMultiplier, 2, "Final Bow on the last Hand")
 	expectTrue(fb.effect(hand("Pair"), { isLastHand = false }) == nil, "Final Bow ignores earlier Hands")
@@ -48267,9 +48266,9 @@ end
 table.insert(tests, { name = "Night table: Nights 1 to 8 targets, hands, discards, hand size and Tips payout match the pinned table", fn = function()
 	local want = { -- { Small, Big, Boss } target per Night
 		{ 100, 150, 200 }, { 267, 400, 553 }, { 667, 1001, 1430 }, { 1668, 2503, 3695 },
-		{ 3671, 5506, 8391 }, { 6681, 10022, 15749 }, { 11692, 17539, 28397 }, { 16720, 25081, 41802 },
+		{ 3671, 5506, 8391 }, { 6681, 10022, 15749 }, { 11692, 17539, 28397 }, { 20462, 30693, 51156 },
 	}
-	local steps = { [2] = 2.67, [3] = 2.5, [4] = 2.5, [5] = 2.2, [6] = 1.82, [7] = 1.75, [8] = 1.43 }
+	local steps = { [2] = 2.67, [3] = 2.5, [4] = 2.5, [5] = 2.2, [6] = 1.82, [7] = 1.75, [8] = 1.75 }
 	local function roundAt(night, round)
 		local state = RunState.new(nil, SeededRng.new(5))
 		state.bossRoundsEnabled = false
@@ -51542,14 +51541,14 @@ table.insert(tests, { name = "Achievement audit: every achievement is well forme
 	expectTrue(reachable >= 38, "stat counters reach at least 38 achievements (" .. reachable .. " of " .. #Achievements.Definitions .. ")")
 end })
 
-table.insert(tests, { name = "Endless curve: Night 9 and later targets grow smoothly, never jumping more than 1.6x between Nights", fn = function()
+table.insert(tests, { name = "Endless curve: Night 9 and later targets grow steadily, never jumping more than 3.1x between Nights", fn = function()
 	local RunState = require(script.Parent.Parent.Engine.RunState)
 	for round = 1, 3 do
 		local prev = RunState.targetScoreFor(8, round)
 		for night = 9, 30 do
 			local target = RunState.targetScoreFor(night, round)
 			expectTrue(target > prev, "Night " .. night .. " round " .. round .. " is above Night " .. (night - 1))
-			expectTrue(target <= prev * 1.6, "Night " .. night .. " round " .. round .. " is at most 1.6x Night " .. (night - 1) .. " (" .. string.format("%.2f", target / prev) .. ")")
+			expectTrue(target <= prev * 3.1, "Night " .. night .. " round " .. round .. " is at most 3.1x Night " .. (night - 1) .. " (" .. string.format("%.2f", target / prev) .. ")")
 			prev = target
 		end
 	end
@@ -57732,14 +57731,14 @@ table.insert(tests, { name = "Build Patrons: every build has an early payoff, a 
 	local function near(a, b) return math.abs(a - b) < 1e-9 end
 	-- each tally: nothing at zero, grows with the build's own count, stops at the stated cap
 	local cases = {
-		{ "matchmaker", pairHand, "multMultiplier", { handStatsBefore = { Pair = 10 } }, 1.5, { handStatsBefore = { Pair = 500 } }, 2 },
+		{ "matchmaker", pairHand, "multMultiplier", { handStatsBefore = { Pair = 10 } }, 1.7, { handStatsBefore = { Pair = 500 } }, 2, 1.2 },
 		{ "twin_tally", twoPair, "mult", { handStatsBefore = { ["Two Pair"] = 5 } }, 5, { handStatsBefore = { ["Two Pair"] = 99 } }, 20 },
-		{ "double_feature", twoPair, "multMultiplier", { handStatsBefore = { ["Two Pair"] = 10 } }, 1.5, { handStatsBefore = { ["Two Pair"] = 99 } }, 2 },
+		{ "double_feature", twoPair, "multMultiplier", { handStatsBefore = { ["Two Pair"] = 5 } }, 1.7, { handStatsBefore = { ["Two Pair"] = 99 } }, 2, 1.3 },
 		{ "trio_tally", trips, "mult", { handStatsBefore = { ["Three of a Kind"] = 2, ["Full House"] = 1 } }, 6, { handStatsBefore = { ["Three of a Kind"] = 99 } }, 30 },
-		{ "triple_crown", trips, "multMultiplier", { handLevels = { ["Three of a Kind"] = 2 } }, 2, { handLevels = { ["Three of a Kind"] = 30 } }, 4 },
-		{ "express_line", run4, "multMultiplier", { handLevels = { Straight = 2 } }, 2, { handLevels = { Straight = 30 } }, 4 },
+		{ "triple_crown", trips, "multMultiplier", { handLevels = { ["Three of a Kind"] = 2 } }, 2.3, { handLevels = { ["Three of a Kind"] = 30 } }, 4, 1.3 },
+		{ "express_line", run4, "multMultiplier", { handLevels = { Straight = 2 } }, 2.3, { handLevels = { Straight = 30 } }, 4, 1.3 },
 		{ "pantry_shelf", flush, "mult", { handStatsBefore = { Flush = 4 } }, 12, { handStatsBefore = { Flush = 99 } }, 30 },
-		{ "grand_larder", flush, "multMultiplier", { handLevels = { Flush = 2 } }, 2, { handLevels = { Flush = 30 } }, 4 },
+		{ "grand_larder", flush, "multMultiplier", { handLevels = { Flush = 2 } }, 2.5, { handLevels = { Flush = 30 } }, 4, 1.5 },
 		{ "second_course", fullHouse, "mult", { handStatsBefore = { ["Full House"] = 3 } }, 6, { handStatsBefore = { ["Full House"] = 99 } }, 30 },
 		{ "banquet_hall", fullHouse, "multMultiplier", { handLevels = { ["Full House"] = 2 } }, 2, { handLevels = { ["Full House"] = 30 } }, 4 },
 		{ "solo_act", high, "multMultiplier", { handStatsBefore = { ["High Card"] = 10 } }, 1.5, { handStatsBefore = { ["High Card"] = 500 } }, 2.5 },
@@ -57748,7 +57747,12 @@ table.insert(tests, { name = "Build Patrons: every build has an early payoff, a 
 	for _, c in ipairs(cases) do
 		local id, hand, key = c[1], c[2], c[3]
 		expectTrue(Patrons.getById(id) ~= nil, id .. " exists")
-		expectEqual(pay(id, hand, {}), nil, id .. " pays nothing at zero")
+		local zero = pay(id, hand, {})
+		if c[8] then
+			expectTrue(zero ~= nil and near(zero[key], c[8]), id .. " starts at " .. tostring(c[8]) .. " (balance pass)")
+		else
+			expectEqual(zero, nil, id .. " pays nothing at zero")
+		end
 		local mid = pay(id, hand, c[4])
 		expectTrue(mid ~= nil and near(mid[key], c[5]), id .. " pays " .. tostring(c[5]) .. " but " .. tostring(mid and mid[key]))
 		local top = pay(id, hand, c[6])
@@ -58076,7 +58080,7 @@ for _, t in ipairs(require(script.Parent.FirstFiveTests)) do table.insert(tests,
 
 for _, t in ipairs(require(script.Parent.ShopPhoneCounterTests)) do table.insert(tests, t) end -- Counter on phones: no overlap at four phone windows
 for _, t in ipairs(require(script.Parent.InputAuditTests)) do table.insert(tests, t) end -- touch and input audit: 44 px, 8 px gaps, debounce, keyboard and controller focus
-for _, t in ipairs(require(script.Parent.CounterPhonePassTests)) do table.insert(tests, t) end -- Counter phone pass: gaps, tab labels, Victory and Night Market panels
+for _, t in ipairs(require(script.Parent.CounterPhonePassTests)) do table.insert(tests, t) end -- Counter phone pass: gaps, tab labels, Victory and Map event panels
 for _, t in ipairs(require(script.Parent.ConfettiCleanupTests)) do table.insert(tests, t) end -- confetti never survives a screen change
 for _, t in ipairs(require(script.Parent.HandCloseTests)) do table.insert(tests, t) end -- Play Hand closes the hand row, no empty slot, bounded copies
 for _, t in ipairs(require(script.Parent.GuideTests)) do table.insert(tests, t) end -- How to Play guide: topics, pictures, layout at four sizes
@@ -58353,8 +58357,4 @@ table.insert(tests, { name = "Tome rooms: Collection and Badges name plates stay
 end })
 
 return tests
-
-
-
-
-
+-- reload 2

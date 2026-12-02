@@ -167,24 +167,28 @@ Patrons.Definitions = {
 	},
 	{
 		id = "threes_company", name = "Three's Company", icon = "🎊", price = 5,
-		description = "+28 Mult, +28/Level if the hand contains a Three of a Kind.",
+		description = "+32 Mult on Trips, more with Level. Plain Trips earn 1 Tip.",
 		flavorText = "Arrive as a trio, leave as a trio, laugh as a trio.",
 		effect = function(handResult, context)
 			local lv = (context and context.handLevels and context.handLevels[handResult.name]) or 0
-			if handResult.name == "Three of a Kind" or handResult.name == "Full House" or handResult.name == "Four of a Kind" then
-				return { mult = 28 + 28 * lv }
+			if handResult.name == "Three of a Kind" then
+				return { mult = 32 + 28 * lv, tips = 1 }
+			elseif handResult.name == "Full House" or handResult.name == "Four of a Kind" then
+				return { mult = 32 + 28 * lv }
 			end
 			return nil
 		end,
 	},
 	{
 		id = "all_hands_in", name = "All Hands In", icon = "🙌", price = 7,
-		description = "+20 Mult, +20/Level if the hand contains a Four of a Kind.",
+		description = "+30 Mult on Four of a Kind. Full House: +10 Mult.",
 		flavorText = "Four cousins, one table, zero quiet moments.",
 		effect = function(handResult, context)
 			local lv = (context and context.handLevels and context.handLevels[handResult.name]) or 0
 			if handResult.name == "Four of a Kind" then
-				return { mult = 20 + 20 * lv }
+				return { mult = 30 + 24 * lv }
+			elseif handResult.name == "Full House" then
+				return { mult = 10 }
 			end
 			return nil
 		end,
@@ -203,12 +207,19 @@ Patrons.Definitions = {
 	},
 	{
 		id = "all_matching", name = "All Matching", icon = "🃏", price = 6,
-		description = "+22 Mult, +22 per Level, if the hand contains a Flush.",
+		description = "+22 Mult on a Flush, more with Level. 3 of a suit: +6 Mult.",
 		flavorText = "Their hat, scarf and mittens are all the same color.",
 		effect = function(handResult, context)
 			local lv = (context and context.handLevels and context.handLevels[handResult.name]) or 0
 			if handResult.name == "Flush" or handResult.name == "Straight Flush" then
 				return { mult = 22 + 22 * lv }
+			end
+			for _, suit in ipairs(Card.Suits) do -- a near Flush still pays a little while the suit is being built
+				local n = 0
+				for _, card in ipairs(context and context.allPlayedCards or handResult.scoringCards) do
+					if Card.hasSuit(card, suit) then n = n + 1 end
+				end
+				if n >= 3 then return { mult = 6 } end
 			end
 			return nil
 		end,
@@ -386,12 +397,14 @@ Patrons.Definitions = {
 	-- ===== gaps left in the "+Mult for hand type" family) =====
 	{
 		id = "double_down", name = "Double Down", icon = "👯", price = 6,
-		description = "+10 Mult, +14 per Level, if the hand is exactly a Two Pair.",
+		description = "+10 Mult on Two Pair, more with Level. A Pair: +4 Mult.",
 		flavorText = "Two pairs of socks, two pairs of gloves, two of everything.",
 		effect = function(handResult, context)
 			local lv = (context and context.handLevels and context.handLevels[handResult.name]) or 0
 			if handResult.name == "Two Pair" then
 				return { mult = 10 + 14 * lv }
+			elseif handResult.name == "Pair" then
+				return { mult = 4 } -- the bridge: a Pair now, a Two Pair next
 			end
 			return nil
 		end,
@@ -458,12 +471,12 @@ Patrons.Definitions = {
 	},
 	{
 		id = "discard_special", name = "Discard Special", icon = "🧾", price = 6,
-		description = "+1 Mult for each Discard you have remaining this round.",
+		description = "+2 Mult and +5 Chips for each Discard you have left.",
 		flavorText = "Keeps a neat pile of things they didn't need.",
 		effect = function(_handResult, context)
 			local remaining = context.discardsRemaining or 0
 			if remaining > 0 then
-				return { mult = remaining }
+				return { mult = 2 * remaining, chips = 5 * remaining }
 			end
 			return nil
 		end,
@@ -475,12 +488,15 @@ Patrons.Definitions = {
 	-- ===== to its own left) =====
 	{
 		id = "the_apprentice", name = "The Apprentice", icon = "🧑‍🍳", price = 6,
-		description = "Copies the ability of the Patron to its left.",
+		description = "Copies the Patron to its left and adds 3 Mult.",
 		flavorText = "Learns every trick from the guest on their left.",
 		effect = function(handResult, context)
 			local patrons = context.ownedPatrons or {}
 			local i = context.patronIndex or 0
-			return copyAbility("the_apprentice", patrons[i - 1], handResult, context)
+			local out = {}
+			for key, value in pairs(copyAbility("the_apprentice", patrons[i - 1], handResult, context) or {}) do out[key] = value end
+			out.mult = (out.mult or 0) + 3 -- a small steady wage, so a bad neighbour never leaves the seat empty
+			return out
 		end,
 	},
 
@@ -591,12 +607,14 @@ Patrons.Definitions = {
 	-- ===== thrown into the hand) =====
 	{
 		id = "fair_share", name = "Fair Share", icon = "🥧", price = 6,
-		description = "+4 Chips for each scoring card in the hand.",
+		description = "+6 Chips for each scoring card. 5 scoring cards: +4 Mult.",
 		flavorText = "Cuts every pie into perfectly equal slices.",
 		effect = function(handResult, _context)
 			local count = #handResult.scoringCards
-			if count > 0 then
-				return { chips = 4 * count }
+			if count >= 5 then
+				return { chips = 6 * count, mult = 4 }
+			elseif count > 0 then
+				return { chips = 6 * count }
 			end
 			return nil
 		end,
@@ -1201,12 +1219,12 @@ local depthPatrons = {
 	},
 	{
 		id = "trail_boss", name = "Trail Boss", icon = "🤠", price = 5, rarity = "common",
-		description = "+2 Mult per Discard used (max 40) on a Straight.",
+		description = "+3 Mult per Discard used (max 45) on a Straight or Flush.",
 		flavorText = "Every thrown card is a mile of road.",
 		effect = function(handResult, context)
-			if handResult.name == "Straight" or handResult.name == "Straight Flush" then
+			if handResult.name == "Straight" or handResult.name == "Straight Flush" or handResult.name == "Flush" then
 				local used = (context and context.discardsUsedTotal) or 0
-				return { mult = math.min(40, 2 * used) }
+				return { mult = math.min(45, 3 * used) }
 			end
 			return nil
 		end,
@@ -1251,10 +1269,11 @@ local depthPatrons = {
 	-- New strategies: a flush engine, a trips engine, a discard engine and a last hand engine.
 	{
 		id = "full_palette", name = "Full Palette", icon = "🌈", price = 8, rarity = "uncommon",
-		description = "x1.5 Mult if the hand is a Flush or Straight Flush.",
+		description = "x1.6 Mult on a Flush. A Straight gives x1.25 Mult.",
 		flavorText = "Paints the whole table one bright color.",
 		effect = function(handResult, _context)
-			if handResult.name == "Flush" or handResult.name == "Straight Flush" then return { multMultiplier = 1.5 } end
+			if handResult.name == "Flush" or handResult.name == "Straight Flush" then return { multMultiplier = 1.6 } end
+			if handResult.name == "Straight" then return { multMultiplier = 1.25 } end
 			return nil
 		end,
 	},
@@ -1271,11 +1290,11 @@ local depthPatrons = {
 	},
 	{
 		id = "spare_shuffle", name = "Spare Shuffle", icon = "🔀", price = 6, rarity = "common",
-		description = "+2 Mult for each Discard you have left.",
+		description = "+3 Mult for each Discard you have left.",
 		flavorText = "Keeps the deck moving and the cards fresh.",
 		effect = function(_handResult, context)
 			local left = context.discardsRemaining or 0
-			return left > 0 and { mult = 2 * left } or nil
+			return left > 0 and { mult = 3 * left } or nil
 		end,
 	},
 	{

@@ -53,7 +53,7 @@ local function scalerPatron(spec)
 	local function amount(context)
 		local n = spec.count(context)
 		if spec.kind == "x" then
-			return math.min(spec.cap, 1 + spec.per * n), n
+			return math.min(spec.cap, 1 + (spec.base or 0) + spec.per * n), n
 		end
 		return math.min(spec.cap, math.floor(spec.per * n)), n
 	end
@@ -82,9 +82,9 @@ end
 local buildPatrons = {
 	scalerPatron({
 		id = "matchmaker", name = "Matchmaker", icon = "💍", price = 8, rarity = "uncommon", minNight = 3,
-		description = "x0.05 more Mult per Pair played (max x2), on a Pair.",
+		description = "On a Pair: starts x1.2, x0.05 more per Pair played (max x2).",
 		flavorText = "Has introduced half the room to the other half.",
-		kind = "x", per = 0.05, cap = 2, unit = "Pairs played",
+		kind = "x", base = 0.2, per = 0.05, cap = 2, unit = "Pairs played",
 		when = function(h) return h.name == "Pair" end,
 		count = function(c) return tally(c, "Pair") end,
 	}),
@@ -98,9 +98,9 @@ local buildPatrons = {
 	}),
 	scalerPatron({
 		id = "double_feature", name = "Double Feature", icon = "🎞️", price = 8, rarity = "uncommon", minNight = 3,
-		description = "x0.05 more Mult per Two Pair played (max x2), on Two Pair.",
+		description = "Two Pair: starts x1.3, x0.08 more per Two Pair (max x2).",
 		flavorText = "Two shows a night and both sell out.",
-		kind = "x", per = 0.05, cap = 2, unit = "Two Pairs played",
+		kind = "x", base = 0.3, per = 0.08, cap = 2, unit = "Two Pairs played",
 		when = function(h) return h.name == "Two Pair" end,
 		count = function(c) return tally(c, "Two Pair") end,
 	}),
@@ -114,17 +114,17 @@ local buildPatrons = {
 	}),
 	scalerPatron({
 		id = "triple_crown", name = "Triple Crown", icon = "🏆", price = 8, rarity = "uncommon", minNight = 3,
-		description = "x0.5 more Mult per Trips Level (max x4), on Two Pair too.",
+		description = "Trips or Two Pair: x1.3, x0.5 more per Trips Level (max x4).",
 		flavorText = "Wears three hats and a crown.",
-		kind = "x", per = 0.5, cap = 4, unit = "Trips Levels",
+		kind = "x", base = 0.3, per = 0.5, cap = 4, unit = "Trips Levels",
 		when = function(h) return isTrips(h) or h.name == "Two Pair" end,
 		count = function(c) return levelOf(c, "Three of a Kind") end,
 	}),
 	scalerPatron({
 		id = "express_line", name = "Express Line", icon = "🚂", price = 8, rarity = "uncommon", minNight = 3,
-		description = "x0.5 more Mult per Straight Level (max x4), on a 4 run.",
+		description = "4 run: starts x1.3, x0.5 more per Straight Level (max x4).",
 		flavorText = "No stops between here and the last table.",
-		kind = "x", per = 0.5, cap = 4, unit = "Straight Levels",
+		kind = "x", base = 0.3, per = 0.5, cap = 4, unit = "Straight Levels",
 		when = function(h, c) return hasRun4(h, c) end,
 		count = function(c) return levelOf(c, "Straight") end,
 	}),
@@ -138,9 +138,9 @@ local buildPatrons = {
 	}),
 	scalerPatron({
 		id = "grand_larder", name = "Grand Larder", icon = "🧀", price = 8, rarity = "uncommon", minNight = 3,
-		description = "x0.5 more Mult per Flush Level (max x4), if 4 share a suit.",
+		description = "4 of a suit: x1.5, x0.5 more per Flush Level (max x4).",
 		flavorText = "Opened only for a full table of one color.",
-		kind = "x", per = 0.5, cap = 4, unit = "Flush Levels",
+		kind = "x", base = 0.5, per = 0.5, cap = 4, unit = "Flush Levels",
 		when = function(h, c) return hasSuitFour(h, c) end,
 		count = function(c) return levelOf(c, "Flush") end,
 	}),

@@ -430,4 +430,77 @@ end })
 
 for _, t in ipairs(require(script.Parent.EndlessVarietyTests)) do table.insert(tests, t) end -- Endless twists, curve bands, Face Cards Deck, Daily variety
 
+-- ===== Balance pass (Dec 1): weak Patron reworks and the Night 8 to 12 curve =====
+-- The sim numbers behind these are in claude/BALANCE-REPORT.md (tools/test_balance_bands.lua re-runs them); here the rules themselves are pinned.
+local function effectOf(id, cards, ctx)
+	local result = HandEvaluator.evaluate(cardsOf(cards))
+	local copy = {}
+	for k, v in pairs(ctx or {}) do copy[k] = v end
+	ctx = copy
+	ctx.allPlayedCards = ctx.allPlayedCards or cardsOf(cards)
+	ctx.handLevels = ctx.handLevels or {}
+	return Patrons.getById(id).effect(result, ctx), result
+end
+
+table.insert(tests, { name = "Balance pass: weak Patron reworks pay their second effect and keep their old trigger", fn = function()
+	-- All Matching: Flush as before, and a hand with 3 of one suit still pays +6 Mult
+	local flush = { { 2, "Hearts" }, { 5, "Hearts" }, { 7, "Hearts" }, { 9, "Hearts" }, { 12, "Hearts" } }
+	eq((effectOf("all_matching", flush)).mult, 22, "Flush")
+	local three = { { 2, "Hearts" }, { 5, "Hearts" }, { 7, "Hearts" }, { 9, "Clubs" }, { 13, "Spades" } }
+	eq((effectOf("all_matching", three)).mult, 6, "three of a suit")
+	eq(effectOf("all_matching", { { 2, "Hearts" }, { 5, "Clubs" }, { 7, "Spades" }, { 9, "Diamonds" }, { 13, "Hearts" } }), nil, "no suit trio")
+	-- Double Down: Pair now pays a little
+	eq((effectOf("double_down", { { 5, "Hearts" }, { 5, "Clubs" }, { 7, "Spades" }, { 9, "Diamonds" }, { 13, "Hearts" } })).mult, 4, "Pair")
+	eq((effectOf("double_down", { { 5, "Hearts" }, { 5, "Clubs" }, { 7, "Spades" }, { 7, "Diamonds" }, { 13, "Hearts" } })).mult, 10, "Two Pair")
+	-- Three's Company: 32 Mult and 1 Tip on a plain Three of a Kind
+	local trips = effectOf("threes_company", { { 5, "Hearts" }, { 5, "Clubs" }, { 5, "Spades" }, { 9, "Diamonds" }, { 13, "Hearts" } })
+	eq(trips.mult, 32); eq(trips.tips, 1)
+	-- All Hands In: Full House +10
+	eq((effectOf("all_hands_in", { { 5, "Hearts" }, { 5, "Clubs" }, { 5, "Spades" }, { 9, "Diamonds" }, { 9, "Hearts" } })).mult, 10)
+	-- Fair Share: 6 Chips a scoring card, +4 Mult when all 5 score
+	local fs = effectOf("fair_share", flush)
+	eq(fs.chips, 30); eq(fs.mult, 4)
+	-- Discard Special: Mult and Chips per Discard left
+	local ds = effectOf("discard_special", flush, { discardsRemaining = 3 })
+	eq(ds.mult, 6); eq(ds.chips, 15)
+	-- Spare Shuffle 3 per Discard, Trail Boss 3 per Discard used (max 45) on a Flush too
+	eq((effectOf("spare_shuffle", flush, { discardsRemaining = 2 })).mult, 6)
+	eq((effectOf("trail_boss", flush, { discardsUsedTotal = 99 })).mult, 45)
+	-- Full Palette: x1.6 Flush, x1.25 Straight
+	eq((effectOf("full_palette", flush)).multMultiplier, 1.6)
+	eq((effectOf("full_palette", { { 5, "Hearts" }, { 6, "Clubs" }, { 7, "Spades" }, { 8, "Diamonds" }, { 9, "Hearts" } })).multMultiplier, 1.25)
+	-- The Apprentice: +3 Mult of its own even with nobody on its left
+	eq((effectOf("the_apprentice", flush, { ownedPatrons = {}, patronIndex = 1 })).mult, 3)
+end })
+
+table.insert(tests, { name = "Balance pass: level scalers start at x1.5 and Pair and Two Pair scalers start above x1", fn = function()
+	local ctx = { handLevels = {}, handStatsBefore = {} }
+	local straight = { { 5, "Hearts" }, { 6, "Clubs" }, { 7, "Spades" }, { 8, "Diamonds" }, { 13, "Hearts" } }
+	ok(math.abs((effectOf("express_line", straight, ctx)).multMultiplier - 1.3) < 1e-9, "Express Line at Level 0")
+	local pair = { { 5, "Hearts" }, { 5, "Clubs" }, { 7, "Spades" }, { 9, "Diamonds" }, { 13, "Hearts" } }
+	ok(math.abs((effectOf("matchmaker", pair, ctx)).multMultiplier - 1.2) < 1e-9, "Matchmaker starts x1.2")
+	local twoPair = { { 5, "Hearts" }, { 5, "Clubs" }, { 7, "Spades" }, { 7, "Diamonds" }, { 13, "Hearts" } }
+	ok(math.abs((effectOf("double_feature", twoPair, ctx)).multMultiplier - 1.3) < 1e-9, "Double Feature starts x1.3")
+	ok(math.abs((effectOf("triple_crown", twoPair, ctx)).multMultiplier - 1.3) < 1e-9, "Triple Crown at Level 0")
+	local flush = { { 2, "Hearts" }, { 5, "Hearts" }, { 7, "Hearts" }, { 9, "Hearts" }, { 12, "Hearts" } }
+	eq((effectOf("grand_larder", flush, ctx)).multMultiplier, 1.5, "Grand Larder at Level 0")
+	for _, id in ipairs({ "express_line", "matchmaker", "double_feature", "triple_crown", "grand_larder" }) do
+		ok(Patrons.getById(id).description:find("x1%.[2-5]"), id .. " text names its starting Mult")
+	end
+end })
+
+table.insert(tests, { name = "Balance pass: Night 8 step 1.75 and Endless Nights 9 to 12 each grow targets by 3x, Nights 1 to 7 unchanged", fn = function()
+	local old = { [2] = 2.67, [3] = 2.5, [4] = 2.5, [5] = 2.2, [6] = 1.82, [7] = 1.75 }
+	local base = 100
+	for n = 2, 7 do
+		base = base * old[n]
+		ok(math.abs(RunState.nightBaseScoreFor(n) - base) < 1e-6 * base, "Night " .. n .. " base is unchanged")
+	end
+	ok(math.abs(RunState.nightBaseScoreFor(8) / RunState.nightBaseScoreFor(7) - 1.75) < 1e-9, "Night 8 step")
+	for n = 9, 12 do
+		ok(math.abs(RunState.nightBaseScoreFor(n) / RunState.nightBaseScoreFor(n - 1) - 3.0) < 1e-9, "Night " .. n .. " step")
+	end
+end })
+
+
 return tests

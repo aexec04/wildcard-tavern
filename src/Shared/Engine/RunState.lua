@@ -98,8 +98,8 @@ local BOSS_BLIND_MULTIPLIER_MAX = 2.5
 -- Night 1 is the anchor; WelcomeEase (first run easing) is applied elsewhere and is untouched.
 -- Endless Nights (past Night 8) keep one steady ratio of about 1.5, close to the Night 7 to 8 step, so there is no
 -- spike or drop at Night 8 to 9.
-local NIGHT_STEP = { [2] = 2.67, [3] = 2.5, [4] = 2.5, [5] = 2.2, [6] = 1.82, [7] = 1.75, [8] = 1.43 }
-local ENDLESS_NIGHT_GROWTH = 1.5
+local NIGHT_STEP = { [2] = 2.67, [3] = 2.5, [4] = 2.5, [5] = 2.2, [6] = 1.82, [7] = 1.75, [8] = 1.75 }
+local ENDLESS_NIGHT_GROWTH = 3.0
 local ENDLESS_FROM_NIGHT = 8
 
 function RunState.nightBaseScoreFor(night)

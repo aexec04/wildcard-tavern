@@ -92,7 +92,11 @@ function Report.aggregate(records)
 	}
 	local deathNights, deathPcts, shopTips = {}, {}, {}
 
+	local clearedRounds = 0
 	for _, rec in ipairs(records) do
+		for _, r in ipairs(rec.rounds or {}) do
+			if r.cleared then clearedRounds = clearedRounds + 1 end
+		end
 		s.softLocks = s.softLocks + rec.softLocks
 		s.rerolls = s.rerolls + rec.rerolls
 		s.recipesUsed = s.recipesUsed + rec.recipesUsed
@@ -149,6 +153,8 @@ function Report.aggregate(records)
 	end
 
 	s.winRate = s.runs > 0 and s.wins / s.runs or 0
+	-- Mean rounds cleared per run: a smoother signal than win rate for judging a single Patron (win rate needs ~1000 runs).
+	s.meanRounds = s.runs > 0 and clearedRounds / s.runs or 0
 	s.medianDeathNight = median(deathNights)
 	s.medianPctAtDeath = median(deathPcts)
 	s.meanTipsAtShop = mean(shopTips)

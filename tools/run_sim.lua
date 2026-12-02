@@ -65,11 +65,11 @@ local function parseArgs(argv)
 		["--runs"] = "runs", ["--seed"] = "seed", ["--jobs"] = "jobs", ["--max-night"] = "maxNight",
 		["--bank"] = "bank", ["--marks"] = "marks", ["--boss-night"] = "bossNight", ["--patron-offers"] = "patronOffers",
 		["--pack-offers"] = "packOffers", ["--voucher-chance"] = "voucherChance",
-		["--first-run"] = "firstRun", ["--start-tips"] = "startTips", ["--shop-nights"] = "shopNights", ["--stake"] = "stake", ["--night-one-discards"] = "nightOneDiscards",
+		["--first-run"] = "firstRun", ["--control-win"] = "controlWin", ["--control-rounds"] = "controlRounds", ["--start-tips"] = "startTips", ["--shop-nights"] = "shopNights", ["--stake"] = "stake", ["--night-one-discards"] = "nightOneDiscards",
 		["--discards"] = "discards", ["--late-start"] = "lateStart", ["--late-count"] = "lateCount", ["--min-builds"] = "minBuilds", ["--boss-from"] = "bossFrom",
 	}
 	local flags = {
-		["--ladder"] = "ladder", ["--variants"] = "variants", ["--start-decks"] = "startDecks", ["--bosses"] = "bosses",
+		["--crowd"] = "crowd", ["--ladder"] = "ladder", ["--variants"] = "variants", ["--start-decks"] = "startDecks", ["--bosses"] = "bosses",
 		["--patron-lift"] = "patronLift", ["--patron-table"] = "patronTable", ["--stakes"] = "stakes", ["--endless"] = "endless",
 		["--chase-table"] = "chaseTable", ["--random-patrons"] = "randomPatrons", ["--combos"] = "combos", ["--late"] = "late", ["--patron-rates"] = "patronRates", ["--boss-rules"] = "bossRules", ["--pair-rates"] = "pairRates", ["--daily-twists"] = "dailyTwists", ["--boss-late"] = "bossLate", ["--offers"] = "offers", ["--shop-econ"] = "shopEcon", ["--welcome"] = "welcome", ["--pacing"] = "pacing", ["--boons"] = "boons", ["--boss-boons"] = "bossBoons", ["--night-rates"] = "nightRates", ["--build-table"] = "buildTable", ["--out-outbox"] = "outOutbox",
 	}
@@ -149,6 +149,7 @@ local function workerArgs(run, firstRun, count, outPath)
 	if run.stake then table.insert(parts, "--stake"); table.insert(parts, run.stake) end
 	if run.mode then table.insert(parts, "--mode"); table.insert(parts, run.mode) end
 	if run.endless then table.insert(parts, "--endless") end
+	if run.crowd then table.insert(parts, "--crowd") end
 	if run.welcome then table.insert(parts, "--welcome") end
 	if run.lateStart then
 		table.insert(parts, "--late-start"); table.insert(parts, run.lateStart)
@@ -824,8 +825,9 @@ elseif cfg.combos then
 	for _, r in ipairs(rows(pairsT, 5)) do if r.rate > 0.9 then flagged = flagged + 1; print(string.format("  Pair %s %d runs %.1f%%", r.key, r.n, 100 * r.rate)) end end
 	if flagged == 0 then print("  none") end
 elseif cfg.patronLift then
-	local control = Report.aggregate(collect(runConfig()))
-	print(Report.summaryLine("control (no free Patron)", control))
+	-- --control-win X (0 to 1) reuses a control win rate from an earlier run, so a long Patron list can be split over several calls.
+	local control = cfg.controlWin and { winRate = cfg.controlWin, meanRounds = cfg.controlRounds or 0 } or Report.aggregate(collect(runConfig()))
+	if not cfg.controlWin then print(Report.summaryLine("control (no free Patron)", control)); print(string.format("control mean rounds cleared %.3f", control.meanRounds)) end
 	local rows = {}
 	local only
 	if cfg.patronList then
@@ -838,17 +840,17 @@ elseif cfg.patronLift then
 		local econ = summary.econ[def.id]
 		table.insert(rows, {
 			id = def.id, price = def.price, win = summary.winRate, median = summary.medianDeathNight,
-			econTips = econ and econ.tips / summary.runs or 0,
+			econTips = econ and econ.tips / summary.runs or 0, rounds = summary.meanRounds - control.meanRounds,
 		})
 		::skipLift::
 	end
 	table.sort(rows, function(a, b)
 		return a.win > b.win
 	end)
-	print(string.format("%-22s %5s %8s %8s %7s %10s", "free from start", "price", "win", "lift", "median", "Tips/run"))
+	print(string.format("%-22s %5s %8s %8s %7s %10s %8s", "free from start", "price", "win", "lift", "median", "Tips/run", "rounds+"))
 	for _, row in ipairs(rows) do
-		print(string.format("%-22s %5d %7.1f%% %+7.1f%% %7s %10.1f", row.id, row.price, 100 * row.win,
-			100 * (row.win - control.winRate), row.median >= 99 and "won" or "N" .. row.median, row.econTips))
+		print(string.format("%-22s %5d %7.1f%% %+7.1f%% %7s %10.1f %+8.2f", row.id, row.price, 100 * row.win,
+			100 * (row.win - control.winRate), row.median >= 99 and "won" or "N" .. row.median, row.econTips, row.rounds))
 	end
 else
 	local run = runConfig()
