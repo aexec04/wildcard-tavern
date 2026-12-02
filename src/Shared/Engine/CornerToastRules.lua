@@ -83,6 +83,24 @@ function M.plan(screen)
 	return { maxVisible = M.MAX_STACK, lines = 2, height = 48, top = M.TOP }
 end
 
+-- On the Choice screens the title plate and the card row stand where the column could land. The toast keeps 8 px clear of both
+-- (rects from Engine/ChoiceSceneLayout, the numbers ChoicePanel itself lays out with); when no spot at the top right clears them
+-- (a narrow window), maxVisible becomes 0 and the notices wait until the Choice screen closes. Changes and returns the plan.
+M.CLEAR = 8
+function M.rectsClear(a, b, gap)
+	gap = gap or M.CLEAR
+	return a.x + a.w + gap <= b.x or b.x + b.w + gap <= a.x or a.y + a.h + gap <= b.y or b.y + b.h + gap <= a.y
+end
+function M.choiceClear(w, h, plan, across)
+	local R = require(script.Parent.ChoiceSceneLayout).rects(w, h, across)
+	local slot = M.slot(w, h, plan, 1)
+	return M.rectsClear(slot, R.header) and M.rectsClear(slot, R.body), R, slot
+end
+function M.forChoice(w, h, plan, across)
+	if not M.choiceClear(w, h, plan, across) then plan.maxVisible = 0 end
+	return plan
+end
+
 function M.slot(w, h, plan, index)
 	local width = math.min(M.WIDTH_MAX, math.floor(w * 0.3))
 	return {
@@ -172,9 +190,11 @@ function Stack:tick(now, max)
 	end
 	-- a smaller slot (Round Select): the oldest go back to waiting, in order, and come again when there is room
 	while #self.visible > max do
-		-- one still inside its minimum reading time stays; the extra toast waits instead
+		-- one still inside its minimum reading time stays; the extra toast waits instead (no room at all, max 0: it goes back at once)
 		local idx
+		if max <= 0 then idx = #self.visible end
 		for i = #self.visible, 1, -1 do
+			if idx then break end
 			local v = self.visible[i]
 			if v.shownAt and now - v.shownAt >= M.MIN_SHOW then idx = i break end
 		end

@@ -116,6 +116,10 @@ function UnlockToast.update(state)
 	pcall(function()
 		require(script.Parent.CornerToast).setScreen(require(Engine:WaitForChild("ToastPlacement")).screenOf(state))
 	end)
+	pcall(function()
+		local opts = state.choice and state.choice.options
+		require(script.Parent.CornerToast).setChoiceAcross(math.max(3, opts and #opts or 3))
+	end)
 	local unlock = state.unlockNotice
 	if unlock and type(unlock.seq) == "number" and unlock.seq > lastUnlockSeq then
 		lastUnlockSeq = unlock.seq

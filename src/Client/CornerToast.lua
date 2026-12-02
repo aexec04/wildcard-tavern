@@ -41,6 +41,7 @@ local Z = Layers.effect + 40 -- over the Choice screen (60 to 66) and the HUD, u
 local stack = Rules.new()
 local gui, holder
 local screen = "table"
+local choiceAcross = 3
 local rows = {} -- one row per slot: { frame, label, icon, order }
 local looping = false
 local reported = false
@@ -177,6 +178,9 @@ function CornerToast.refresh()
 		if okPanel and rect then Rules.below(plan, w, rect) end
 		Rules.below(plan, w, Rules.tipsPillKeepOut(w, h)) -- and under the Tips pill, so a toast never covers it
 	end
+	if screen == "choice" then -- the title plate and the cards stand in the way: the toast keeps 8 px clear or waits (CornerToastRules.forChoice)
+		Rules.forChoice(w, h, plan, choiceAcross)
+	end
 	if screen == "shop" then -- the round summary plate stands where the column starts: toasts go 8 px under it
 		local okSum, sum = pcall(function() return require(game:GetService("ReplicatedStorage").Shared.Engine.ShopSummary).keepOut(w, h) end)
 		if okSum and sum then Rules.below(plan, w, sum) end
@@ -251,6 +255,13 @@ function CornerToast.show(item)
 	local taken = stack:push(item, os.clock())
 	if taken then CornerToast.refresh(); pcall(function() require(script.Parent.Cue).play("chip_big", 0.5) end) end -- a quiet chime so an unlock or Night clear is heard, not only seen
 	return taken
+end
+
+function CornerToast.setChoiceAcross(n) -- how many cards the Choice screen shows (sets its scale)
+	if type(n) == "number" and n ~= choiceAcross then
+		choiceAcross = n
+		if screen == "choice" then CornerToast.refresh() end
+	end
 end
 
 function CornerToast.setScreen(name)

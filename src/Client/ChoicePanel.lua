@@ -622,10 +622,8 @@ function ChoicePanel.init(deps)
 	local function fit()
 		local size = deps.screenGui.AbsoluteSize
 		local across = math.max(3, lastChoice and lastChoice.options and #lastChoice.options or 3) -- Boss Rush offers more than 3: size the row for every card
-		local wide = size.X / (CARD_W * across + 20 * (across - 1) + 40)
-		local wantCompact = math.min(wide, size.Y / (FULL_H + 190)) < 0.95
-		CARD_H = wantCompact and COMPACT_H or FULL_H
-		local base = math.clamp(math.min(wide, size.Y / (CARD_H + 190)), 0.5, 1.2)
+		local base, wantCompact, cardH = Layout.fit(size.X, size.Y, across) -- the same numbers CornerToast uses to keep toasts off the title plate
+		CARD_H = cardH
 		scale.Scale = base
 		holder.Size = UDim2.fromOffset(CARD_W * across + 20 * (across - 1), CARD_H + 196)
 		row.Size = UDim2.new(1, 0, 0, CARD_H)
