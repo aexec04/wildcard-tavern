@@ -46,6 +46,16 @@ ShopSceneLayout.BUBBLE_H = 58 -- Marlo's parchment speech plate: two lines of 16
 ShopSceneLayout.TAB_GAP = 12 -- clear space between the tab row and the Next boss line
 ShopSceneLayout.HUD_CLEAR_X = 108 -- the phone landscape tabs start here, clear of Roblox's menu and chat icons (104 px)
 ShopSceneLayout.MIN_TOUCH = 44 -- smallest height of a tappable control (tabs, Next Round)
+ShopSceneLayout.PHONE_GAP = 8 -- clear space between the Next boss plate, the corner icons, the tabs and the offer cards on a phone
+ShopSceneLayout.TAB_GAP_X = 8 -- clear space between two tabs (ShopPaint.tabs)
+ShopSceneLayout.TAB_TEXT_PHONE = 15 -- tab label size on a phone (the labels are shortened there so three fit right of the Roblox HUD)
+local TAB_LABELS = { buy = { "Shop", "Shop" }, mypatrons = { "My Patrons", "Patrons" }, myrecipes = { "My Recipes", "Recipes" } }
+-- tabLabel(key, phone) -> text, size : the phone tab bar is only 244 px wide at 360, so each slot is about 73 px: short words at 15 px
+function ShopSceneLayout.tabLabel(key, phone)
+	local l = TAB_LABELS[key] or { key, key }
+	if phone then return l[2], ShopSceneLayout.TAB_TEXT_PHONE end
+	return l[1], 16
+end
 
 -- The round card table: a wide oval (a rounded rectangle with half-circle ends, the same shape as the Menu room's felt table) with a
 -- wood rim; every card lies on the felt, TABLE_MARGIN clear of the rim.
@@ -619,7 +629,7 @@ function ShopSceneLayout.rects(W, H, counts)
 			out.nextBoss = rect(x0 + (x1 - x0 - bw) / 2, rowTwoY, bw, ShopSceneLayout.BOSS_H)
 		else -- a sliver beside the icons: the plate takes its own row under them
 			local bw = math.min(W - 16, ShopSceneLayout.BOSS_MAX_W)
-			out.nextBoss = rect((W - bw) / 2, out.icons.y + out.icons.h + 6, bw, ShopSceneLayout.BOSS_H)
+			out.nextBoss = rect((W - bw) / 2, out.icons.y + out.icons.h + ShopSceneLayout.PHONE_GAP, bw, ShopSceneLayout.BOSS_H)
 		end
 	elseif not tight and ShopSceneLayout.touches(out.purse, out.tabs, 8) then
 		local room = W - 8 - (out.icons.x + out.icons.w + 6) -- beside the corner icons on that row
@@ -632,7 +642,7 @@ function ShopSceneLayout.rects(W, H, counts)
 		if ShopSceneLayout.touches(out.nextBoss, out.icons, 8) then clearY = math.max(clearY, out.icons.y + out.icons.h) end
 		if clearY > 0 then -- its own row now: the whole width, so a long boss rule reads in two lines
 			local bw = math.min(W - 16, ShopSceneLayout.BOSS_MAX_W)
-			out.nextBoss = rect((W - bw) / 2, clearY + 6, bw, out.nextBoss.h)
+			out.nextBoss = rect((W - bw) / 2, clearY + ShopSceneLayout.PHONE_GAP, bw, out.nextBoss.h)
 		end
 	end
 	local tabsBottom = out.nextBoss.y + out.nextBoss.h
@@ -730,11 +740,13 @@ function ShopSceneLayout.rects(W, H, counts)
 		local total = nOffers + nPacks
 		local gap = 8
 		out.bandX0, out.bandX1 = 8, math.floor(W - 8)
-		local top = tabsBottom + 3 -- 3 px gaps (not 6 and 8): at 800x360 the row is height limited and the cards must stay 110 px wide
-		local bottom = stripY - 5 - ShopSceneLayout.SHORT_PILL
+		local top = tabsBottom + ShopSceneLayout.PHONE_GAP -- 8 px clear under the Next boss plate and the corner icons
+		-- the price plates (display only, not tappable) end 7 px above the 44 px strip controls, which stand 6 px inside the 56 px strip; the 1 px keeps 800x360 cards 110 px wide
+		local bottom = stripY + (S - T) / 2 - (ShopSceneLayout.PHONE_GAP - 1) - ShopSceneLayout.SHORT_PILL
 		local cardH = math.min(bottom - top, ((W - 16 - gap * (total - 1)) / total) / ShopSceneLayout.CARD_RATIO)
-		local cardW = cardH * ShopSceneLayout.CARD_RATIO
-		local x0 = (W - (cardW * total + gap * (total - 1))) / 2
+		cardH = math.floor(cardH) -- whole pixels: the 8 px gaps stay 8 after rect() rounds each card
+		local cardW = math.floor(cardH * ShopSceneLayout.CARD_RATIO)
+		local x0 = math.floor((W - (cardW * total + gap * (total - 1))) / 2)
 		for k = 1, total do
 			local r = rect(x0 + (k - 1) * (cardW + gap), top + (bottom - top - cardH) / 2, cardW, cardH)
 			if k <= nOffers then
@@ -790,10 +802,11 @@ function ShopSceneLayout.rects(W, H, counts)
 		end
 		local rowH = math.max(rowHeight(top, gap), minH)
 		local cardH = math.max(math.min(rowH, ((W - 16 - 8 * (widest - 1)) / widest) / ShopSceneLayout.CARD_RATIO), minH)
-		local cardW = cardH * ShopSceneLayout.CARD_RATIO
+		local cardW = math.floor(cardH * ShopSceneLayout.CARD_RATIO) -- whole pixels, so the 8 px gaps stay 8 after rect() rounds each card
+		cardH = math.floor(cardH)
 		local y = top
 		for k = 1, nOffers do
-			local x = (W - (cardW * nOffers + 8 * (nOffers - 1))) / 2 + (k - 1) * (cardW + 8)
+			local x = math.floor((W - (cardW * nOffers + 8 * (nOffers - 1))) / 2) + (k - 1) * (cardW + 8)
 			out.offers[k] = rect(x, y, cardW, cardH)
 			out.shadows[k] = rect(x + cardW * 0.1, y + cardH - 6, cardW * 0.8, 8)
 		end
@@ -806,7 +819,7 @@ function ShopSceneLayout.rects(W, H, counts)
 			out.packBand = { x0 = packX0, x1 = packX1 }
 		end
 		for k = 1, nPacks do
-			local x = packX0 + math.max(0, ((packX1 - packX0) - (cardW * nPacks + 8 * (nPacks - 1))) / 2) + (k - 1) * (cardW + 8) -- a row wider than its band starts at the band's left edge and scrolls
+			local x = packX0 + math.max(0, math.floor(((packX1 - packX0) - (cardW * nPacks + 8 * (nPacks - 1))) / 2)) + (k - 1) * (cardW + 8) -- a row wider than its band starts at the band's left edge and scrolls
 			out.packs[k] = rect(x, y, cardW, cardH)
 		end
 		-- bell and ledger sit on the counter's back edge, right of Marlo

@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Engine = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine")
 local Rules = require(Engine:WaitForChild("MapEventRules"))
 local Card = require(Engine:WaitForChild("Card"))
+local Layout = require(Engine:WaitForChild("MapEventLayout"))
 
 local INK = Color3.fromRGB(60, 40, 22)
 local CREAM = Color3.fromRGB(250, 235, 200)
@@ -69,11 +70,17 @@ function MapEventPanel.shrineButton(parent, deps)
 	holder.Name = "ShrineHolder"
 	holder.BackgroundTransparency = 1
 	holder.AnchorPoint = Vector2.new(0.5, 0)
-	holder.Size = UDim2.fromOffset(420, 84)
+	holder.Size = UDim2.fromOffset(Layout.SHRINE_W, Layout.SHRINE_H)
 	holder.Position = deps.position or UDim2.new(0.5, 0, 1, -90)
 	holder.ZIndex = 64
 	holder.Visible = false
 	holder.Parent = parent
+	local function sizeHolder() -- 420 wide at most, 8 px inside a phone window
+		local px = parent.AbsoluteSize.X
+		holder.Size = UDim2.fromOffset(Layout.shrine(px > 0 and px or 1280, 720).w, Layout.SHRINE_H)
+	end
+	sizeHolder()
+	parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(sizeHolder)
 	local b = button(holder, {
 		Name = "Shrine", Size = UDim2.new(1, 0, 0, Rules.MIN_TARGET), ZIndex = 65, BackgroundColor3 = BROWN, Text = "",
 	}, deps.roundCorner)
@@ -167,7 +174,7 @@ function MapEventPanel.market(deps)
 	window.Name = "MarketWindow"
 	window.AnchorPoint = Vector2.new(0.5, 0.5)
 	window.Position = UDim2.fromScale(0.5, 0.5)
-	window.Size = UDim2.fromOffset(520, 420)
+	window.Size = UDim2.fromOffset(Layout.MAX_W, Layout.MAX_H)
 	window.BackgroundColor3 = PARCHMENT
 	window.ZIndex = 30
 	window.Parent = backdrop
@@ -183,11 +190,13 @@ function MapEventPanel.market(deps)
 	})
 	local title = label(window, { Size = UDim2.new(1, -24, 0, 30), Position = UDim2.fromOffset(12, 10), TextSize = 22, ZIndex = 31 })
 	local line = label(window, { Size = UDim2.new(1, -24, 0, 44), Position = UDim2.fromOffset(12, 44), Font = Enum.Font.GothamMedium, ZIndex = 31 })
-	local body = Instance.new("Frame")
+	local body = Instance.new("ScrollingFrame") -- the card list can run to 52 cards: it scrolls instead of running past the window
 	body.Name = "Body"
 	body.BackgroundTransparency = 1
-	body.Position = UDim2.fromOffset(12, 94)
-	body.Size = UDim2.new(1, -24, 1, -190)
+	body.BorderSizePixel = 0
+	body.ScrollBarThickness = 6
+	body.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	body.CanvasSize = UDim2.new(0, 0, 0, 0)
 	body.ZIndex = 31
 	body.Parent = window
 	local note = label(window, {
@@ -199,6 +208,20 @@ function MapEventPanel.market(deps)
 		Text = "Leave", BackgroundColor3 = BROWN, ZIndex = 31,
 	}, roundCorner)
 
+	local lay -- Engine/MapEventLayout.market for the current screen size
+	local function place(inst, r) inst.Position, inst.Size = UDim2.fromOffset(r.x, r.y), UDim2.fromOffset(r.w, r.h) end
+	local function placeWindow()
+		local sz = root.AbsoluteSize
+		lay = Layout.market(sz.X > 0 and sz.X or 1280, sz.Y > 0 and sz.Y or 720)
+		window.AnchorPoint = Vector2.new(0, 0)
+		place(window, lay.window)
+		place(title, lay.title); place(line, lay.line); place(body, lay.body); place(note, lay.note)
+		note.AnchorPoint, leave.AnchorPoint = Vector2.new(0, 0), Vector2.new(0, 0)
+		place(leave, lay.leave)
+	end
+	placeWindow()
+	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeWindow)
+
 	local function clearBody()
 		for _, c in ipairs(body:GetChildren()) do c:Destroy() end
 	end
@@ -206,7 +229,7 @@ function MapEventPanel.market(deps)
 	local function grid(cellW, cellH)
 		local g = Instance.new("UIGridLayout")
 		g.CellSize = UDim2.fromOffset(cellW, cellH)
-		g.CellPadding = UDim2.fromOffset(6, 6)
+		g.CellPadding = UDim2.fromOffset(Layout.GAP, Layout.GAP)
 		g.SortOrder = Enum.SortOrder.LayoutOrder
 		g.Parent = body
 	end
@@ -220,12 +243,13 @@ function MapEventPanel.market(deps)
 			return
 		end
 		backdrop.Visible = true
+		placeWindow()
 		clearBody()
 		title.Text = spec.title
 		note.Text = spec.note
 		if not pickedMark then
 			line.Text = spec.line
-			grid(480, 56)
+			grid(lay.markCell.w, lay.markCell.h)
 			for i, m in ipairs(spec.marks) do
 				local b = button(body, {
 					LayoutOrder = i, Text = ((m.text or ""):sub(1, #m.name + 2) == m.name .. ": ") and m.text or (m.name .. ": " .. (m.text or "")), -- packText already starts with the Mark name
@@ -241,7 +265,7 @@ function MapEventPanel.market(deps)
 			end
 		else
 			line.Text = "Pick the card that gets the mark."
-			grid(70, Rules.MIN_TARGET)
+			grid(lay.cardCell.w, lay.cardCell.h)
 			for i, c in ipairs(Rules.marketCards(latest.deckView)) do
 				local names = Card.RankNames
 				local b = button(body, {

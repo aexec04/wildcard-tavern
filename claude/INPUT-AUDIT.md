@@ -17,11 +17,10 @@ Zones used: Roblox menu and chat icons = top left 104 x 44 px (the main ScreenGu
   Round Select, Counter, Patron pick, Blessing, Night boon (popups already worked). Reachability of every Select and Skip is tested.
 
 ## Left (not fixed, with reason)
-- Counter: Next boss plate 5 px from the offer cards and 3 px from the corner icons at 844x390, 6 px from the icons on portrait phones;
-  offer cards 7 px apart on portrait (layout rects, the live cards sit 16 px apart; the plate and icons are not buttons). Needs a Counter re-layout.
-- Counter tabs on portrait phones now start right of the HUD but are narrower (about 250 px at 360); tab label fit not seen on a device.
+- Counter phone pass (done, Tests/CounterPhonePassTests): the Next boss plate, corner icons and cards are 8 px apart at 844x390, 390x844 and 360x640;
+  phone tabs read Shop / Patrons / Recipes at 15 px with 8 px between tabs. Not seen on a device.
 - Studio Go tab (left 60 px): Round Select cards, This Night popup, road buttons, Run Over and Counter props overlap it on phone widths because the
   content needs the full width; Studio only, not checked by a test.
 - Pack screen standard card "replaced" ghost preview is hover only (cosmetic); the card tip itself has a tap alternative (TouchHelp).
-- Map event panels, Victory and Night boon pick use the same gate or their own pending flags; no layout rects to test beyond the above.
+- Victory and the Night Market window are checked at the five sizes (Engine/MapEventLayout, VictoryLook); the Night boon pick has no layout check of its own.
 - Not verified: real phone touch, GuiService selection (the ring is custom, not Roblox Selection), Studio Play.

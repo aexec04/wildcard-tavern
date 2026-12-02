@@ -21,7 +21,7 @@ M.TAB_Z = 8 -- a tab and its picture (one below) must clear the Counter dim and 
 
 function M.tabSlot(i, n, gap)
 	n = math.max(1, n)
-	gap = gap or 6
+	gap = gap or 8 -- 8 px between two tabs
 	return { xs = (i - 1) / n, xo = gap / 2, ws = 1 / n, wo = -gap }
 end
 

@@ -320,6 +320,15 @@ function ShopStage.new(deps)
 		if deps.tabBar then
 			place(deps.tabBar, r.tabs)
 			ShopPaint.tabs(deps.tabBar) -- painted tabs on their own slots (the bar's list layout would lay out the frames too)
+			-- phone: short labels at 15 px so three tabs fit the narrow bar right of the Roblox HUD (tabs are 8 px apart, 44 px tall)
+			local keys = { "buy", "mypatrons", "myrecipes" }
+			local list = {}
+			for _, b in ipairs(deps.tabBar:GetChildren()) do if b:IsA("TextButton") then list[#list + 1] = b end end
+			table.sort(list, function(x, y) return (x.LayoutOrder or 0) < (y.LayoutOrder or 0) end)
+			for i, b in ipairs(list) do
+				local text, size = Layout.tabLabel(keys[i] or "buy", r.phone)
+				b.Text, b.TextSize = text, size
+			end
 		end
 		if deps.nextRoundButton then
 			deps.nextRoundButton.AnchorPoint = Vector2.new(0, 0)
