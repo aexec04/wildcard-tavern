@@ -245,6 +245,23 @@ function FlairRoomLayout.plaqueParts(w, h, hasPreview)
 	return { mode = "one", textSize = 15, live = box }
 end
 
+-- Words on a painted category plate (h px tall): the name (22 px box) and, when the plate has room, the "n of m unlocked" line (18 px) under it
+-- form one group centred on the plate with TAB_PAD (6 px) or more above and below. Returns { sub = bool, name = { y, h }, subY, subH }.
+FlairRoomLayout.TAB_PAD = 6
+function FlairRoomLayout.tabLabelParts(h)
+	local pad = FlairRoomLayout.TAB_PAD
+	local sub = h >= 22 + 2 + 18 + 2 * pad
+	local total = sub and 42 or 22
+	local top = math.floor((h - total) / 2)
+	return { sub = sub, name = { y = top, h = 22 }, subY = top + 24, subH = 18 }
+end
+
+-- The "Coming soon" words on a spare plate: one 18 px line centred with 6 px or more above and below.
+function FlairRoomLayout.soonParts(w, h)
+	local lh = math.max(18, math.min(h - 2 * FlairRoomLayout.TAB_PAD, 22))
+	return { x = 14, y = math.floor((h - lh) / 2), w = math.max(10, w - 28), h = lh }
+end
+
 -- n category tabs inside the tabs rect: stacked in a column, or side by side in a row (two rows on a phone, see tabGrid) when narrow.
 function FlairRoomLayout.tabRects(tabs, n, narrow)
 	local out = {}
@@ -269,14 +286,25 @@ end
 -- safe = true on the painted parchment: everything sits inside its safe area (about 12 percent in from the sides, 26 percent down from
 -- the top where the scroll curls, 10 percent up from the bottom). When the stacked rows would not fit (a short card), the words take the
 -- left share and the buttons the right, so the name, the line and the buttons never overlap.
+FlairRoomLayout.CURL_INSET = 24 -- clear px between the parchment's flat paper edge and the card's words and buttons
 FlairRoomLayout.NAME_GAP = 8 -- clear px between the card name box and the row of buttons
 function FlairRoomLayout.detailParts(card, safe, count)
 	local pad, bgap = 10, 8
 	count = math.max(1, math.min(3, count or 3))
-	local sx = safe and math.max(pad, math.floor(card.w * 0.12)) or pad
+	-- the flat paper of the painted parchment (its nine-slice, Engine/StatsSceneLayout.parchmentRect) less CURL_INSET px each side, so the name and
+	-- the buttons never touch the scroll's curled ends
+	local sx, sxR = pad, pad
+	if safe then
+		sx, sxR = math.max(pad, math.floor(card.w * 0.12)), math.max(pad, math.floor(card.w * 0.12))
+		local okp, pr = pcall(function() return require(script.Parent.StatsSceneLayout).parchmentRect(card.w, card.h) end)
+		if okp and pr then
+			sx = math.max(sx, pr.x + FlairRoomLayout.CURL_INSET)
+			sxR = math.max(sxR, card.w - (pr.x + pr.w) + FlairRoomLayout.CURL_INSET)
+		end
+	end
 	local top = safe and math.floor(card.h * 0.25) or 6 -- the parchment's top curl is about a quarter of its height
 	local bottom = safe and math.max(6, math.floor(card.h * 0.08)) or 8
-	local innerW = card.w - 2 * sx
+	local innerW = math.max(40, card.w - sx - sxR)
 	local btnH = card.h >= 90 and 44 or math.min(44, math.max(30, card.h - top - bottom - 26)) -- every button is a 44 px tap when the card has the room
 	-- the card name keeps NAME_GAP clear px above the buttons (the Equipped chip sat 4 px under it): a short card sinks the buttons toward the
 	-- bottom edge first (6 px floor), then shrinks the name box and its text (20 px down to 15 px) so the buttons stay 44 px tall
@@ -295,8 +323,12 @@ function FlairRoomLayout.detailParts(card, safe, count)
 	-- the buttons are as wide as the row allows (never narrower than 140 px when the card has the room), left to right under the text
 	local bw = math.min(190, math.floor((innerW - (count - 1) * bgap) / count))
 	local buttons = {}
-	for i = 1, 3 do buttons[i] = { x = sx + (i - 1) * (bw + bgap), y = by, w = bw, h = btnH } end
-	local how = howH >= 34 and { x = sx, y = howY, w = innerW, h = howH } or { x = sx, y = howY, w = innerW, h = 0 } -- no room for two lines: it is hidden, never under a button
+	local rowW = count * bw + (count - 1) * bgap
+	local bx = sx + math.floor((innerW - rowW) / 2) -- the row of buttons is centred under the (centred) name
+	for i = 1, 3 do buttons[i] = { x = bx + (i - 1) * (bw + bgap), y = by, w = bw, h = btnH } end
+	-- the how-to line may run 12 px nearer the paper's edge than the name and buttons (still inside the flat paper) so it keeps two lines
+	local hx, hw = math.max(pad, sx - 12), math.max(40, card.w - math.max(pad, sx - 12) - math.max(pad, sxR - 12))
+	local how = howH >= 34 and { x = hx, y = howY, w = hw, h = howH } or { x = hx, y = howY, w = hw, h = 0 } -- no room for two lines: it is hidden, never under a button
 	return { name = { x = sx, y = top, w = innerW, h = nameH }, nameSize = nameSize, how = how, buttons = buttons } -- the name box ends NAME_GAP (8) px or more above the buttons
 end
 

@@ -149,6 +149,62 @@ local function pageFindings(size, forced)
 				end
 			end
 		end
+		-- painted room: words on the category plates and the spare plates are centred with 6 px or more above and below
+		if sceneOn then
+			for _, tab in ipairs(o.panel:GetDescendants()) do
+				if tab.ClassName == "TextButton" and tab.Name:sub(1, 4) == "Tab_" and shown(tab) then
+					local pr2, lo, hi = Sweep.realRect(tab), math.huge, -math.huge
+					for _, ch in ipairs(tab:GetChildren()) do
+						if ch.ClassName == "TextLabel" and shown(ch) and ch.Text ~= "" then
+							local r = Sweep.realRect(ch)
+							lo, hi = math.min(lo, r.y - pr2.y), math.max(hi, r.y + r.h - pr2.y)
+						end
+					end
+					if lo < 6 - 0.5 or pr2.h - hi < 6 - 0.5 then note(tab.Name .. " words have " .. math.floor(lo) .. " px above and " .. math.floor(pr2.h - hi) .. " below") end
+					if math.abs(lo - (pr2.h - hi)) > 1.5 then note(tab.Name .. " words are not centred (" .. math.floor(lo) .. " above, " .. math.floor(pr2.h - hi) .. " below)") end
+				end
+			end
+			for _, soon in ipairs(o.panel:GetDescendants()) do
+				if soon.Name:sub(1, 9) == "SoonPlate" and shown(soon) then
+					local r = Sweep.realRect(soon)
+					local pw0, ph0 = Sweep.realRect(o.panel).w, Sweep.realRect(o.panel).h
+					local RR = require(Engine.FlairRoomLayout).rects(pw0, ph0, nil, 4)
+					local S = require(Engine.FlairSceneLayout).place(pw0, ph0 - RR.topH - RR.bottomH)
+					local idx = tonumber(soon.Name:sub(10))
+					local pl = S.tabs[idx]
+					local pnl = Sweep.realRect(o.panel)
+					if pl and math.abs((r.y + r.h / 2) - (pnl.y + RR.topH + pl.y + pl.h / 2)) > 3 then note(soon.Name .. " is off its plate's vertical centre") end
+					if r.h < 18 - 0.5 then note(soon.Name .. " box is under 18 px") end
+				end
+			end
+			-- the plaque label sits inside the plaque, centred
+			if plaqueNode then
+				local pq = Sweep.realRect(plaqueNode)
+				local lbl = nil
+				for _, ch in ipairs(plaqueNode:GetChildren()) do if ch.ClassName == "TextLabel" and ch.Text == "Live preview" then lbl = ch end end
+				if not lbl or not shown(lbl) then note("the Live preview label is not on the plaque") else
+					local r = Sweep.realRect(lbl)
+					if r.y < pq.y or r.y + r.h > pq.y + pq.h then note("the Live preview label is outside the plaque") end
+				end
+			end
+		end
+		-- the card: name and buttons stay 24 px inside the parchment's paper, buttons centred under the name
+		if card and shown(card) and c then
+			local pr3 = require(Engine.StatsSceneLayout).parchmentRect(c.w, c.h)
+			local paper = { x = c.x + pr3.x, w = pr3.w }
+			local nameL = card:FindFirstChild("CardName")
+			local nr = nameL and Sweep.realRect(nameL)
+			local lo, hi = math.huge, -math.huge
+			for _, ch in ipairs(card:GetChildren()) do
+				if (ch.ClassName == "TextButton" or ch.Name == "StatusLabel") and shown(ch) and ch.AbsoluteSize.X > 0 then
+					local r = Sweep.realRect(ch)
+					lo, hi = math.min(lo, r.x), math.max(hi, r.x + r.w)
+					if r.x < paper.x + 24 - 0.5 or r.x + r.w > paper.x + paper.w - 24 + 0.5 then note(ch.Name .. " is within 24 px of the parchment's curl") end
+				end
+			end
+			if nr and (nr.x < paper.x + 24 - 0.5 or nr.x + nr.w > paper.x + paper.w - 24 + 0.5) then note("the card name box is within 24 px of the parchment's curl") end
+			if nr and hi > lo and math.abs((lo + hi) / 2 - (nr.x + nr.w / 2)) > 1.5 then note("the buttons are not centred under the name") end
+		end
 		-- taps, text, HUD zone, Go tab for everything interactive
 		for _, i in ipairs(o.panel:GetDescendants()) do
 			local isText = i.ClassName == "TextButton" or i.ClassName == "TextLabel"

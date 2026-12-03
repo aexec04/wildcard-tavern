@@ -170,7 +170,9 @@ function FlairDressingRoom.build(deps, panel)
 		if not sceneS or #drawers == 0 then return end
 		for i = #drawers + 1, #sceneS.tabs do
 			local t = sceneS.tabs[i]
-			make("TextLabel", sceneMarks, { Name = "SoonPlate" .. i, Position = UDim2.fromOffset(t.x + 14, t.y), Size = UDim2.fromOffset(t.w - 28, t.h),
+			local sp = Layout.soonParts(t.w, t.h)
+			make("TextLabel", sceneMarks, { Name = "SoonPlate" .. i, Position = UDim2.fromOffset(t.x + sp.x, t.y + sp.y), Size = UDim2.fromOffset(sp.w, sp.h),
+				TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center,
 				Text = "Coming soon", TextSize = 15, Font = Enum.Font.GothamMedium, TextTransparency = 0.25, TextStrokeTransparency = 0.5, TextColor3 = Color3.fromRGB(226, 208, 170), Active = false })
 		end
 		-- cubbies with no piece stay as the painted empty alcoves: no cover patch is drawn (flat squares looked like stickers on the shelf)
@@ -425,6 +427,7 @@ function FlairDressingRoom.build(deps, panel)
 		local parts = Layout.detailParts({ w = R.detail.w, h = R.detail.h }, true, nButtons) -- always the parchment's safe area
 		setRect(cardName, parts.name)
 		cardName.TextSize = parts.nameSize or 20
+		cardName.TextXAlignment, cardHow.TextXAlignment = Enum.TextXAlignment.Center, Enum.TextXAlignment.Center -- centred over the centred buttons
 		setRect(cardHow, parts.how)
 		cardHow.Visible = parts.how.h >= 16
 		cardHow.TextTruncate = parts.how.h < 40 and Enum.TextTruncate.AtEnd or Enum.TextTruncate.None
@@ -490,11 +493,13 @@ function FlairDressingRoom.build(deps, panel)
 			setRect(t.button, rect)
 			if R.sceneOn then
 				-- text sits on the painted plate, inside its brass corners; the count line only when the plate is tall enough
-				t.sub.Visible = rect.h >= 46
-				t.name.Size = UDim2.new(1, -32, 0, 22)
-				t.name.Position = UDim2.fromOffset(16, t.sub.Visible and 5 or math.floor((rect.h - 22) / 2))
-				t.sub.Position = UDim2.fromOffset(16, 26)
-				t.sub.Size = UDim2.new(1, -32, 0, 18)
+				local tp = Layout.tabLabelParts(rect.h) -- name and count line centred as one group, 6 px or more clear above and below
+				t.sub.Visible = tp.sub
+				t.name.Size = UDim2.new(1, -32, 0, tp.name.h)
+				t.name.Position = UDim2.fromOffset(16, tp.name.y)
+				t.name.TextYAlignment, t.sub.TextYAlignment = Enum.TextYAlignment.Center, Enum.TextYAlignment.Center
+				t.sub.Position = UDim2.fromOffset(16, tp.subY)
+				t.sub.Size = UDim2.new(1, -32, 0, tp.subH)
 				t.name.TextXAlignment = Enum.TextXAlignment.Left
 				t.name.TextSize = 16
 				t.name.TextScaled = true -- the whole category name, shrinking to 14 at the smallest, never dots
@@ -808,8 +813,13 @@ function FlairDressingRoom.build(deps, panel)
 				liveLabel.Visible, previewingLabel.Visible = pp.live ~= nil, pp.previewing ~= nil
 				liveLabel.TextSize, previewingLabel.TextSize = pp.textSize, pp.textSize
 				liveLabel.TextXAlignment, previewingLabel.TextXAlignment = Enum.TextXAlignment.Center, Enum.TextXAlignment.Center
-				if pp.live then setRect(liveLabel, pp.live) end
-				if pp.previewing then setRect(previewingLabel, pp.previewing) end
+				-- centred by scale on the plaque (0.5 minus half the box), so the text stays inside whatever size the plaque really has
+				local function centred(label, r)
+					label.Size = UDim2.new(1, -2 * r.x, 0, r.h)
+					label.Position = UDim2.new(0, r.x, 0.5, r.y - ph / 2)
+				end
+				if pp.live then centred(liveLabel, pp.live) end
+				if pp.previewing then centred(previewingLabel, pp.previewing) end
 			end
 			if not previewingLabel:GetAttribute("CentreHooked") then
 				previewingLabel:SetAttribute("CentreHooked", true)
