@@ -25,7 +25,10 @@ M.STOPS = 8
 M.MIN_STOP = 72
 M.MIN_TAP = 44
 M.MIN_TEXT = 15
-M.GAP = 6 -- clear space between two stop circles
+M.GAP = 8 -- clear space between two stop circles
+M.LABEL_GAP = 8 -- clear space between a label (or the arrow) and a stop circle or its lock, check or crown badge
+M.activeGap = M.LABEL_GAP
+M.BADGE_R, M.BADGE_OFF = 16, 0.33 -- the round badge (30 px and a 2 px edge) rides at 0.33 of the stop size right of centre, below it (lock, check) or above it (crown)
 M.TITLE = "The Tavern Road"
 M.MORE_TEXT = "More"
 M.SIZES = { { 390, 844 }, { 844, 390 }, { 1280, 720 }, { 1920, 1080 } }
@@ -236,12 +239,28 @@ function M.compute(w, h)
 		local ay = L.bar.h + 4 + ov
 		local a = rect(ax, ay, (w - M.EDGE - ov) - ax, (L.card.y - 6 - ov) - ay)
 		local pts = {}
+		local ok = true
 		if portrait then
 			local spacing = (a.h - d) / (M.STOPS - 1)
-			local amp = math.min((a.w - d) / 2, a.w * 0.14) -- gentle: labels need room on the far side of each stop
-			for i = 1, M.STOPS do
-				local t, s = curve(i)
-				pts[i] = { x = a.x + a.w / 2 + amp * s, y = a.y + a.h - d / 2 - (i - 1) * spacing }
+			local ampMax = (a.w - d) / 2
+			-- gentle first (labels need room on the far side of each stop); a short tall window sways wider until neighbours keep their gap
+			-- the sine S puts two stops side by side near each bend, so the last resorts zigzag: every stop on the other side of the road
+			local tries = { { math.min(ampMax, a.w * 0.14) }, { math.min(ampMax, a.w * 0.2) }, { math.min(ampMax, a.w * 0.28) }, { ampMax },
+				{ ampMax * 0.5, true }, { ampMax * 0.75, true }, { ampMax, true } }
+			for _, try in ipairs(tries) do
+				local amp, zig = try[1], try[2]
+				pts = {}
+				for i = 1, M.STOPS do
+					local t, s = curve(i)
+					if zig then s = (i % 2 == 0) and 1 or -1 end
+					pts[i] = { x = a.x + a.w / 2 + amp * s, y = a.y + a.h - d / 2 - (i - 1) * spacing }
+				end
+				ok = true
+				for i = 1, M.STOPS - 1 do
+					local dx, dy = pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y
+					if math.sqrt(dx * dx + dy * dy) < d + M.GAP then ok = false end
+				end
+				if ok then break end
 			end
 		else
 			local spacing = (a.w - d) / (M.STOPS - 1)
@@ -250,11 +269,10 @@ function M.compute(w, h)
 				local t, s = curve(i)
 				pts[i] = { x = a.x + d / 2 + (i - 1) * spacing, y = a.y + a.h / 2 - amp * s }
 			end
-		end
-		local ok = true
-		for i = 1, M.STOPS - 1 do
-			local dx, dy = pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y
-			if math.sqrt(dx * dx + dy * dy) < d + M.GAP then ok = false end
+			for i = 1, M.STOPS - 1 do
+				local dx, dy = pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y
+				if math.sqrt(dx * dx + dy * dy) < d + M.GAP then ok = false end
+			end
 		end
 		if ok or d == M.MIN_STOP then
 			best = { d = d, pts = pts, area = a }
@@ -321,7 +339,7 @@ function M.markerSize(L, side)
 end
 
 local function candidates(L, stop, w, h, order, gap)
-	gap = gap or 4
+	gap = gap or M.activeGap
 	local out = {}
 	local b = L.bounds
 	for _, side in ipairs(order) do
@@ -340,7 +358,7 @@ local function candidates(L, stop, w, h, order, gap)
 end
 
 -- Pick spots for the arrow, the current stop's name and the next stop's name. names = { [i] = "text" }.
-function M.place(L, current, nextStop, names)
+local function placeWith(L, current, nextStop, names)
 	names = names or {}
 	local bx = L.margin
 	local bnd = { x = bx, y = L.bar.h + 4, w = L.w - L.margin - bx, h = L.card.y - 4 - (L.bar.h + 4) }
@@ -348,7 +366,8 @@ function M.place(L, current, nextStop, names)
 	local blocked = {}
 	for i = 1, M.STOPS do blocked[#blocked + 1] = inflate(L.stops[i].rect, 4) end
 	-- a circle is not its square: only the circle blocks, so shrink the square test to the circle's inner box plus the pad
-	local function free(r, extra, base)
+	local function free(r, extra, base, clear)
+		clear = clear or M.activeGap -- the arrow (clear 4) points at its stop and bobs toward it; every name keeps 8
 		if not within(base or r, bnd) then return false end
 		for i = 1, M.STOPS do
 			local s = L.stops[i]
@@ -356,7 +375,14 @@ function M.place(L, current, nextStop, names)
 			local nx = clamp(s.cx, r.x, r.x + r.w)
 			local ny = clamp(s.cy, r.y, r.y + r.h)
 			local dx, dy = nx - s.cx, ny - s.cy
-			if dx * dx + dy * dy < (s.r + 4) * (s.r + 4) then return false end
+			if dx * dx + dy * dy < (s.r + clear) * (s.r + clear) then return false end
+			-- the lock, check and crown badge hang off the circle's lower and upper right: a label keeps clear of them too
+			for _, sy in ipairs((i == current or M.activeGap < M.LABEL_GAP) and {} or { 1, -1 }) do -- the current stop wears no badge
+				local bx2, by2 = s.cx + M.BADGE_OFF * 2 * s.r, s.cy + sy * M.BADGE_OFF * 2 * s.r
+				local mx, my = clamp(bx2, r.x, r.x + r.w), clamp(by2, r.y, r.y + r.h)
+				local ex, ey = mx - bx2, my - by2
+				if ex * ex + ey * ey < (M.BADGE_R + 4) * (M.BADGE_R + 4) then return false end
+			end
 		end
 		for _, o in ipairs(extra) do
 			if overlaps(r, o, 8) then return false end
@@ -431,7 +457,7 @@ function M.place(L, current, nextStop, names)
 			if stage == 2 then list = chosen[1] and nameCands(current, chosen[1]) or nameCands(current) end
 			if #list == 0 then return go(stage + 1) end
 			for _, c in ipairs(list) do
-				if free(c.bounce and inflate(c.rect, M.BOUNCE) or c.rect, placed, c.rect) then
+				if free(c.bounce and inflate(c.rect, M.BOUNCE) or c.rect, placed, c.rect, c.bounce and 4 or nil) then
 					placed[#placed + 1] = c.rect
 					chosen[stage] = c
 					if go(stage + 1) then return true end
@@ -446,6 +472,24 @@ function M.place(L, current, nextStop, names)
 	end
 	local chosen = search(3) or search(2) or search(1) or {}
 	return { marker = chosen[1], current = chosen[2], nextStop = chosen[3] }
+end
+
+-- Names keep LABEL_GAP (8 px) from every stop; a tight window (a short phone) that cannot place everything that way tries again with the old 4 px
+-- rather than lose a name or the arrow.
+function M.place(L, current, nextStop, names)
+	names = names or {}
+	local function complete(r)
+		return (not current or r.marker ~= nil) and (not (current and names[current]) or r.current ~= nil) and (not (nextStop and names[nextStop]) or r.nextStop ~= nil)
+	end
+	M.activeGap = M.LABEL_GAP
+	local r = placeWith(L, current, nextStop, names)
+	if not complete(r) then
+		M.activeGap = 4
+		local r2 = placeWith(L, current, nextStop, names)
+		M.activeGap = M.LABEL_GAP
+		return r2
+	end
+	return r
 end
 
 return M

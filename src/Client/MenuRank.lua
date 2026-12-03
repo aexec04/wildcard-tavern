@@ -10,6 +10,8 @@ local CardBacks = require(Engine:WaitForChild("CardBacks"))
 local CosmeticSets = require(Engine:WaitForChild("CosmeticSets"))
 local Achievements = require(Engine:WaitForChild("Achievements"))
 local NoteText = require(Engine:WaitForChild("MenuNoteText"))
+local PlateLayout = require(Engine:WaitForChild("RankPlateLayout"))
+local function rgb(c) return Color3.fromRGB(c[1], c[2], c[3]) end
 
 local MenuRank = {}
 
@@ -98,7 +100,7 @@ function MenuRank.attach(parent, layoutOrder, addTooltip)
 	track.Name = "Track"
 	track.Size = UDim2.new(1, -(66 + 30), 0, 22)
 	track.Position = UDim2.fromOffset(66, 32)
-	track.BackgroundColor3 = Color3.fromRGB(92, 68, 42) -- a lit wood track so the empty bar still reads at 0 percent
+	track.BackgroundColor3 = rgb(PlateLayout.COLORS.track) -- a lit wood track so the empty bar still reads at 0 percent
 	track.ZIndex = 11
 	track.Parent = frame
 	local trackCorner = Instance.new("UICorner")
@@ -107,7 +109,7 @@ function MenuRank.attach(parent, layoutOrder, addTooltip)
 	local fill = Instance.new("Frame")
 	fill.Name = "Fill"
 	fill.Size = UDim2.fromScale(0, 1)
-	fill.BackgroundColor3 = GOLD
+	fill.BackgroundColor3 = rgb(PlateLayout.COLORS.fill) -- deep amber: the cream XP words on it read at 4.5:1 (RankPlateLayout.COLORS)
 	fill.BorderSizePixel = 0
 	fill.ZIndex = 12
 	fill.Parent = track

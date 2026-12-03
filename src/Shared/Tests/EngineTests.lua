@@ -58080,6 +58080,7 @@ for _, t in ipairs(require(script.Parent.FirstFiveTests)) do table.insert(tests,
 
 for _, t in ipairs(require(script.Parent.ShopPhoneCounterTests)) do table.insert(tests, t) end -- Counter on phones: no overlap at four phone windows
 for _, t in ipairs(require(script.Parent.InputAuditTests)) do table.insert(tests, t) end -- touch and input audit: 44 px, 8 px gaps, debounce, keyboard and controller focus
+for _, t in ipairs(require(script.Parent.ScreenSweepTests)) do table.insert(tests, t) end -- non table screens at six sizes: 44 px, 8 px gaps, HUD, Go tab (Tests/ScreenSweepTests.lua)
 for _, t in ipairs(require(script.Parent.CounterPhonePassTests)) do table.insert(tests, t) end -- Counter phone pass: gaps, tab labels, Victory and Map event panels
 for _, t in ipairs(require(script.Parent.ConfettiCleanupTests)) do table.insert(tests, t) end -- confetti never survives a screen change
 for _, t in ipairs(require(script.Parent.HandCloseTests)) do table.insert(tests, t) end -- Play Hand closes the hand row, no empty slot, bounded copies
@@ -58359,4 +58360,4 @@ table.insert(tests, { name = "Tome rooms: Collection and Badges name plates stay
 end })
 
 return tests
--- reload 2
+-- reload 3

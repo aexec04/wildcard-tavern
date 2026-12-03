@@ -52,7 +52,7 @@ function ScrollOfferLayout.layout(key, maxW, maxH)
 	out.safe = m(P.safe)
 	out.seal = m(P.seal)
 	local S = out.safe
-	local gap = math.max(6, math.floor(8 * scale / 0.4 + 0.5))
+	local gap = math.max(8, math.floor(8 * scale / 0.4 + 0.5)) -- never under 8 px: Accept and No thanks are tapped with a thumb
 	-- the Stranger in a brass ringed medallion at the top of the sheet, centred
 	local md = math.floor(math.min(S.w * 0.3, S.h * 0.2))
 	out.medallion = { x = S.x + math.floor((S.w - md) / 2), y = S.y, w = md, h = md }
@@ -74,6 +74,28 @@ function ScrollOfferLayout.layout(key, maxW, maxH)
 	local top = y + math.max(0, math.floor((bodyH - blockH) / 2))
 	out.blessing = { x = S.x, y = top, w = S.w, h = lineH }
 	out.curse = { x = S.x, y = top + lineH + 12, w = S.w, h = lineH }
+	return out
+end
+
+-- Where the w x h scroll stands in a W x H shop frame: bottom centre by default, but when that would cover the offer cards or packs (`avoid` = a list
+-- of rects) it moves to the side of them with the most room, `gap` px clear of them and 8 px inside the frame. Returns { cx, bottom, moved }.
+ScrollOfferLayout.EDGE_GAP, ScrollOfferLayout.BOTTOM = 8, 24
+function ScrollOfferLayout.slot(W, H, w, h, avoid, gap)
+	gap = gap or 8
+	local out = { cx = W / 2, bottom = H - ScrollOfferLayout.BOTTOM, moved = false }
+	if not avoid or #avoid == 0 then return out end
+	local x0, x1 = math.huge, -math.huge
+	for _, r in ipairs(avoid) do x0, x1 = math.min(x0, r.x), math.max(x1, r.x + r.w) end
+	local me = { x = out.cx - w / 2, y = out.bottom - h, w = w, h = h }
+	local hit = false
+	for _, r in ipairs(avoid) do
+		if me.x < r.x + r.w + gap and r.x < me.x + me.w + gap and me.y < r.y + r.h + gap and r.y < me.y + me.h + gap then hit = true end
+	end
+	if not hit then return out end
+	local E = ScrollOfferLayout.EDGE_GAP
+	local left, right = (x0 - gap) - E, (W - E) - (x1 + gap)
+	if left >= w and left >= right then out.cx, out.moved = E + (left) / 2, true
+	elseif right >= w then out.cx, out.moved = (x1 + gap) + right / 2, true end
 	return out
 end
 

@@ -398,6 +398,15 @@ function ShopHaggle.new(deps)
 		local newKey = scrollMode == nil or scrollMode.key ~= r.key or scrollMode.w ~= r.w
 		scrollMode = r
 		scrollRoot.Size = UDim2.fromOffset(r.w, r.h)
+		-- stand clear of the offer cards and packs on the table (8 px), beside them when there is room; centred low when there is not
+		local okSlot, slot = pcall(function()
+			local SSL = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ShopSceneLayout"))
+			local R = SSL.rects(size.X, size.Y, { offers = 3, packs = 2 })
+			local avoid = {}
+			for _, list in ipairs({ R.offers or {}, R.packs or {} }) do for _, o in ipairs(list) do avoid[#avoid + 1] = o end end
+			return ScrollLayout.slot(size.X, size.Y, r.w, r.h, avoid, 8)
+		end)
+		if okSlot and slot then scrollRoot.Position = UDim2.new(0, math.floor(slot.cx + 0.5), 1, -ScrollLayout.BOTTOM) end
 		scrollImage.Image = id
 		-- the art's box inside the 1024 x 1536 canvas: the crop that removes the empty margin (Roblox keeps a 1536 px side at 1024)
 		local a = ScrollLayout.ART[r.key]

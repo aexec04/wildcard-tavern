@@ -27,7 +27,7 @@ function SeasonPanel.init(deps)
 	local GOLD = Color3.fromRGB(222, 182, 104)
 	local WOOD = Color3.fromRGB(86, 58, 34)
 	local PARCH = Color3.fromRGB(222, 198, 150)
-	local GREEN = Color3.fromRGB(86, 140, 80)
+	local GREEN = Color3.fromRGB(50, 104, 54) -- cream words at 5:1
 	local MARK_INK = Color3.fromRGB(110, 70, 10) -- Now, Next and Premium words on parchment: 5 to 1 or better (the old brass was 3.7)
 	local CHECK_GREEN = Color3.fromRGB(22, 78, 32) -- a claimed check mark on the pale green tile: 5 to 1
 	local PREM_LOCKED = Color3.fromRGB(92, 66, 42) -- a locked Premium cell: dark wood, cream words read at 7 to 1
@@ -180,7 +180,7 @@ function SeasonPanel.init(deps)
 	claimAll.Parent = panel
 	deps.polishButton(claimAll, 8)
 	deps.addButtonHoverScale(claimAll)
-	outline(claimAll)
+	claimAll.TextStrokeTransparency = 1 -- clean cream words on the plate; the heavy outline looked muddy on green
 	pcall(function() require(script.Parent.TavernKit).setPlateButton(claimAll, "primary") end) -- the equipped Card Set's green plate; classic keeps its flat green
 
 	-- the horizontal track
@@ -277,7 +277,7 @@ function SeasonPanel.init(deps)
 	premiumButton.Parent = panel
 	deps.polishButton(premiumButton, 8)
 	deps.addButtonHoverScale(premiumButton)
-	outline(premiumButton)
+	premiumButton.TextStrokeTransparency = 1 -- clean cream words, no outline
 	local premiumItemId = nil
 
 	local footer = label(panel, {
@@ -358,8 +358,8 @@ function SeasonPanel.init(deps)
 		label(box, { Size = UDim2.new(1, -30, 0, 18), Position = UDim2.fromOffset(0, 1), TextSize = 16, TextColor3 = prem.locked and GOLD or MARK_INK, Text = "Premium" })
 		local category, key, emoji = rewardArt(prem.reward)
 		local well = Instance.new("Frame")
-		well.Size = UDim2.fromOffset(36, 36)
-		well.Position = UDim2.fromOffset(math.floor((TILE_W - 8 - 36) / 2), 20)
+		well.Size = UDim2.fromOffset(40, 40) -- a locked reward reads at a glance, so the icon is a little larger
+		well.Position = UDim2.fromOffset(math.floor((TILE_W - 8 - 40) / 2), 18)
 		well.BackgroundColor3 = WOOD
 		well.BorderSizePixel = 0
 		well.ZIndex = 44
@@ -370,8 +370,8 @@ function SeasonPanel.init(deps)
 			pcall(ArtIcon.apply, well, category, key, glyph, { cornerRadius = 8, zIndex = 46, dim = prem.locked })
 		end
 		if prem.locked then glyph.TextTransparency = 0.35 end -- dimmed, never black
-		label(box, { Size = UDim2.new(1, -4, 0, 36), Position = UDim2.fromOffset(2, 58), TextSize = SeasonTrack.nameSize(prem.short), TextWrapped = true, Font = Enum.Font.GothamMedium, TextColor3 = prem.locked and CREAM or INK,
-			Text = SeasonTrack.premiumLabelShown(prevRow and prevRow.premium and prevRow.premium.short, prem.short) and prem.short or "" })
+		label(box, { Size = UDim2.new(1, -4, 0, 34), Position = UDim2.fromOffset(2, 60), TextSize = SeasonTrack.nameSize(prem.short), TextWrapped = true, Font = Enum.Font.GothamMedium, TextColor3 = prem.locked and CREAM or INK,
+			Text = (prem.locked or SeasonTrack.premiumLabelShown(prevRow and prevRow.premium and prevRow.premium.short, prem.short)) and prem.short or "" }) -- a locked cell always names its reward (four Season Stamps in a row were blank after the first)
 		if prem.claimed then
 			label(box, { Size = UDim2.fromOffset(24, 24), Position = UDim2.new(1, -26, 0, 0), TextSize = 18, TextColor3 = CHECK_GREEN, Text = "✔", ZIndex = 48 })
 		elseif prem.locked then
