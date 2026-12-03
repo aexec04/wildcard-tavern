@@ -17,10 +17,12 @@ local M = {}
 M.IMAGE_W, M.IMAGE_H = 1536, 1024
 M.MARGIN = 8
 M.PAD = 14
--- The painted plates (six category plates and the brass plaque) are drawn this many picture px LOWER on screen than the slots read off the PNG
--- (measured live at 1404x1080: the art centre sits about 11 GUI px under the rect centre at scale 0.55, so 20 picture px). place() moves the
--- tab and plaque rects down by ART_DY * scale so each rect sits ON its painted plate; the picture itself is never moved or stretched.
-M.ART_DY = 20
+-- The painted plates (six category plates and the brass plaque) are drawn LOWER on screen than the slots read off the PNG, and the drop grows
+-- down the page. Live measurements at 1404x1080 (picture px, plate centre -> drop): about 207 -> 20, 595 -> 38, 693 -> 42, 905 -> 47, a straight
+-- line: drop = ART_DY + ART_DY_SLOPE * centreY. artDy(centreY) gives it; place() moves the tab and plaque rects down by artDy * scale so each rect
+-- sits ON its painted plate. The picture itself is never moved or stretched. If a live look says it is still off, retune these two numbers.
+M.ART_DY, M.ART_DY_SLOPE = 12, 0.0385
+function M.artDy(centreY) return M.ART_DY + M.ART_DY_SLOPE * centreY end
 M.TAP = 44
 M.ART_KEY = "flair_room_a"
 M.CUBBIES = 12
@@ -135,9 +137,8 @@ function M.place(areaW, areaH)
 	end
 	out.bounds = { x = bx0, y = by0, w = bx1 - bx0, h = by1 - by0 }
 	out.mirror, out.plaque, out.detail = map(MIRROR), map(PLAQUE), map(DETAIL)
-	local dy = math.floor(M.ART_DY * s + 0.5)
-	out.plaque.y = out.plaque.y + dy
-	for i = 1, #out.tabs do out.tabs[i].y = out.tabs[i].y + dy end
+	out.plaque.y = out.plaque.y + math.floor(M.artDy(PLAQUE.y + PLAQUE.h / 2) * s + 0.5)
+	for i = 1, #out.tabs do out.tabs[i].y = out.tabs[i].y + math.floor(M.artDy(TABS[i].y + TABS[i].h / 2) * s + 0.5) end
 	if out.mirror.w < M.MIN.mirror[1] or out.mirror.h < M.MIN.mirror[2] then out.ok = false end
 	if out.detail.w < M.MIN.detail[1] or out.detail.h < M.MIN.detail[2] then out.ok = false end
 	return out
