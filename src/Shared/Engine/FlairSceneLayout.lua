@@ -17,6 +17,11 @@ local M = {}
 M.IMAGE_W, M.IMAGE_H = 1536, 1024
 M.MARGIN = 8
 M.PAD = 14
+-- The painted plates (six category plates and the brass plaque) are drawn this many picture px LOWER on screen than the slots read off the PNG
+-- (measured live at 1404x1080: the art centre sits about 11 GUI px under the rect centre at scale 0.55, so 20 picture px). place() moves the
+-- tab and plaque rects down by ART_DY * scale so each rect sits ON its painted plate; the picture itself is never moved or stretched.
+M.ART_DY = 20
+M.TAP = 44
 M.ART_KEY = "flair_room_a"
 M.CUBBIES = 12
 
@@ -130,9 +135,20 @@ function M.place(areaW, areaH)
 	end
 	out.bounds = { x = bx0, y = by0, w = bx1 - bx0, h = by1 - by0 }
 	out.mirror, out.plaque, out.detail = map(MIRROR), map(PLAQUE), map(DETAIL)
+	local dy = math.floor(M.ART_DY * s + 0.5)
+	out.plaque.y = out.plaque.y + dy
+	for i = 1, #out.tabs do out.tabs[i].y = out.tabs[i].y + dy end
 	if out.mirror.w < M.MIN.mirror[1] or out.mirror.h < M.MIN.mirror[2] then out.ok = false end
 	if out.detail.w < M.MIN.detail[1] or out.detail.h < M.MIN.detail[2] then out.ok = false end
 	return out
+end
+
+-- A hit target for a painted plate: the plate's own rect grown (symmetrically, so words centred in it stay centred on the art) to at least minH tall.
+function M.tapRect(r, minH)
+	minH = minH or M.TAP
+	if r.h >= minH then return { x = r.x, y = r.y, w = r.w, h = r.h } end
+	local grow = minH - r.h
+	return { x = r.x, y = r.y - math.floor(grow / 2), w = r.w, h = minH }
 end
 
 -- a flair tile that fills a cubby: round icon on top, the name on two lines (38 px: Roblox only fits two 14 px lines in 36 or more, a

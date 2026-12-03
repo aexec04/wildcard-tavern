@@ -87,6 +87,28 @@ table.insert(tests, { name = "FlairRoomLayout.detailParts: the card name keeps 8
 	end
 end })
 
+table.insert(tests, { name = "FlairSceneLayout.place: tab, Coming soon and plaque rects sit on the painted plates (art centre plus ART_DY, scaled) and tap rects are 44 px, at the six sizes", fn = function()
+	local Scene = require(Engine.FlairSceneLayout)
+	local FL = require(Engine.FlairRoomLayout)
+	for _, size in ipairs(SIZES) do
+		local R = FL.rects(size[1], size[2] - 83, nil, 4)
+		local S = Scene.place(size[1], size[2] - 83 - R.topH - R.bottomH)
+		if S.ok then
+			local t = tag(size)
+			local s, iy = S.scale, S.image.y
+			for i, pt in ipairs(Scene.PICTURE.tabs) do
+				local want = iy + (pt.y + Scene.ART_DY + pt.h / 2) * s
+				expectTrue(math.abs(S.tabs[i].y + S.tabs[i].h / 2 - want) <= 1.5, "tab " .. i .. " rect is centred on its painted plate at " .. t)
+				expectEqual(S.tabs[i].x, math.floor(S.image.x + pt.x * s), "tab " .. i .. " has the art's left edge at " .. t)
+				local tap = Scene.tapRect(S.tabs[i])
+				expectTrue(tap.h >= 44 and math.abs(tap.y + tap.h / 2 - (S.tabs[i].y + S.tabs[i].h / 2)) <= 1, "tab " .. i .. " tap is 44 px and centred on the plate at " .. t)
+			end
+			local pp = Scene.PICTURE.plaque
+			expectTrue(math.abs(S.plaque.y + S.plaque.h / 2 - (iy + (pp.y + Scene.ART_DY + pp.h / 2) * s)) <= 1.5, "the plaque rect is centred on the painted plaque at " .. t)
+		end
+	end
+end })
+
 -- the live page: painted and plain, at the six sizes
 local function pageFindings(size, forced)
 	local found = {}

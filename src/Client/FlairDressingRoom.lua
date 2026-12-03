@@ -490,6 +490,7 @@ function FlairDressingRoom.build(deps, panel)
 		local rects = R.sceneOn and R.tabPlates or Layout.tabRects({ x = 0, y = 0, w = R.tabs.w, h = R.tabs.h }, #tabButtons, R.narrow)
 		for i, t in ipairs(tabButtons) do
 			local rect = rects[i] or rects[#rects]
+			if R.sceneOn then rect = Scene.tapRect(rect) end -- 44 px tall hit target, grown evenly so the words stay centred on the art
 			setRect(t.button, rect)
 			if R.sceneOn then
 				-- text sits on the painted plate, inside its brass corners; the count line only when the plate is tall enough
@@ -704,7 +705,7 @@ function FlairDressingRoom.build(deps, panel)
 			local function down(r) return { x = r.x, y = r.y + S.areaY, w = r.w, h = r.h } end
 			R.tabs = { x = 0, y = 0, w = w, h = h }
 			R.tabPlates = {}
-			for i, t in ipairs(S.tabs) do R.tabPlates[i] = down(t) end
+			for i, t in ipairs(S.tabs) do R.tabPlates[i] = down(t) end -- the rect sits on the painted plate; the button is grown to a 44 px tap in layoutTabs
 			R.cubbies = {}
 			for i, c in ipairs(S.cubbies) do R.cubbies[i] = down(c) end
 			R.grid = down(S.bounds)
