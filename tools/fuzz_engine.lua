@@ -408,10 +408,20 @@ local function playOnce(state, dice, label)
 	end
 	-- left to right as sent: the report's played positions must be inside what was sent
 	if state.lastPlay then
+		local lastPos = 0
 		for _, entry in ipairs(state.lastPlay.entries) do
 			local p = entry.source and entry.source.played
 			if p and (p < 1 or p > #sent) then
 				note("ORDER", "a score entry names played position " .. p .. " of " .. #sent)
+			end
+			if p and entry.source.type == "card" then
+				if p < lastPos then
+					note("ORDER", "cards scored out of the order sent: position " .. p .. " after " .. lastPos .. " (boss " .. tostring(bossId) .. ")")
+				end
+				lastPos = p
+				if bossId == "frozen_hand" and p == 1 and (entry.amount or 0) ~= 0 then
+					note("FROZEN", "Frozen Hand: the first card sent still scored " .. tostring(entry.kind) .. " " .. tostring(entry.amount))
+				end
 			end
 		end
 	end
@@ -644,6 +654,10 @@ local function runOne(seed)
 					end
 					easyRound = nil
 					check(state, "roundSelect", "advance")
+					local total = #state.deck + #state.hand + #state.discardPile
+					if #state.hand < math.min(5, total) then
+						note("HAND", "a new round dealt " .. #state.hand .. " cards from a run of " .. total)
+					end
 					if state.round == 1 and state.night >= 2 then
 						local boon = RunChoice.boonDraft(state, true)
 						if boon and dice(4) ~= 1 then
