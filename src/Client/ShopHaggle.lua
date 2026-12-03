@@ -392,11 +392,18 @@ function ShopHaggle.new(deps)
 			local r = id and size.X > 0 and (ScrollLayout.layout(key, maxW * 0.8, maxH * 0.8) or ScrollLayout.layout(key, maxW, maxH)) or nil
 			local fitPos
 			if r then
-				local okFit, fl, fx, fy = pcall(function()
+				local okFit, fl, fx, fy, how = pcall(function()
 					local SSL = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ShopSceneLayout"))
-					return ScrollLayout.fit(key, size.X, size.Y, (SSL.scrollAvoid(size.X, size.Y)), 8, maxW * 0.8, maxH * 0.8)
+					return ScrollLayout.placeFor(key, size.X, size.Y, (SSL.scrollAvoid(size.X, size.Y)))
 				end)
-				if okFit and fl then r, fitPos = fl, { x = fx, y = fy } end
+				if okFit and fl then
+					r, fitPos = fl, { x = fx, y = fy }
+				end
+				if game:GetService("RunService"):IsStudio() then
+					if not okFit then warn("[HaggleScroll] placement failed: " .. tostring(fl))
+					elseif fl then warn(string.format("[HaggleScroll] %s frame %dx%d scroll %dx%d at x %d y %d (scale %.2f)", tostring(how), size.X, size.Y, fl.w, fl.h, fx, fy, fl.scale))
+					else warn(string.format("[HaggleScroll] no spot in %dx%d, centred low", size.X, size.Y)) end
+				end
 			end
 		if not r then
 			scrollRoot.Visible = false

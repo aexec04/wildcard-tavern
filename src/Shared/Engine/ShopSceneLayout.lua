@@ -1040,8 +1040,11 @@ end
 -- the tab row, the Next boss plate, Next Round, the props with their name plates (Haggle, Reroll), the Reroll plate, the Patron seats bar, and the
 -- Studio Go tab strip (left 60 px). Marlo and his speech plate may be covered.
 ShopSceneLayout.GO_STRIP_W = 60
+-- Client/ShopStage notes the rects it really laid the shop out with (live card counts, room, Marlo), so the scroll avoids what is on screen.
+function ShopSceneLayout.noteLive(W, H, r) ShopSceneLayout.live = { W = W, H = H, r = r } end
 function ShopSceneLayout.scrollAvoid(W, H, counts)
-	local r = ShopSceneLayout.rects(W, H, counts or { offers = 3, packs = 2 })
+	local live = ShopSceneLayout.live
+	local r = (not counts and live and live.W == W and live.H == H) and live.r or ShopSceneLayout.rects(W, H, counts or { offers = 3, packs = 2 })
 	local out = { rect(0, 0, ShopSceneLayout.GO_STRIP_W, H) }
 	for _, list in ipairs({ r.offers or {}, r.packs or {} }) do
 		for _, c in ipairs(list) do out[#out + 1] = { x = c.x - 12, y = c.y - 16, w = c.w + 24, h = c.h + 16 + 30 } end

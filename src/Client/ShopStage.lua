@@ -388,6 +388,7 @@ function ShopStage.new(deps)
 		if parts.counts then lastCounts = parts.counts end
 		lastCounts.room = backdrop.roomId ~= nil
 		local r = Layout.rects(W, H, lastCounts)
+		Layout.noteLive(W, H, r) -- the Haggle scroll avoids these live rects
 		backdrop.relayout(lastCounts)
 
 		-- the Buy list covers the whole play area and stops scrolling

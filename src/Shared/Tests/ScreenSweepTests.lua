@@ -434,5 +434,37 @@ table.insert(tests, { name = "Screen sweep: the Haggle scroll keeps 8 px clear o
 	expectTrue(#bad == 0, #bad .. " scroll placement offenders")
 end })
 
+table.insert(tests, { name = "Screen sweep: the Haggle scroll as ShopHaggle places it (ScrollOfferLayout.placeFor, live card counts and room) is clear of everything or sits on the empty wall, at six sizes", fn = function()
+	local SO, SS = require(Engine.ScrollOfferLayout), require(Engine.ShopSceneLayout)
+	local bad, how = {}, {}
+	local variants = { { offers = 3, packs = 2 }, { offers = 3, packs = 2, room = true }, { offers = 2, packs = 1, room = true }, { offers = 3, packs = 0 }, { offers = 5, packs = 2, room = true }, { offers = 3, packs = 2, noMarlo = true } }
+	for _, s in ipairs(M.SIZES) do
+		local W, H = s[1], s[2]
+		for vi, counts in ipairs(variants) do
+			local avoid, r = SS.scrollAvoid(W, H, counts)
+			SS.noteLive(W, H, r)
+			local avoidLive = SS.scrollAvoid(W, H) -- no counts: the rects the stage really noted
+			for _, key in ipairs({ "a", "b" }) do
+				local L, x, y, mode = SO.placeFor(key, W, H, avoidLive)
+				local tag = string.format("%dx%d variant %d scroll %s", W, H, vi, key)
+				how[mode or "centred"] = (how[mode or "centred"] or 0) + 1
+				if L and mode == "fit" then
+					local me = rect(x, y, L.w, L.h)
+					for i, o in ipairs(avoidLive) do
+						if hits(me, o) or dist(me, o) < 7.5 then bad[#bad + 1] = string.format("%s is %.1f px from element %d", tag, dist(me, o), i) end
+					end
+					if off(me, W, H) then bad[#bad + 1] = tag .. " leaves the frame" end
+				elseif L and mode == "wall" then
+					if x < 60 or off(rect(x, y, L.w, L.h), W, H) then bad[#bad + 1] = tag .. " wall spot is off the frame or on the Go tab" end
+				end
+				if not L and W >= 1000 then bad[#bad + 1] = tag .. " found neither a clear spot nor the wall" end
+			end
+		end
+	end
+	SS.live = nil
+	if #bad > 0 then print(table.concat(bad, "\n")) end
+	expectTrue(#bad == 0, #bad .. " scroll placement offenders")
+end })
+
 M.tests = tests
 return tests

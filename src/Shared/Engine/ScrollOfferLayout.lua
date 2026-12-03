@@ -109,4 +109,17 @@ function ScrollOfferLayout.fit(key, W, H, avoid, gap, maxW, maxH)
 	return nil
 end
 
+-- The exact call Client/ShopHaggle makes (and its test): the scroll for a W x H shop frame, as { L, x, y, how } with how = "fit" (a clear spot, shrunk if
+-- needed), "wall" (nothing clear anywhere: the smallest readable scroll over the empty top left wall, under the Next boss strip) or nil (centred low).
+ScrollOfferLayout.WALL = { x = 68, y = 170, w = 360, h = 560 }
+function ScrollOfferLayout.placeFor(key, W, H, avoid)
+	local maxW, maxH = math.min(W - 32, 620), math.min(0.8 * H, 760)
+	local L, x, y = ScrollOfferLayout.fit(key, W, H, avoid, 8, maxW * 0.8, maxH * 0.8)
+	if L then return L, x, y, "fit" end
+	local wall = ScrollOfferLayout.WALL
+	L = ScrollOfferLayout.layout(key, math.min(wall.w, W - wall.x - 8), math.min(wall.h, H - wall.y - 8))
+	if L then return L, wall.x, wall.y, "wall" end
+	return nil
+end
+
 return ScrollOfferLayout
