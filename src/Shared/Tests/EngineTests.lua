@@ -26089,7 +26089,7 @@ table.insert(tests, { name = "Haggle Stranger scroll: the offer is the painted s
 	end
 	Remotes.Name = "Remotes"
 	st.services.ReplicatedStorage = setmetatable({
-		WaitForChild = function() return { WaitForChild = function() return FakeGui.folder({ ShopRefusal = require(E.ShopRefusal), ScrollOfferLayout = SL, ImageSpace = require(E.ImageSpace),
+		WaitForChild = function() return { WaitForChild = function() return FakeGui.folder({ ShopRefusal = require(E.ShopRefusal), ScrollOfferLayout = SL, ImageSpace = require(E.ImageSpace), ShopSceneLayout = require(E.ShopSceneLayout),
 			ContentArt = require(E.ContentArt) }) end } end,
 		FindFirstChild = function(_, name) return name == "Remotes" and Remotes or nil end,
 	}, {})
@@ -26118,6 +26118,33 @@ table.insert(tests, { name = "Haggle Stranger scroll: the offer is the painted s
 			no.MouseButton1Click:Fire()
 			expectTrue(#fired >= 2 and fired[#fired - 1][2] == "accept" and fired[#fired][2] == "decline", "Accept and No thanks still fire the same remote")
 			expectTrue(scroll.Size.X.Offset <= size[1] - 16 and scroll.Size.Y.Offset <= size[2], "the scroll fits the window at " .. tag)
+		end
+		-- the Haggle plate and the Patron seats bar are hidden while the scroll is up and back after Accept and after No thanks (the offer clears)
+		do
+			local sf = FakeGui.new("Frame"); sf.Name = "Frame"; sf.Parent = shop -- the live chain: Shop > Frame > ScrollingFrame > PatronSeatsPlate
+			local scr = FakeGui.new("ScrollingFrame"); scr.Name = "ScrollingFrame"; scr.Parent = sf
+			local seats = FakeGui.new("TextButton"); seats.Name = "PatronSeatsPlate"; seats.Parent = scr
+			local SSL = require(E.ShopSceneLayout)
+			SSL.noteLive(size[1], size[2], SSL.rects(size[1], size[2], { offers = 3, packs = 2 }))
+			local plate = shop:FindFirstChild("HaggleButton")
+			expectTrue(plate ~= nil, "the Haggle plate exists at " .. tag)
+			for _, how in ipairs({ "Accept", "No thanks" }) do
+				plate.Visible, seats.Visible = true, true
+				haggle.update({ tips = 10, haggle = { available = true }, stranger = { id = "purse", name = "The Fat Purse", icon = "P", price = 4, blessing = "A big bonus", curse = "-1 hand" } })
+				expectTrue(not plate.Visible and not seats.Visible, "plate and seats bar hidden while the scroll is up (" .. how .. ") at " .. tag)
+				seats.Visible = true -- the stage re-places its plates: the bar must stay hidden
+				expectTrue(not seats.Visible, "a relayout cannot bring the bar back under the scroll at " .. tag)
+				-- a Shop re-render while the scroll is up: the bar is rebuilt (a NEW instance) and the stage sets its Visible from the layout and the flag
+				seats:Destroy()
+				seats = FakeGui.new("TextButton"); seats.Name = "PatronSeatsPlate"; seats.Parent = scr
+				seats.Visible = SSL.tableLabelRect(SSL.live.r, size[1], size[2]) ~= nil and not SSL.scrollUp
+				haggle.update({ tips = 10, haggle = { available = true }, stranger = { id = "purse", name = "The Fat Purse", icon = "P", price = 4, blessing = "A big bonus", curse = "-1 hand" } })
+				expectTrue(not seats.Visible and SSL.scrollUp == true, "a re-rendered bar stays hidden under the scroll at " .. tag)
+				haggle.update({ tips = 10, haggle = { available = true } }) -- the server answered " .. how .. ": no offer left
+				expectTrue(SSL.scrollUp == false, "the scroll flag is down after " .. how)
+				expectTrue(plate.Visible and (seats.Visible == (SSL.tableLabelRect(SSL.live.r, size[1], size[2]) ~= nil)), "plate and seats bar restored after " .. how .. " at " .. tag .. " plate=" .. tostring(plate.Visible) .. " seats=" .. tostring(seats.Visible))
+			end
+			haggle.update({ tips = 10, stranger = { id = "purse", name = "The Fat Purse", icon = "P", price = 4, blessing = "A big bonus", curse = "-1 hand" } })
 		end
 		haggle.update({ tips = 1, stranger = { id = "purse", name = "The Fat Purse", icon = "P", price = 4, blessing = "A big bonus", curse = "-1 hand" } })
 		expectFalse(scroll:FindFirstChild("Accept").Active, "too few Tips greys Accept at " .. tag)
@@ -58360,4 +58387,4 @@ table.insert(tests, { name = "Tome rooms: Collection and Badges name plates stay
 end })
 
 return tests
--- reload 3
+-- reload 4

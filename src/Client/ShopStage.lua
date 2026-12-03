@@ -457,7 +457,7 @@ function ShopStage.new(deps)
 				parts.tableLabel.Parent = buyList
 				parts.tableLabel.AnchorPoint = Vector2.new(0, 0)
 				local tl = Layout.tableLabelRect(r, W, H) -- the same spot the overlap test checks: clear of every card, prop and control
-				parts.tableLabel.Visible = tl ~= nil
+				parts.tableLabel.Visible = tl ~= nil and not Layout.scrollUp -- hidden while the Haggle scroll covers it (ShopHaggle sets the flag)
 				if tl then place(parts.tableLabel, tl) end
 				parts.tableLabel.TextSize = 15
 				parts.tableLabel.TextXAlignment = Enum.TextXAlignment.Left

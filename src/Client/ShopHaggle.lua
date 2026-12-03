@@ -457,6 +457,46 @@ function ShopHaggle.new(deps)
 		return true
 	end
 
+	-- While the painted scroll is up it covers part of the Haggle plate and the "Patron seats" bar (there is no clear spot for it), so both are hidden
+	-- instead of left half cut. They come back when the scroll goes (Accept, No thanks, any update with no offer). A plain Visible flip: no tween.
+	local covered, hiddenByScroll, watched, flipping = false, {}, {}, false
+	local haggleWant = false -- what update() decided for the Haggle plate, so uncovering restores that and never forces it on
+	local function stageLayout()
+		local ok, L = pcall(function() return require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ShopSceneLayout")) end)
+		return ok and L or nil
+	end
+	local function coverTargets() -- looked up fresh on every call: Shop rebuilds the seats bar on every render
+		return { shopFrame:FindFirstChild("HaggleButton"), shopFrame:FindFirstChild("PatronSeatsPlate", true) }
+	end
+	local function setCovered(on)
+		covered = on
+		local Layout = stageLayout()
+		if Layout then Layout.scrollUp = on end -- ShopStage.arrange reads this before it shows the seats bar, so a re-render cannot bring it back
+		for _, inst in ipairs(coverTargets()) do
+			if not watched[inst] then
+				watched[inst] = true
+				inst:GetPropertyChangedSignal("Visible"):Connect(function() -- anything else that shows it while covered is undone
+					if covered and not flipping and inst.Visible then
+						flipping = true; hiddenByScroll[inst] = true; inst.Visible = false; flipping = false
+					end
+				end)
+			end
+			flipping = true
+			if on then
+				if inst.Visible then hiddenByScroll[inst] = true; inst.Visible = false end
+			elseif inst == haggleButton then
+				if hiddenByScroll[inst] then hiddenByScroll[inst] = nil; inst.Visible = haggleWant end
+			elseif hiddenByScroll[inst] or not inst.Visible then
+				hiddenByScroll[inst] = nil
+				-- the seats bar: back where the stage put it (nothing clear for it means it stays hidden, as before)
+				local live = Layout and Layout.live
+				local tl = live and Layout.tableLabelRect(live.r, live.W, live.H)
+				inst.Visible = (not live) or tl ~= nil
+			end
+			flipping = false
+		end
+	end
+
 	local view = { haggle = nil, state = nil }
 	local barConn, barToken = nil, 0
 
@@ -580,7 +620,8 @@ function ShopHaggle.new(deps)
 		view.state = state
 		-- Not drawn on ranked boards and in the tutorial; otherwise it stays: "Haggle", or "Haggled" once the visit's haggle is used,
 		-- dimmed while it cannot be used (the label is the stage's gold tag, or the button's own text without the stage).
-		haggleButton.Visible = h ~= nil and (h.available == true or not ShopRefusal.hiddenCodes[h.reason])
+		haggleWant = h ~= nil and (h.available == true or not ShopRefusal.hiddenCodes[h.reason])
+		haggleButton.Visible = haggleWant
 		local label = ShopRefusal.haggleLabel(h)
 		haggleButton:SetAttribute("Label", label)
 		local tagLabel = haggleButton:FindFirstChild("HaggleTag")
@@ -620,6 +661,7 @@ function ShopHaggle.new(deps)
 			scrollRoot.Visible = false
 		end
 		card.Visible = s ~= nil and not scrolled
+		setCovered(scrolled)
 		if s then
 			cardName.Text = string.format("%s %s (%d Tips)", s.icon or "", s.name or "", s.price or 0)
 			cardBless.Text = "Blessing: " .. tostring(s.blessing)
