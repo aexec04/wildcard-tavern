@@ -1196,7 +1196,17 @@ do
 				return false, "Every Patron is already at your table"
 			end
 			local rng = (opts and opts.rng) or math.random
-			local index = rng(#state.ownedPatrons)
+			-- a Patron holding a Reserved Special carries a seat, so it never leaves in a swap (the new one would not hold it)
+			local swappable = {}
+			for i, p in ipairs(state.ownedPatrons) do
+				if (state.ownedPatronSpecials or {})[p.id] ~= "reserved" then
+					swappable[#swappable + 1] = i
+				end
+			end
+			if #swappable == 0 then
+				return false, "Every Patron holds a Reserved seat"
+			end
+			local index = swappable[rng(#swappable)]
 			local old = state.ownedPatrons[index]
 			local new = randomChoice(available, rng)
 			state.ownedPatrons[index] = new

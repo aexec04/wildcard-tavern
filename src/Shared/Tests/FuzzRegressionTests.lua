@@ -50,6 +50,31 @@ table.insert(tests, {
 	end,
 })
 
+-- fuzz seed 9013 (tools/fuzz_engine.lua): Patron Shuffle could swap out the Patron holding a Reserved seat, leaving more Patrons than seats
+table.insert(tests, {
+	name = "Fuzz regression: Patron Shuffle never swaps out a Reserved Patron",
+	fn = function()
+		local Patrons = require(Engine.Patrons)
+		local state = RunState.new({}, function(n) return 1 end)
+		RunState.grantPatron(state, "the_regular")
+		RunState.grantPatron(state, "bread_starter")
+		state.ownedPatronSpecials.the_regular = "reserved"
+		state.tips = 10
+		local seat = state.ownedPatrons[1].id
+		for _ = 1, 3 do
+			state.ownedPatrons[2] = Patrons.getById("bread_starter")
+			state.tips = 10
+			recipeById("patron_shuffle").apply(state, { rng = function(n) return 1 end }, { Patrons = Patrons })
+			eq(state.ownedPatrons[1].id, seat, "the Reserved Patron stays")
+		end
+		state.ownedPatronSpecials.bread_starter = "reserved"
+		state.ownedPatrons[2] = Patrons.getById("bread_starter")
+		state.tips = 10
+		eq((recipeById("patron_shuffle").apply(state, { rng = function(n) return 1 end }, { Patrons = Patrons })), false, "refuses when every Patron is Reserved")
+		eq(state.tips, 10, "no Tips taken for a refused swap")
+	end,
+})
+
 -- fuzz seed 35 (tools/fuzz_engine.lua): Wider Grip (1 less Discard) on a round with no Discards left took it to -1
 table.insert(tests, {
 	name = "Fuzz regression: a Night boon that costs a Discard never goes below zero",
