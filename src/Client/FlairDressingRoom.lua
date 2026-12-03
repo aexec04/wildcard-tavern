@@ -244,11 +244,34 @@ function FlairDressingRoom.build(deps, panel)
 		function(r) return { x = r.mirror.x - r.plate.x, y = r.mirror.y - r.plate.y, w = r.mirror.w, h = r.mirror.h } end)
 	round(mirror, 10)
 	local mirrorStroke = stroke(mirror, GOLD, 2)
-	-- on the painted door the glass is an arch: a circle on top and a rectangle below it (a UICorner cannot round only two corners)
-	local GLASS = Color3.fromRGB(16, 18, 24)
-	local glassTop = make("Frame", mirror, { Name = "GlassTop", BackgroundColor3 = GLASS, BackgroundTransparency = 0.05, BorderSizePixel = 0, Visible = false, ZIndex = Z + 1 })
+	-- on the painted door the glass is an arch: a circle on top and a rectangle below it (a UICorner cannot round only two corners). It is a framed
+	-- mirror drawn in code (no art): a brass arch behind, the glass inset inside it with a soft vertical gradient and a small highlight streak.
+	-- Static: no tween, so Calm mode and Reduce motion look the same.
+	local GLASS_TOP, GLASS_BOTTOM = Color3.fromRGB(38, 46, 62), Color3.fromRGB(12, 14, 20)
+	local function lerpC(a, b, t) return Color3.fromRGB(math.floor(a.R * 255 + (b.R - a.R) * 255 * t + 0.5), math.floor(a.G * 255 + (b.G - a.G) * 255 * t + 0.5), math.floor(a.B * 255 + (b.B - a.B) * 255 * t + 0.5)) end
+	local function glassGradient(inst, span)
+		local g = Instance.new("UIGradient")
+		g.Rotation = 90
+		g.Color = ColorSequence.new(lerpC(GLASS_TOP, GLASS_BOTTOM, span[1]), lerpC(GLASS_TOP, GLASS_BOTTOM, span[2]))
+		g.Parent = inst
+		return g
+	end
+	local frameTop = make("Frame", mirror, { Name = "FrameTop", BackgroundColor3 = BRASS, BorderSizePixel = 0, Visible = false, ZIndex = Z })
+	round(frameTop, 9999)
+	local frameBody = make("Frame", mirror, { Name = "FrameBody", BackgroundColor3 = BRASS, BorderSizePixel = 0, Visible = false, ZIndex = Z })
+	round(frameBody, 8)
+	local glassTop = make("Frame", mirror, { Name = "GlassTop", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.05, BorderSizePixel = 0, Visible = false, ZIndex = Z + 1 })
 	round(glassTop, 9999)
-	local glassBody = make("Frame", mirror, { Name = "GlassBody", BackgroundColor3 = GLASS, BackgroundTransparency = 0.05, BorderSizePixel = 0, Visible = false, ZIndex = Z + 1 })
+	local glassBody = make("Frame", mirror, { Name = "GlassBody", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.05, BorderSizePixel = 0, Visible = false, ZIndex = Z + 1 })
+	round(glassBody, 6)
+	local glassTopGrad, glassBodyGrad = glassGradient(glassTop, { 0, 1 }), glassGradient(glassBody, { 0, 1 })
+	local glassStreak = make("Frame", mirror, { Name = "GlassStreak", BackgroundColor3 = Color3.fromRGB(236, 240, 255), BackgroundTransparency = 0.82, BorderSizePixel = 0, Visible = true, ZIndex = Z + 2 })
+	round(glassStreak, 3)
+	-- the plain layout: the mirror frame itself is the glass (gradient) with a thin inner frame line inside its brass edge
+	local plainGrad = glassGradient(mirror, { 0, 1 })
+	local plainInner = make("Frame", mirror, { Name = "InnerFrame", BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = Z + 1 })
+	round(plainInner, 7)
+	local plainInnerStroke = stroke(plainInner, BRASS, 1.5)
 	local liveLabel
 
 	liveLabel = make("TextLabel", mirror, { Position = UDim2.fromOffset(10, 4), Size = UDim2.fromOffset(112, 20), Text = "Live preview", TextColor3 = GOLD,
@@ -369,7 +392,7 @@ function FlairDressingRoom.build(deps, panel)
 	round(card, 10)
 	local cardStroke = stroke(card, BRASS, 2)
 	cardStroke.Enabled = false
-	local cardName = make("TextLabel", card, { TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = Z + 5 })
+	local cardName = make("TextLabel", card, { Name = "CardName", TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = Z + 5 })
 	local cardHow = make("TextLabel", card, { Font = Enum.Font.GothamMedium, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = Z + 5 })
 	local function cardButton(text, color, textColor)
@@ -401,6 +424,7 @@ function FlairDressingRoom.build(deps, panel)
 		local nButtons = (d.status ~= nil and 1 or 0) + (d.canEquip and 1 or 0) + (d.canUnequip and 1 or 0) + (d.canBuy and 1 or 0)
 		local parts = Layout.detailParts({ w = R.detail.w, h = R.detail.h }, true, nButtons) -- always the parchment's safe area
 		setRect(cardName, parts.name)
+		cardName.TextSize = parts.nameSize or 20
 		setRect(cardHow, parts.how)
 		cardHow.Visible = parts.how.h >= 16
 		cardHow.TextTruncate = parts.how.h < 40 and Enum.TextTruncate.AtEnd or Enum.TextTruncate.None
@@ -737,12 +761,26 @@ function FlairDressingRoom.build(deps, panel)
 		gridFrame.ScrollBarThickness = sceneOn and 0 or 8
 		gridFrame.ScrollingEnabled = not sceneOn
 		mirror.BackgroundTransparency = sceneOn and 1 or 0
+		mirror.BackgroundColor3 = Color3.new(1, 1, 1) -- the glass takes its colour from the gradient
 		mirror.ClipsDescendants = not sceneOn
 		glassTop.Visible, glassBody.Visible = sceneOn, sceneOn
-		if sceneOn and R.mirror then
-			local A = Scene.arch(R.mirror)
-			glassTop.Position, glassTop.Size = UDim2.fromOffset(A.top.x, A.top.y), UDim2.fromOffset(A.top.w, A.top.h)
-			glassBody.Position, glassBody.Size = UDim2.fromOffset(A.body.x, A.body.y), UDim2.fromOffset(A.body.w, A.body.h)
+		do -- the framed mirror: brass arch, inset glass with its gradient, highlight streak (both layouts)
+			local mr = R.mirror or { w = mirror.AbsoluteSize.X, h = mirror.AbsoluteSize.Y }
+			local G = Scene.glass({ w = mr.w, h = mr.h })
+			frameTop.Visible, frameBody.Visible = sceneOn, sceneOn
+			if sceneOn then
+				frameTop.Position, frameTop.Size = UDim2.fromOffset(G.frame.top.x, G.frame.top.y), UDim2.fromOffset(G.frame.top.w, G.frame.top.h)
+				frameBody.Position, frameBody.Size = UDim2.fromOffset(G.frame.body.x, G.frame.body.y), UDim2.fromOffset(G.frame.body.w, G.frame.body.h)
+				glassTop.Position, glassTop.Size = UDim2.fromOffset(G.glass.top.x, G.glass.top.y), UDim2.fromOffset(G.glass.top.w, G.glass.top.h)
+				glassBody.Position, glassBody.Size = UDim2.fromOffset(G.glass.body.x, G.glass.body.y), UDim2.fromOffset(G.glass.body.w, G.glass.body.h)
+				glassTopGrad.Color = ColorSequence.new(lerpC(GLASS_TOP, GLASS_BOTTOM, G.topSpan[1]), lerpC(GLASS_TOP, GLASS_BOTTOM, G.topSpan[2]))
+				glassBodyGrad.Color = ColorSequence.new(lerpC(GLASS_TOP, GLASS_BOTTOM, G.bodySpan[1]), lerpC(GLASS_TOP, GLASS_BOTTOM, G.bodySpan[2]))
+			end
+			plainGrad.Enabled = not sceneOn
+			plainInner.Visible, plainInnerStroke.Enabled = not sceneOn, not sceneOn
+			plainInner.Position, plainInner.Size = UDim2.fromOffset(G.inset, G.inset), UDim2.fromOffset(math.max(1, mr.w - 2 * G.inset), math.max(1, mr.h - 2 * G.inset))
+			glassStreak.Position, glassStreak.Size = UDim2.fromOffset(G.streak.x, G.streak.y), UDim2.fromOffset(G.streak.w, G.streak.h)
+			glassStreak.Visible = mr.h >= 110
 		end
 		mirrorStroke.Enabled = not sceneOn
 		gridStroke.Enabled = not sceneOn
@@ -760,27 +798,31 @@ function FlairDressingRoom.build(deps, panel)
 		if sceneOn then
 			-- both labels live on the brass plaque under the mirror, so nothing floats over the sample number
 			liveLabel.Parent = plaque
-			liveLabel.Position, liveLabel.Size, liveLabel.TextXAlignment = UDim2.new(0, 14, 0, 0), UDim2.new(1, -28, 0.45, 0), Enum.TextXAlignment.Center
 			liveLabel.TextYAlignment, previewingLabel.TextYAlignment = Enum.TextYAlignment.Center, Enum.TextYAlignment.Center
 			local function centreLabels()
-				-- one label alone fills the plaque so its text sits in the middle; two stack
-				local two = previewingLabel.Text ~= ""
-				liveLabel.Size = two and UDim2.new(1, -28, 0.5, 0) or UDim2.new(1, -28, 1, 0)
-				previewingLabel.Position = UDim2.new(0, 14, 0.5, 0)
-				previewingLabel.Size = UDim2.new(1, -28, 0.5, 0)
+				-- the labels sit centred on the plaque with 6 px or more above and below (FlairRoomLayout.plaqueParts); a plaque too short for two
+				-- lines shows only the previewing line (or the caption alone)
+				local pw = math.max(1, R.plaque and R.plaque.w or plaque.AbsoluteSize.X)
+				local ph = math.max(1, R.plaque and R.plaque.h or plaque.AbsoluteSize.Y)
+				local pp = Layout.plaqueParts(pw, ph, previewingLabel.Text ~= "")
+				liveLabel.Visible, previewingLabel.Visible = pp.live ~= nil, pp.previewing ~= nil
+				liveLabel.TextSize, previewingLabel.TextSize = pp.textSize, pp.textSize
+				liveLabel.TextXAlignment, previewingLabel.TextXAlignment = Enum.TextXAlignment.Center, Enum.TextXAlignment.Center
+				if pp.live then setRect(liveLabel, pp.live) end
+				if pp.previewing then setRect(previewingLabel, pp.previewing) end
 			end
 			if not previewingLabel:GetAttribute("CentreHooked") then
 				previewingLabel:SetAttribute("CentreHooked", true)
 				previewingLabel:GetPropertyChangedSignal("Text"):Connect(function() if previewingLabel.Parent == plaque then centreLabels() end end)
 			end
 			previewingLabel.Parent = plaque
-			previewingLabel.TextXAlignment = Enum.TextXAlignment.Center
 			centreLabels()
 		else
 			liveLabel.Parent = mirror
 			liveLabel.Position, liveLabel.Size, liveLabel.TextXAlignment = UDim2.fromOffset(10, 4), UDim2.fromOffset(112, 20), Enum.TextXAlignment.Left
 			previewingLabel.Parent = mirror
 			previewingLabel.Position, previewingLabel.Size, previewingLabel.TextXAlignment = UDim2.fromOffset(126, 4), UDim2.new(1, -136, 0, 20), Enum.TextXAlignment.Right
+			liveLabel.Visible, previewingLabel.Visible = true, true
 		end
 		for _, entry in ipairs(placed) do setRect(entry.inst, entry.fn(R)) end
 		do -- the title and the info line follow their rect: smaller words, and the info line wraps on a portrait phone (it had 90 px)

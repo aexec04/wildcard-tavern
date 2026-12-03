@@ -39,6 +39,35 @@ function M.arch(mirror)
 	return { top = { x = 0, y = 0, w = mirror.w, h = mirror.w }, body = { x = 0, y = r, w = mirror.w, h = math.max(1, mirror.h - r) }, radius = r }
 end
 
+-- The framed mirror, in the mirror's own pixels (drawn in code, no art): an outer brass arch (frame), the glass arch inset by `inset` px, and a
+-- small vertical highlight streak inside the glass. The glass body starts LAP px above the circle's centre line so its rounded top corners hide
+-- inside the circle (a UICorner rounds all four corners of the body). Gradient fractions are of the glass height, so the circle and the body
+-- read as one soft vertical glass.
+M.GLASS_LAP = 8
+function M.glass(mirror)
+	local w, h = math.max(1, mirror.w), math.max(1, mirror.h)
+	local inset = math.max(3, math.min(6, math.floor(w * 0.04)))
+	local gw, gh = math.max(1, w - 2 * inset), math.max(1, h - 2 * inset)
+	local fa = M.arch({ w = w, h = h })
+	local ga = M.arch({ w = gw, h = gh })
+	local lap = math.min(M.GLASS_LAP, ga.radius)
+	local glass = {
+		top = { x = inset, y = inset, w = ga.top.w, h = ga.top.h },
+		body = { x = inset, y = inset + ga.radius - lap, w = ga.body.w, h = ga.body.h + lap },
+		radius = ga.radius,
+	}
+	local streakW = math.max(4, math.floor(gw * 0.06))
+	local sy = inset + ga.radius + math.floor(gh * 0.05)
+	local sh = math.max(4, math.min(math.floor(gh * 0.26), inset + gh - 4 - sy)) -- stays 4 px above the glass bottom, even on a short wide glass
+	local streak = { x = inset + math.floor(gw * 0.2), y = sy, w = streakW, h = sh }
+	return {
+		inset = inset, frame = fa, glass = glass, streak = streak, lap = lap,
+		-- vertical gradient spans (0 = top of the glass, 1 = bottom), so the two pieces share one ramp
+		topSpan = { 0, math.min(1, ga.top.h / gh) },
+		bodySpan = { (ga.radius - lap) / gh, 1 },
+	}
+end
+
 M.PICTURE = { tabs = TABS, mirror = MIRROR, plaque = PLAQUE, detail = DETAIL }
 
 local function pictureCubbies()

@@ -204,7 +204,7 @@ table.insert(tests, { name = "Stats book: a window whose pages are under 120 px 
 	end
 end })
 
-table.insert(tests, { name = "Flair header and card: the title plate sits 12 px from the page edges with its words 22 px inside, the card name ends 4 px above its buttons, at the seven shapes and 1404x700", fn = function()
+table.insert(tests, { name = "Flair header and card: the title plate sits 12 px from the page edges with its words 22 px inside, the card name ends 8 px above its buttons, at the seven shapes and 1404x700", fn = function()
 	if not (io and io.open) then return end
 	local FL = require(Engine.FlairRoomLayout)
 	for _, size in ipairs(SIZES) do
@@ -227,16 +227,18 @@ table.insert(tests, { name = "Flair header and card: the title plate sits 12 px 
 			local name, btns = nil, {}
 			for _, ch in ipairs(card:GetChildren()) do
 				if (ch.ClassName == "TextLabel" or ch.ClassName == "TextButton") and shown(ch) and ch.AbsoluteSize.X > 0 then
-					if ch.ClassName == "TextLabel" and ch.TextSize == 20 then name = Sweep.realRect(ch)
+					if ch.Name == "CardName" then name = Sweep.realRect(ch)
 					elseif ch.ClassName == "TextButton" or ch.Name == "StatusLabel" then btns[#btns + 1] = Sweep.realRect(ch) end
 				end
 			end
 			expectTrue(name ~= nil, "the card shows its name at " .. t)
 			for _, b in ipairs(btns) do
-				expectTrue(name == nil or name.y + name.h + 4 <= b.y + 0.5, "the card name ends 4 px above a button at " .. t)
+				expectTrue(name == nil or name.y + name.h + 8 <= b.y + 0.5, "the card name ends 8 px above a button at " .. t)
 			end
 		end
 	end
 end })
+
+for _, t in ipairs(require(script.Parent.FlairGlassPlaque)) do table.insert(tests, t) end -- the framed mirror, plaque padding and card name gap (Tests/FlairGlassPlaque)
 
 return tests

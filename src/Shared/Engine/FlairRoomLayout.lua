@@ -225,6 +225,26 @@ function FlairRoomLayout.mirrorParts(w, h)
 	return { short = true, score = { y = capH, h = scoreH }, name = { y = capH + scoreH + 2, h = nameH }, scoreMax = scoreH - 2 }
 end
 
+-- The brass plaque under the mirror holds "Live preview" and, once a piece is tried, "Previewing: name". Labels are centred with PLAQUE_PAD (6 px)
+-- or more above and below. Two stacked labels need 2 x 18 + 2 x 6 = 48 px; a shorter plaque shows one line (the previewing name when there is one,
+-- else the caption) so text never touches the plaque edge. Returns { mode = "one"|"two", live = rect|nil, previewing = rect|nil, textSize } (plaque-local).
+FlairRoomLayout.PLAQUE_PAD = 6
+FlairRoomLayout.PLAQUE_LINE = 18 -- a 15 px line of Gotham
+function FlairRoomLayout.plaqueParts(w, h, hasPreview)
+	local pad, line = FlairRoomLayout.PLAQUE_PAD, FlairRoomLayout.PLAQUE_LINE
+	local sx = 14
+	if hasPreview and h >= 2 * line + 2 * pad then
+		local inner = h - 2 * pad
+		local each = math.floor(inner / 2)
+		local top = pad + math.floor((inner - 2 * each) / 2)
+		return { mode = "two", textSize = 15,
+			live = { x = sx, y = top, w = w - 2 * sx, h = each }, previewing = { x = sx, y = top + each, w = w - 2 * sx, h = each } }
+	end
+	local box = { x = sx, y = pad, w = w - 2 * sx, h = math.max(line, h - 2 * pad) }
+	if hasPreview then return { mode = "one", textSize = 15, previewing = box } end
+	return { mode = "one", textSize = 15, live = box }
+end
+
 -- n category tabs inside the tabs rect: stacked in a column, or side by side in a row (two rows on a phone, see tabGrid) when narrow.
 function FlairRoomLayout.tabRects(tabs, n, narrow)
 	local out = {}
@@ -249,6 +269,7 @@ end
 -- safe = true on the painted parchment: everything sits inside its safe area (about 12 percent in from the sides, 26 percent down from
 -- the top where the scroll curls, 10 percent up from the bottom). When the stacked rows would not fit (a short card), the words take the
 -- left share and the buttons the right, so the name, the line and the buttons never overlap.
+FlairRoomLayout.NAME_GAP = 8 -- clear px between the card name box and the row of buttons
 function FlairRoomLayout.detailParts(card, safe, count)
 	local pad, bgap = 10, 8
 	count = math.max(1, math.min(3, count or 3))
@@ -257,16 +278,26 @@ function FlairRoomLayout.detailParts(card, safe, count)
 	local bottom = safe and math.max(6, math.floor(card.h * 0.08)) or 8
 	local innerW = card.w - 2 * sx
 	local btnH = card.h >= 90 and 44 or math.min(44, math.max(30, card.h - top - bottom - 26)) -- every button is a 44 px tap when the card has the room
-	if safe and card.h - btnH - bottom < top + 22 + 4 then bottom = math.max(6, card.h - btnH - (top + 22 + 4)) end -- a short card: the buttons sink toward the bottom edge before they touch the name
+	-- the card name keeps NAME_GAP clear px above the buttons (the Equipped chip sat 4 px under it): a short card sinks the buttons toward the
+	-- bottom edge first (6 px floor), then shrinks the name box and its text (20 px down to 15 px) so the buttons stay 44 px tall
+	local nameH, nameSize = 22, 20
+	if safe and card.h - btnH - bottom < top + nameH + FlairRoomLayout.NAME_GAP then
+		bottom = math.max(6, card.h - btnH - (top + nameH + FlairRoomLayout.NAME_GAP))
+		local room = card.h - btnH - bottom - top - FlairRoomLayout.NAME_GAP
+		if room < nameH then
+			nameH = math.max(18, room)
+			nameSize = nameH >= 20 and 17 or 15
+		end
+	end
 	local by = card.h - btnH - bottom
-	local howY = top + 22 + 2
+	local howY = top + nameH + 2
 	local howH = by - howY - 4
 	-- the buttons are as wide as the row allows (never narrower than 140 px when the card has the room), left to right under the text
 	local bw = math.min(190, math.floor((innerW - (count - 1) * bgap) / count))
 	local buttons = {}
 	for i = 1, 3 do buttons[i] = { x = sx + (i - 1) * (bw + bgap), y = by, w = bw, h = btnH } end
 	local how = howH >= 34 and { x = sx, y = howY, w = innerW, h = howH } or { x = sx, y = howY, w = innerW, h = 0 } -- no room for two lines: it is hidden, never under a button
-	return { name = { x = sx, y = top, w = innerW, h = 22 }, how = how, buttons = buttons } -- the name box is 22 px: it ends 4 px or more above the buttons even on the shortest card
+	return { name = { x = sx, y = top, w = innerW, h = nameH }, nameSize = nameSize, how = how, buttons = buttons } -- the name box ends NAME_GAP (8) px or more above the buttons
 end
 
 -- Flair tile: a solid plate with a round icon on top and the name plus a status line on the plate below it.
