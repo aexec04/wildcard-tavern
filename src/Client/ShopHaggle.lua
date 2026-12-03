@@ -390,6 +390,14 @@ function ShopHaggle.new(deps)
 		local maxW, maxH = math.min(size.X - 32, 620), math.min(0.8 * size.Y, 760)
 			-- 0.8 of the old size when that still reads (15 px text), else the full size
 			local r = id and size.X > 0 and (ScrollLayout.layout(key, maxW * 0.8, maxH * 0.8) or ScrollLayout.layout(key, maxW, maxH)) or nil
+			local fitPos
+			if r then
+				local okFit, fl, fx, fy = pcall(function()
+					local SSL = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ShopSceneLayout"))
+					return ScrollLayout.fit(key, size.X, size.Y, (SSL.scrollAvoid(size.X, size.Y)), 8, maxW * 0.8, maxH * 0.8)
+				end)
+				if okFit and fl then r, fitPos = fl, { x = fx, y = fy } end
+			end
 		if not r then
 			scrollRoot.Visible = false
 			scrollMode = nil
@@ -398,15 +406,9 @@ function ShopHaggle.new(deps)
 		local newKey = scrollMode == nil or scrollMode.key ~= r.key or scrollMode.w ~= r.w
 		scrollMode = r
 		scrollRoot.Size = UDim2.fromOffset(r.w, r.h)
-		-- stand clear of the offer cards and packs on the table (8 px), beside them when there is room; centred low when there is not
-		local okSlot, slot = pcall(function()
-			local SSL = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Engine"):WaitForChild("ShopSceneLayout"))
-			local R = SSL.rects(size.X, size.Y, { offers = 3, packs = 2 })
-			local avoid = {}
-			for _, list in ipairs({ R.offers or {}, R.packs or {} }) do for _, o in ipairs(list) do avoid[#avoid + 1] = o end end
-			return ScrollLayout.slot(size.X, size.Y, r.w, r.h, avoid, 8)
-		end)
-		if okSlot and slot then scrollRoot.Position = UDim2.new(0, math.floor(slot.cx + 0.5), 1, -ScrollLayout.BOTTOM) end
+		-- stand clear of every card, plate and control (8 px) in the clearest spot, shrinking if it must; centred low when nothing is clear
+		if fitPos then scrollRoot.AnchorPoint = Vector2.new(0, 0); scrollRoot.Position = UDim2.fromOffset(fitPos.x, fitPos.y)
+		else scrollRoot.AnchorPoint = Vector2.new(0.5, 1); scrollRoot.Position = UDim2.new(0.5, 0, 1, -ScrollLayout.BOTTOM) end
 		scrollImage.Image = id
 		-- the art's box inside the 1024 x 1536 canvas: the crop that removes the empty margin (Roblox keeps a 1536 px side at 1024)
 		local a = ScrollLayout.ART[r.key]

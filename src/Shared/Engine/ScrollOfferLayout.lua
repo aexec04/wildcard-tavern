@@ -77,26 +77,36 @@ function ScrollOfferLayout.layout(key, maxW, maxH)
 	return out
 end
 
--- Where the w x h scroll stands in a W x H shop frame: bottom centre by default, but when that would cover the offer cards or packs (`avoid` = a list
--- of rects) it moves to the side of them with the most room, `gap` px clear of them and 8 px inside the frame. Returns { cx, bottom, moved }.
-ScrollOfferLayout.EDGE_GAP, ScrollOfferLayout.BOTTOM = 8, 24
-function ScrollOfferLayout.slot(W, H, w, h, avoid, gap)
+-- Where the scroll stands in a W x H shop frame so it covers nothing else (`avoid` = rects of the cards, packs, plates and controls it must keep `gap`
+-- px clear of, plus the Go tab strip). It tries the scroll at full size, then smaller (down to MIN_SCALE, where 15 px text still reads), and at each size
+-- takes the free spot nearest the middle of the frame. Returns the layout and its top left { L, x, y }, or nil when no spot is clear at any size
+-- (the caller then keeps the centred low default).
+ScrollOfferLayout.EDGE_GAP, ScrollOfferLayout.BOTTOM, ScrollOfferLayout.STEP = 8, 24, 8
+function ScrollOfferLayout.fit(key, W, H, avoid, gap, maxW, maxH)
 	gap = gap or 8
-	local out = { cx = W / 2, bottom = H - ScrollOfferLayout.BOTTOM, moved = false }
-	if not avoid or #avoid == 0 then return out end
-	local x0, x1 = math.huge, -math.huge
-	for _, r in ipairs(avoid) do x0, x1 = math.min(x0, r.x), math.max(x1, r.x + r.w) end
-	local me = { x = out.cx - w / 2, y = out.bottom - h, w = w, h = h }
-	local hit = false
-	for _, r in ipairs(avoid) do
-		if me.x < r.x + r.w + gap and r.x < me.x + me.w + gap and me.y < r.y + r.h + gap and r.y < me.y + me.h + gap then hit = true end
+	local E, STEP = ScrollOfferLayout.EDGE_GAP, ScrollOfferLayout.STEP
+	local scale = 1
+	while scale >= 0.3 do
+		local L = ScrollOfferLayout.layout(key, maxW * scale, maxH * scale)
+		if not L then return nil end
+		local best, bestD
+		for y = E, H - E - L.h, STEP do
+			for x = E, W - E - L.w, STEP do
+				local free = true
+				for _, r in ipairs(avoid or {}) do
+					if x < r.x + r.w + gap and r.x < x + L.w + gap and y < r.y + r.h + gap and r.y < y + L.h + gap then free = false break end
+				end
+				if free then
+					local dx, dy = x + L.w / 2 - W / 2, y + L.h / 2 - H / 2
+					local d = dx * dx * 2 + dy * dy
+					if not bestD or d < bestD then best, bestD = { x = x, y = y }, d end
+				end
+			end
+		end
+		if best then return L, best.x, best.y end
+		scale = scale - 0.05
 	end
-	if not hit then return out end
-	local E = ScrollOfferLayout.EDGE_GAP
-	local left, right = (x0 - gap) - E, (W - E) - (x1 + gap)
-	if left >= w and left >= right then out.cx, out.moved = E + (left) / 2, true
-	elseif right >= w then out.cx, out.moved = (x1 + gap) + right / 2, true end
-	return out
+	return nil
 end
 
 return ScrollOfferLayout

@@ -1036,6 +1036,25 @@ function ShopSceneLayout.tableLabelRect(r, W, H)
 	return nil
 end
 
+-- Everything the Stranger's scroll (Client/ShopHaggle) must keep clear of, in shop frame pixels: the offer cards and packs with their headroom and price plates,
+-- the tab row, the Next boss plate, Next Round, the props with their name plates (Haggle, Reroll), the Reroll plate, the Patron seats bar, and the
+-- Studio Go tab strip (left 60 px). Marlo and his speech plate may be covered.
+ShopSceneLayout.GO_STRIP_W = 60
+function ShopSceneLayout.scrollAvoid(W, H, counts)
+	local r = ShopSceneLayout.rects(W, H, counts or { offers = 3, packs = 2 })
+	local out = { rect(0, 0, ShopSceneLayout.GO_STRIP_W, H) }
+	for _, list in ipairs({ r.offers or {}, r.packs or {} }) do
+		for _, c in ipairs(list) do out[#out + 1] = { x = c.x - 12, y = c.y - 16, w = c.w + 24, h = c.h + 16 + 30 } end
+	end
+	for _, k in ipairs({ r.leave, r.tabs, r.nextBoss }) do if k then out[#out + 1] = k end end
+	for _, k in pairs(r.props or {}) do out[#out + 1] = { x = k.x - 30, y = k.y, w = k.w + 60, h = k.h + 40 } end
+	local rp = ShopSceneLayout.rerollPlate(r)
+	if rp then out[#out + 1] = rp end
+	local tl = ShopSceneLayout.tableLabelRect(r, W, H)
+	if tl then out[#out + 1] = tl end
+	return out, r
+end
+
 -- Free zone for the My Patrons / My Recipes tabs: right of Marlo, below the tab bar, above Next Round.
 -- Coordinates are in shopFrame space; the lists live in a content area at (10, 84).
 ShopSceneLayout.TAB_TOP, ShopSceneLayout.TAB_BOTTOM_RESERVE = 102, 80 -- 102: under the 40 px Next boss strip (ends at 94)

@@ -405,33 +405,33 @@ table.insert(tests, { name = "Screen sweep: Season Claim All and Get Premium are
 	expectTrue(c:find("prem.locked or SeasonTrack.premiumLabelShown", 1, true), "a locked Premium cell always shows its reward name")
 end })
 
-table.insert(tests, { name = "Screen sweep: the Haggle scroll keeps 8 px clear of the offer cards and packs wherever there is room at its side", fn = function()
+M.HAGGLE_FALLBACK = { ["844x390"] = true, ["390x844"] = true, ["360x640"] = true } -- phones: the table fills the frame, the scroll stays a centred modal
+table.insert(tests, { name = "Screen sweep: the Haggle scroll keeps 8 px clear of the cards, packs, tabs, Haggle and Reroll plates, Patron seats bar, Next boss, Next Round and the Go tab at six sizes", fn = function()
 	local SO, SS = require(Engine.ScrollOfferLayout), require(Engine.ShopSceneLayout)
 	local bad = {}
-	for _, wh in ipairs({ { 1190, 1080 }, { 1000, 700 }, { 1404, 1080 }, { 1920, 1080 } }) do
-		local W, H = wh[1], wh[2]
-		local R = SS.rects(W, H, { offers = 3, packs = 2 })
-		local avoid = {}
-		for _, l in ipairs({ R.offers, R.packs }) do for _, o in ipairs(l) do avoid[#avoid + 1] = o end end
+	for _, s in ipairs(M.SIZES) do
+		local W, H = s[1], s[2]
+		local avoid = SS.scrollAvoid(W, H)
+		expectTrue(#avoid > 5, "the avoid list has the shop's elements")
 		for _, key in ipairs({ "a", "b" }) do
-			local L = SO.layout(key, math.min(W - 32, 620) * 0.8 * 0.8, math.min(0.8 * H, 760) * 0.8 * 0.8)
-			if L then
-				local slot = SO.slot(W, H, L.w, L.h, avoid, 8)
-				local me = { x = slot.cx - L.w / 2, y = slot.bottom - L.h, w = L.w, h = L.h }
-				if me.x < 7.5 or me.x + me.w > W - 7.5 then bad[#bad + 1] = string.format("%dx%d scroll %s leaves the frame", W, H, key) end
-				if slot.moved then
-					for i, o in ipairs(avoid) do
-						if dist(me, o) < 7.5 then bad[#bad + 1] = string.format("%dx%d scroll %s is %.1f px from card %d", W, H, key, dist(me, o), i) end
-					end
+			local L, x, y = SO.fit(key, W, H, avoid, 8, math.min(W - 32, 620) * 0.8, math.min(0.8 * H, 760) * 0.8)
+			local tag = string.format("%dx%d scroll %s", W, H, key)
+			if not L then
+				if not M.HAGGLE_FALLBACK[W .. "x" .. H] then bad[#bad + 1] = tag .. " found no clear spot" end
+			else
+				local me = rect(x, y, L.w, L.h)
+				if off(me, W, H) or x < 7.5 or y < 7.5 then bad[#bad + 1] = tag .. " leaves the frame" end
+				for i, o in ipairs(avoid) do
+					if dist(me, o) < 7.5 or hits(me, o) then bad[#bad + 1] = string.format("%s is %.1f px from element %d", tag, dist(me, o), i) end
 				end
+				if L.accept.h < 43.5 or L.decline.h < 43.5 or L.accept.w < 43.5 then bad[#bad + 1] = tag .. " buttons under 44 px" end
+				if L.scale < SO.MIN_SCALE then bad[#bad + 1] = tag .. " is under the readable scale" end
+				if x < 60 + 8 - 0.5 then bad[#bad + 1] = tag .. " is on the Go tab" end
 			end
 		end
 	end
 	if #bad > 0 then print(table.concat(bad, "\n")) end
 	expectTrue(#bad == 0, #bad .. " scroll placement offenders")
-	-- a table that leaves no side room keeps the scroll centred low
-	local c = SO.slot(500, 400, 300, 300, { { x = 20, y = 100, w = 460, h = 100 } }, 8)
-	expectTrue(not c.moved and c.cx == 250, "no room at the side: centred")
 end })
 
 M.tests = tests
