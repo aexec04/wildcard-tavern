@@ -40,6 +40,18 @@ local function cardsAt(state, indices)
 	return cards
 end
 
+-- Patrons a Special may be written over. A Patron holding a Reserved Special carries an extra seat, so a recipe that swaps
+-- its Special for another one would shrink the table below the Patrons sitting at it (RunEvents' Traveling Patron skips them too).
+local function unreservedPatrons(state)
+	local out = {}
+	for _, patron in ipairs(state.ownedPatrons) do
+		if (state.ownedPatronSpecials or {})[patron.id] ~= "reserved" then
+			out[#out + 1] = patron
+		end
+	end
+	return out
+end
+
 local function randomChoice(list, rng)
 	rng = rng or math.random
 	return list[rng(#list)]
@@ -773,7 +785,11 @@ Recipes.SecretRecipes = {
 				return false, "No Patrons to treat"
 			end
 			local rng = (opts and opts.rng) or math.random
-			local picked = randomChoice(state.ownedPatrons, rng)
+			local choices = unreservedPatrons(state)
+			if #choices == 0 then
+				return false, "Every Patron already holds a Reserved seat"
+			end
+			local picked = randomChoice(choices, rng)
 			state.ownedPatronSpecials = state.ownedPatronSpecials or {}
 			state.ownedPatronSpecials[picked.id] = "gold"
 			return true, picked.name .. " gets the Star Treatment."
@@ -788,7 +804,11 @@ Recipes.SecretRecipes = {
 				return false, "No Patrons to honor"
 			end
 			local rng = (opts and opts.rng) or math.random
-			local picked = randomChoice(state.ownedPatrons, rng)
+			local choices = unreservedPatrons(state)
+			if #choices == 0 then
+				return false, "Every Patron already holds a Reserved seat"
+			end
+			local picked = randomChoice(choices, rng)
 			state.ownedPatronSpecials = state.ownedPatronSpecials or {}
 			state.ownedPatronSpecials[picked.id] = randomChoice({ "silver", "gold", "rainbow" }, rng)
 			return true, picked.name .. " is Patron of the Month."
@@ -935,7 +955,9 @@ Recipes.SecretRecipes = {
 			end
 			state.ownedPatronSpecials = state.ownedPatronSpecials or {}
 			for _, patron in ipairs(state.ownedPatrons) do
-				state.ownedPatronSpecials[patron.id] = "silver"
+				if state.ownedPatronSpecials[patron.id] ~= "reserved" then
+					state.ownedPatronSpecials[patron.id] = "silver"
+				end
 			end
 			return true, "Everyone gets the Silver treatment."
 		end,

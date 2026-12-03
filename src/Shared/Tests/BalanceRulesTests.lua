@@ -429,6 +429,7 @@ table.insert(tests, { name = "Extreme stacks: a run of 400 hands with every Patr
 end })
 
 for _, t in ipairs(require(script.Parent.EndlessVarietyTests)) do table.insert(tests, t) end -- Endless twists, curve bands, Face Cards Deck, Daily variety
+for _, t in ipairs(require(script.Parent.FuzzRegressionTests)) do table.insert(tests, t) end -- one test per bug tools/fuzz_engine.lua found
 
 -- ===== Balance pass (Dec 1): weak Patron reworks and the Night 8 to 12 curve =====
 -- The sim numbers behind these are in claude/BALANCE-REPORT.md (tools/test_balance_bands.lua re-runs them); here the rules themselves are pinned.

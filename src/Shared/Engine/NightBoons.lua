@@ -130,8 +130,10 @@ function NightBoons.apply(state, id)
 		state.roundStartHands = (state.roundStartHands or state.handsRemaining) + hands
 	end
 	if discards ~= 0 and state.discardsRemaining then
-		state.discardsRemaining = state.discardsRemaining + discards
-		state.roundStartDiscards = (state.roundStartDiscards or state.discardsRemaining) + discards
+		-- a boon that costs a Discard (Wider Grip) cannot take a round with none below zero
+		local before = state.discardsRemaining
+		state.discardsRemaining = math.max(0, before + discards)
+		state.roundStartDiscards = math.max(0, (state.roundStartDiscards or before) + discards)
 	end
 	return true, def.name .. ": " .. def.text .. "."
 end
